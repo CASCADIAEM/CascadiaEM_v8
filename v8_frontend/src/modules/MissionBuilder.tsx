@@ -25,7 +25,6 @@ import { Step3Staffing } from './MissionBuilder/Step3Staffing';
 import { Step4Logistics } from './MissionBuilder/Step4Logistics';
 import { Step5SOPs } from './MissionBuilder/Step5SOPs';
 import { Step6Review } from './MissionBuilder/Step6Review';
-import { ComplianceModal } from './MissionBuilder/ComplianceModal';
 
 // Shared Interface Types matching existing schemas
 interface Contact {
@@ -392,7 +391,6 @@ const MissionBuilder: React.FC = () => {
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(() => {
     return dataBus.getCache<1 | 2 | 3 | 4 | 5 | 6>('mission_builder_step') || 1;
   });
-  const [showComplianceModal, setShowComplianceModal] = useState<boolean>(false);
   const [isActivated, setIsActivated] = useState<boolean>(() => {
     return dataBus.getCache<boolean>('mission_builder_is_activated') || false;
   });
@@ -803,25 +801,29 @@ const MissionBuilder: React.FC = () => {
             <div className="flex items-center gap-4 flex-wrap print:hidden">
               <CanvaButton 
                 variant="secondary"
-                onClick={() => setShowComplianceModal(true)}
+                onClick={() => window.print()}
                 className="px-3.5 py-1.5 text-[10px] uppercase font-black tracking-wider text-amber-500 border-amber-500/20 hover:bg-amber-500/10 flex items-center gap-1.5 cursor-pointer h-9 rounded-lg"
               >
-                <ClipboardCheck size={14} className="text-amber-500 animate-pulse" />
-                Compliance Preview
+                <Printer size={14} className="text-amber-500 animate-pulse" />
+                Print Report
               </CanvaButton>
 
               <div className="flex items-center gap-2 bg-zinc-950 border border-zinc-900 px-4 py-2.5 rounded-xl font-mono text-[10px] font-black text-zinc-400">
                 {[1, 2, 3, 4, 5, 6].map((s) => (
                   <React.Fragment key={s}>
-                    <span className={`h-5 w-5 rounded-full flex items-center justify-center border ${
-                      step === s 
-                        ? 'bg-amber-500 border-amber-500 text-black font-extrabold shadow-[0_0_10px_rgba(245,158,11,0.25)]' 
-                        : step > s 
-                        ? 'bg-zinc-800 border-zinc-800 text-zinc-300' 
-                        : 'border-zinc-800 text-zinc-600'
-                    }`}>
+                    <button
+                      type="button"
+                      onClick={() => setStep(s as any)}
+                      className={`h-5 w-5 rounded-full flex items-center justify-center border cursor-pointer hover:brightness-110 active:scale-95 transition-all outline-none ${
+                        step === s 
+                          ? 'bg-amber-500 border-amber-500 text-black font-extrabold shadow-[0_0_10px_rgba(245,158,11,0.25)]' 
+                          : step > s 
+                          ? 'bg-zinc-800 border-zinc-800 text-zinc-300' 
+                          : 'border-zinc-800 text-zinc-600'
+                      }`}
+                    >
                       {s}
-                    </span>
+                    </button>
                     {s < 6 && <span className="text-zinc-800">·</span>}
                   </React.Fragment>
                 ))}
@@ -1180,38 +1182,6 @@ const MissionBuilder: React.FC = () => {
 
       </div>
 
-      {/* Centered Compliance Modal */}
-      <ComplianceModal
-        showComplianceModal={showComplianceModal}
-        setShowComplianceModal={setShowComplianceModal}
-        missionName={missionName}
-        seocMissionNum={seocMissionNum}
-        opPeriodCode={opPeriodCode}
-        classification={classification}
-        classCategory={classCategory}
-        eventStartDate={eventStartDate}
-        eventStartTime={eventStartTime}
-        eventEndDate={eventEndDate}
-        eventEndTime={eventEndTime}
-        address={address}
-        city={city}
-        county={county}
-        state={state}
-        weatherForecast={weatherForecast}
-        safetyMessage={safetyMessage}
-        agencyName={agencyName}
-        agencyLogo={agencyLogo}
-        commanderId={commanderId}
-        operationsId={operationsId}
-        logisticsId={logisticsId}
-        assignedFacilityIds={assignedFacilityIds}
-        facilityInitialStates={facilityInitialStates}
-        objectives={objectives}
-        contacts={PRE_SEEDED_CONTACTS}
-        facilities={PRE_SEEDED_FACILITIES}
-        activeClassData={activeClassData}
-        activeCategoryData={activeCategoryData}
-      />
 
       {/* Printable High-Contrast ICS-201 Layout (ONLY Visible on Print) */}
       <div className="hidden print:block bg-white text-black p-4 font-sans text-[10px] leading-relaxed space-y-4 max-w-[8.5in] mx-auto">
