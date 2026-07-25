@@ -613,7 +613,10 @@ const ContactManager: React.FC = () => {
       {/* Module Title Header Banner */}
       <div className="border-b border-zinc-800 pb-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-black uppercase text-zinc-100 tracking-wider">Responder Directories</h1>
+          <h1 className="text-3xl font-black uppercase text-zinc-100 tracking-wider flex items-center gap-3">
+            <User className="text-yellow-500" />
+            Contact Manager
+          </h1>
           <p className="text-sm text-zinc-500 font-medium">Register and classify off-hours contact rosters by ESF functions.</p>
         </div>
 
@@ -648,33 +651,36 @@ const ContactManager: React.FC = () => {
         </div>
       </div>
 
-      {/* Main expanded directory table */}
-      <CanvaGlassPanel className="p-6 space-y-4">
-        <div className="flex items-center justify-between border-b border-zinc-900 pb-3 gap-4">
-          <div className="flex items-center gap-2">
-            <Search size={18} className="text-zinc-500" />
-            <input
+      {/* ==========================================
+          4. CENTRALIZED DATA GRID LEDGER (TABLE)
+          ========================================== */}
+      <CanvaGlassPanel className="overflow-hidden border border-zinc-800">
+        {/* Live Search and Counts Header */}
+        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between p-4 gap-4 bg-zinc-950/20 border-b border-zinc-900/60">
+          <div className="relative flex-1 max-w-md flex items-center">
+            <Search size={16} className="absolute left-3.5 text-zinc-500" />
+            <CanvaInput
               type="text"
+              placeholder="Search by name, ESF, role, or call sign..."
               value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder="SEARCH BY NAME, ESF, ROLE, OR CALL SIGN..."
-              className="bg-transparent text-sm font-extrabold focus:outline-none placeholder-zinc-600 text-zinc-200 w-80 uppercase"
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-10 w-full"
             />
           </div>
-          <span className="text-[10px] font-mono font-bold bg-zinc-900 px-2.5 py-1 rounded text-zinc-400 shrink-0">
-            {filteredContacts.length} ACTIVE LEDGER ENTRIES
-          </span>
+          <div className="flex items-center justify-between gap-3 text-[10px] font-bold text-zinc-500 uppercase tracking-widest shrink-0">
+            <span>{filteredContacts.length} Active Ledger Entries</span>
+          </div>
         </div>
 
         <div className="overflow-x-auto custom-scroll">
-          <table className="w-full text-left border-collapse min-w-[700px]">
+          <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-zinc-800 text-[10px] uppercase font-extrabold text-zinc-500 tracking-widest">
-                <th className="pb-3 pl-4">Responder / Role</th>
-                <th className="pb-3">ESF Roster & Groups</th>
-                <th className="pb-3">Outbound Alerting Contacts</th>
-                <th className="pb-3">Professional & Billing</th>
-                <th className="pb-3 text-right pr-4">Actions</th>
+              <tr className="border-b border-zinc-900 bg-zinc-950/30 text-[10px] font-black text-zinc-500 uppercase tracking-widest">
+                <th className="py-3.5 pl-4 w-[28%]">Responder / Role</th>
+                <th className="py-3.5 w-[24%]">ESF Roster & Groups</th>
+                <th className="py-3.5 w-[24%]">Outbound Alerting Contacts</th>
+                <th className="py-3.5 w-[16%]">Professional & Billing</th>
+                <th className="py-3.5 pr-4 text-right w-[8%]">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-900 text-sm">
@@ -687,22 +693,20 @@ const ContactManager: React.FC = () => {
               ) : (
                 filteredContacts.map((contact) => (
                   <tr key={contact.id} className="hover:bg-zinc-950/40">
-                    {/* Column 1: Identity & Call Sign */}
                     <td className="py-4 pl-4">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-col">
                         <span className="font-extrabold text-zinc-100">{contact.name}</span>
                         {contact.professionalProfile?.callSign && (
-                          <span className="text-[9px] font-mono font-black bg-amber-500/10 text-amber-400 border border-amber-500/20 px-1.5 py-0.5 rounded uppercase">
+                          <span className="text-[11px] font-mono font-bold text-yellow-500 mt-0.5 uppercase tracking-wide">
                             {contact.professionalProfile.callSign}
                           </span>
                         )}
-                      </div>
-                      <div className="text-[11px] font-bold text-zinc-500 uppercase mt-0.5">
-                        {contact.role || 'Unspecified Role'}
+                        <div className="text-[11px] font-bold text-zinc-500 uppercase mt-0.5">
+                          {contact.role || 'Unspecified Role'}
+                        </div>
                       </div>
                     </td>
 
-                    {/* Column 2: ESF Designation and Channel Subscriptions */}
                     <td className="py-4">
                       <div className="font-extrabold text-zinc-300 text-xs">{contact.esf}</div>
                       <div className="flex items-center gap-1.5 mt-1">
@@ -721,25 +725,18 @@ const ContactManager: React.FC = () => {
                             GROUP C
                           </span>
                         )}
-                        {!contact.alerting?.groupA && !contact.alerting?.groupB && !contact.alerting?.groupC && (
-                          <span className="text-[9px] font-bold text-zinc-600 italic">
-                            UNASSIGNED
-                          </span>
-                        )}
                       </div>
                     </td>
 
-                    {/* Column 3: Contact Channels */}
                     <td className="py-4">
-                      <div className="font-mono text-zinc-300 text-xs">
-                        {contact.contactInfo?.phonePersonalCell || 'NO PHONE'}
+                      <div className="font-mono text-zinc-300 font-extrabold text-xs">
+                        {contact.phoneWork || contact.phoneMobile || 'NO PHONE'}
                       </div>
-                      <div className="text-[11px] text-zinc-500 font-medium lowercase mt-0.5">
-                        {contact.contactInfo?.emailWork || 'no email'}
+                      <div className="text-[10px] font-bold text-zinc-500 lowercase mt-0.5 font-mono">
+                        {contact.email || 'no email'}
                       </div>
                     </td>
 
-                    {/* Column 4: Cost Code & Billing Classification */}
                     <td className="py-4">
                       <div className="flex items-center gap-2">
                         {contact.professionalProfile?.isVolunteer ? (
@@ -751,22 +748,21 @@ const ContactManager: React.FC = () => {
                             CONTRACTOR
                           </span>
                         ) : (
-                          <span className="text-[9px] font-black bg-zinc-900 text-zinc-400 border border-zinc-800 px-1.5 py-0.5 rounded uppercase">
+                          <span className="text-[9px] font-black bg-zinc-500/10 text-zinc-400 border border-zinc-500/20 px-1.5 py-0.5 rounded uppercase">
                             STAFF
                           </span>
                         )}
-                        <span className="font-mono font-extrabold text-zinc-300 text-xs">
+                        <span className="font-bold text-zinc-100 font-mono">
                           ${(contact.professionalProfile?.hourlyRate || 0).toFixed(2)}/hr
                         </span>
                       </div>
-                      <div className="text-[10px] text-zinc-500 font-bold mt-0.5 uppercase tracking-wide">
-                        {contact.professionalProfile?.cbaUnitClassification || 'No CBA Code'}
+                      <div className="text-[10px] font-semibold text-zinc-500 mt-0.5 uppercase tracking-wide">
+                        {contact.professionalProfile?.cbaStatus || 'NO CBA CODE'}
                       </div>
                     </td>
 
-                    {/* Column 5: Actions */}
-                    <td className="py-4 text-right pr-4">
-                      <div className="flex items-center justify-end gap-1">
+                    <td className="py-4 pr-4 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
                         <button
                           onClick={() => {
                             setIsEditing(true);
@@ -774,7 +770,7 @@ const ContactManager: React.FC = () => {
                             setActiveTab('info');
                             setDrawerOpen(true);
                           }}
-                          className="p-1.5 hover:bg-amber-500/10 hover:text-amber-400 text-zinc-500 rounded-lg transition-all active:scale-95 cursor-pointer"
+                          className="p-1.5 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 rounded-lg transition-all active:scale-95 cursor-pointer"
                           title="Edit Profile"
                         >
                           <Edit2 size={15} />
@@ -797,20 +793,20 @@ const ContactManager: React.FC = () => {
       </CanvaGlassPanel>
 
       {/* ==========================================
-          5. SLIDING MASTER CONTACT EDITOR DRAWER
+          5. SLIDING MASTER CONTACT EDITOR DRAWER (CENTER POPUP DIRECTIVE)
           ========================================== */}
-      <div className={`fixed inset-0 z-50 overflow-hidden transition-all duration-300 ${drawerOpen ? 'visible pointer-events-auto' : 'invisible pointer-events-none'}`}>
+      <div className={`fixed inset-0 z-50 flex items-center justify-center p-4 overflow-hidden transition-all duration-300 ${drawerOpen ? 'visible pointer-events-auto' : 'invisible pointer-events-none'}`}>
         {/* Backdrop overlay */}
         <div
-          className={`absolute inset-0 bg-zinc-950/80 backdrop-blur-sm transition-opacity duration-300 ${drawerOpen ? 'opacity-100' : 'opacity-0'}`}
+          className={`absolute inset-0 bg-zinc-950/80 backdrop-blur-md transition-opacity duration-300 ${drawerOpen ? 'opacity-100' : 'opacity-0'}`}
           onClick={() => setDrawerOpen(false)}
         />
 
-        {/* Slider Pane Container */}
-        <div className={`absolute inset-y-0 right-0 max-w-full flex pl-10 transition-transform duration-300 ease-in-out ${drawerOpen ? 'translate-x-0' : 'translate-x-full'}`}>
+        {/* Centered Modal Container */}
+        <div className={`relative max-w-2xl w-full transition-all duration-300 ease-in-out ${drawerOpen ? 'scale-100 opacity-100' : 'scale-95 opacity-0'}`}>
           <form
             onSubmit={handleSaveContact}
-            className="w-screen max-w-2xl bg-[#0a0a0d]/95 border-l border-zinc-800/80 backdrop-blur-2xl flex flex-col shadow-2xl relative"
+            className="w-full bg-[#0a0a0d]/95 border border-zinc-800/80 backdrop-blur-2xl flex flex-col shadow-2xl rounded-2xl overflow-hidden relative max-h-[90vh]"
           >
             {/* Drawer Header */}
             <div className="flex items-center justify-between p-6 border-b border-zinc-900 bg-zinc-950/40">

@@ -782,7 +782,7 @@ const MissionBuilder: React.FC = () => {
         <div className="border-b border-zinc-800 pb-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
             <h1 className="text-3xl font-black uppercase text-zinc-100 tracking-wider flex items-center gap-2 flex-wrap">
-              <ClipboardCheck className="text-amber-500 h-8 w-auto" />
+              <ClipboardCheck className="text-yellow-500 h-8 w-auto" />
               Mission Setup
               {isEditing && (
                 <span className="bg-amber-500/10 border border-amber-500/30 text-amber-500 text-[10px] font-mono font-bold tracking-widest px-2.5 py-1 rounded-full uppercase ml-2 shadow-[0_0_10px_rgba(245,158,11,0.1)] flex items-center gap-1.5">

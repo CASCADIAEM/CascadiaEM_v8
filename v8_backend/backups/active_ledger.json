@@ -1,25 +1,5 @@
 [
   {
-    "id": "PKT-init-1",
-    "timestamp": "2026-07-09T09:36:01.444884",
-    "type": "SYSTEM",
-    "origin": "CASCADIA_SENTINEL_OS",
-    "payload": {
-      "message": "[SYSTEM ONLINE]: CASCADIA SENTINEL OS v7 CORE ENGINE SUCCESSFUL COLD-START."
-    },
-    "severity": "low"
-  },
-  {
-    "id": "PKT-init-2",
-    "timestamp": "2026-07-09T09:51:01.444895",
-    "type": "SYSTEM",
-    "origin": "CASCADIA_MATRIX_BACKEND",
-    "payload": {
-      "message": "[BACKEND ONLINE]: FLASK TELEMETRY GATEWAY BINDING TO LOCAL PORT 5001."
-    },
-    "severity": "low"
-  },
-  {
     "id": "PKT-init-3",
     "timestamp": "2026-07-09T10:06:01.444898",
     "type": "LOGISTICS",
@@ -1728,5 +1708,295 @@
       "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Resource identifier MED TENT completely removed from EOC active register."
     },
     "severity": "high"
+  },
+  {
+    "id": "PKT-1784948269121-313",
+    "timestamp": "2026-07-24T19:57:49.121243",
+    "type": "COMMS",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Activated new SINGLE RESOURCE [BRUSHPATROL-1] under jurisdiction [PIERCE CO]"
+    },
+    "severity": "medium"
+  },
+  {
+    "id": "PKT-1784948719611-709",
+    "timestamp": "2026-07-24T20:05:19.611534",
+    "type": "COMMS",
+    "origin": "COMMAND_CENTER",
+    "payload": {
+      "message": "\ud83d\udccb [FIELD_OPS] Update: Operational variables updated: Kind=MEDICAL TENT, Typing=TYPE-1, Base=INCIDENT COMMAND POST, BurnRate=$300/hr"
+    },
+    "severity": "medium"
+  },
+  {
+    "id": "PKT-1784948740105-930",
+    "timestamp": "2026-07-24T20:05:40.105063",
+    "type": "COMMS",
+    "origin": "COMMAND_CENTER",
+    "payload": {
+      "message": "\ud83d\udccb [FIELD_OPS] Update: Operational variables updated: Kind=MOBILE CLINIC, Typing=TYPE-2, Base=STAGING PORT CHARLIE, BurnRate=$600/hr"
+    },
+    "severity": "medium"
+  },
+  {
+    "id": "PKT-1784948765726-374",
+    "timestamp": "2026-07-24T20:06:05.726546",
+    "type": "COMMS",
+    "origin": "COMMAND_CENTER",
+    "payload": {
+      "message": "\ud83d\udccb [FIELD_OPS] Update: Operational variables updated: Kind=BRUSH , Typing=TYPE-6, Base=INCIDENT COMMAND POST, BurnRate=$300/hr"
+    },
+    "severity": "medium"
+  },
+  {
+    "id": "PKT-1784948785755-563",
+    "timestamp": "2026-07-24T20:06:25.755718",
+    "type": "DISPATCH",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Resource identifier STRIKE-ENG-5 completely removed from EOC active register."
+    },
+    "severity": "high"
+  },
+  {
+    "id": "PKT-1784948786340-222",
+    "timestamp": "2026-07-24T20:06:26.340053",
+    "type": "SYSTEM",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Resource identifier SECURITYVEHICLE-1 completely removed from EOC active register."
+    },
+    "severity": "high"
+  },
+  {
+    "id": "PKT-1784948786917-738",
+    "timestamp": "2026-07-24T20:06:26.917307",
+    "type": "DISPATCH",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Resource identifier MOBILECLINIC-1 completely removed from EOC active register."
+    },
+    "severity": "high"
+  },
+  {
+    "id": "PKT-1784948787795-570",
+    "timestamp": "2026-07-24T20:06:27.795326",
+    "type": "DISPATCH",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Resource identifier MED TENT completely removed from EOC active register."
+    },
+    "severity": "high"
+  },
+  {
+    "id": "PKT-1784948788237-777",
+    "timestamp": "2026-07-24T20:06:28.237147",
+    "type": "DISPATCH",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Resource identifier MED TENT completely removed from EOC active register."
+    },
+    "severity": "high"
+  },
+  {
+    "id": "PKT-1784948788693-797",
+    "timestamp": "2026-07-24T20:06:28.693536",
+    "type": "DISPATCH",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Resource identifier BULLDOZER-3 completely removed from EOC active register."
+    },
+    "severity": "high"
+  },
+  {
+    "id": "PKT-1784948789295-550",
+    "timestamp": "2026-07-24T20:06:29.295520",
+    "type": "DISPATCH",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Resource identifier MED TENT completely removed from EOC active register."
+    },
+    "severity": "high"
+  },
+  {
+    "id": "PKT-1784948790052-988",
+    "timestamp": "2026-07-24T20:06:30.052393",
+    "type": "DISPATCH",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Resource identifier CLINIC-2A completely removed from EOC active register."
+    },
+    "severity": "high"
+  },
+  {
+    "id": "PKT-1784948791531-762",
+    "timestamp": "2026-07-24T20:06:31.531421",
+    "type": "DISPATCH",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Resource identifier MED TENT completely removed from EOC active register."
+    },
+    "severity": "high"
+  },
+  {
+    "id": "PKT-1784948837847-332",
+    "timestamp": "2026-07-24T20:07:17.847137",
+    "type": "COMMS",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Activated new SINGLE RESOURCE [BRUSHPATROL-1] under jurisdiction [PIERCE]"
+    },
+    "severity": "medium"
+  },
+  {
+    "id": "PKT-1784948876438-183",
+    "timestamp": "2026-07-24T20:07:56.438935",
+    "type": "COMMS",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Quick deployed new BRUSH PATROL [BRUSHPATROL-2] under worksheet shortfall mitigation."
+    },
+    "severity": "medium"
+  },
+  {
+    "id": "PKT-1784948911943-618",
+    "timestamp": "2026-07-24T20:08:31.943231",
+    "type": "COMMS",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Quick deployed new BRUSH PATROL [BRUSHPATROL-3] under worksheet shortfall mitigation."
+    },
+    "severity": "medium"
+  },
+  {
+    "id": "PKT-1784948914426-304",
+    "timestamp": "2026-07-24T20:08:34.426059",
+    "type": "DISPATCH",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Resource identifier MED TENT completely removed from EOC active register."
+    },
+    "severity": "high"
+  },
+  {
+    "id": "PKT-1784948915046-530",
+    "timestamp": "2026-07-24T20:08:35.046981",
+    "type": "DISPATCH",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Resource identifier BRUSHPATROL-3 completely removed from EOC active register."
+    },
+    "severity": "high"
+  },
+  {
+    "id": "PKT-1784948915520-895",
+    "timestamp": "2026-07-24T20:08:35.520158",
+    "type": "DISPATCH",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Resource identifier BRUSHPATROL-2 completely removed from EOC active register."
+    },
+    "severity": "high"
+  },
+  {
+    "id": "PKT-1784948916174-766",
+    "timestamp": "2026-07-24T20:08:36.174065",
+    "type": "DISPATCH",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Resource identifier MED TENT completely removed from EOC active register."
+    },
+    "severity": "high"
+  },
+  {
+    "id": "PKT-1784949012282-301",
+    "timestamp": "2026-07-24T20:10:12.282777",
+    "type": "COMMS",
+    "origin": "COMMAND_CENTER",
+    "payload": {
+      "message": "\ud83d\udccb [FIELD_OPS] Update: Operational variables updated: Kind=MEDICAL TENT, Typing=TYPE-1, Base=INCIDENT COMMAND POST, BurnRate=$300/hr"
+    },
+    "severity": "medium"
+  },
+  {
+    "id": "PKT-1784949025218-795",
+    "timestamp": "2026-07-24T20:10:25.218151",
+    "type": "DISPATCH",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Resource identifier MED TENT completely removed from EOC active register."
+    },
+    "severity": "high"
+  },
+  {
+    "id": "PKT-1784949025850-848",
+    "timestamp": "2026-07-24T20:10:25.850422",
+    "type": "DISPATCH",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Resource identifier MED TENT completely removed from EOC active register."
+    },
+    "severity": "high"
+  },
+  {
+    "id": "PKT-1784949058767-390",
+    "timestamp": "2026-07-24T20:10:58.767301",
+    "type": "COMMS",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Activated new SINGLE RESOURCE [BRUSHPATROL-1] under jurisdiction [PIERCE]"
+    },
+    "severity": "medium"
+  },
+  {
+    "id": "PKT-1784949130761-938",
+    "timestamp": "2026-07-24T20:12:10.761650",
+    "type": "COMMS",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Activated new SINGLE RESOURCE [WATERTENDER-1] under jurisdiction [MIT]"
+    },
+    "severity": "medium"
+  },
+  {
+    "id": "PKT-1784949637736-695",
+    "timestamp": "2026-07-24T20:20:37.736785",
+    "type": "COMMS",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Activated new TEAMS [MEDICALTEAM-1] under jurisdiction [MIT]"
+    },
+    "severity": "medium"
+  },
+  {
+    "id": "PKT-1784949652888-951",
+    "timestamp": "2026-07-24T20:20:52.888540",
+    "type": "DISPATCH",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Resource identifier MED TENT completely removed from EOC active register."
+    },
+    "severity": "high"
+  },
+  {
+    "id": "PKT-1784949710544-718",
+    "timestamp": "2026-07-24T20:21:50.544240",
+    "type": "COMMS",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Activated new TEAMS [SAFETYOFFICER-1] under jurisdiction [CEM]"
+    },
+    "severity": "medium"
+  },
+  {
+    "id": "PKT-1784949944658-894",
+    "timestamp": "2026-07-24T20:25:44.658800",
+    "type": "COMMS",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Activated new SINGLE RESOURCE [AMBULANCE-1] under jurisdiction [KING]"
+    },
+    "severity": "medium"
   }
 ]

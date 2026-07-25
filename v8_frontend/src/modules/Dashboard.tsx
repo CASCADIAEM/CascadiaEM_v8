@@ -140,9 +140,14 @@ const Dashboard: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="border-b border-zinc-800 pb-4">
-        <h1 className="text-3xl font-black uppercase text-zinc-100 tracking-wider">EOC Command Dashboard</h1>
-        <p className="text-sm text-zinc-500 font-medium">Real-time situational intelligence and active mission oversight.</p>
+      <div className="border-b border-zinc-800 pb-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-black uppercase text-zinc-100 tracking-wider flex items-center gap-3">
+            <Activity className="text-yellow-500" />
+            EOC Command Dashboard
+          </h1>
+          <p className="text-sm text-zinc-500 font-medium">Real-time situational intelligence and active mission oversight.</p>
+        </div>
       </div>
 
       {/* Highlights Grid */}

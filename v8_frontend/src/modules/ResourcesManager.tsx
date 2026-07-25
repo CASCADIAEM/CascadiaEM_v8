@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { dataBus } from '../services/DataBus';
 import { useDropdowns } from '../services/DropdownService';
 import { sendTelemetryLog } from '../services/Telemetry';
@@ -653,7 +654,7 @@ const ResourcesManager: React.FC = () => {
       <div className="border-b border-zinc-800 pb-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <h1 className="text-3xl font-black uppercase text-zinc-100 tracking-wider flex items-center gap-3">
-            <Layers className="text-amber-500" />
+            <Layers className="text-yellow-500" />
             Resource Manager
           </h1>
           <p className="text-sm text-zinc-500 font-medium">
@@ -858,28 +859,44 @@ const ResourcesManager: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <CanvaFormRow label="Hourly Base ($)">
-                  <CanvaInput 
-                    type="number" min="0" value={formCostHourly} 
-                    onChange={(e) => setFormCostHourly(Math.max(0, Number(e.target.value)))} 
-                  />
+                  <div className="relative flex items-center">
+                    <span className="absolute left-3 text-[11px] font-bold text-zinc-500 font-mono pointer-events-none select-none">$</span>
+                    <CanvaInput 
+                      type="number" min="0" value={formCostHourly} 
+                      onChange={(e) => setFormCostHourly(Math.max(0, Number(e.target.value)))} 
+                      className="pl-7"
+                    />
+                  </div>
                 </CanvaFormRow>
                 <CanvaFormRow label="Contract Rate ($)">
-                  <CanvaInput 
-                    type="number" min="0" value={formCostContract} 
-                    onChange={(e) => setFormCostContract(Math.max(0, Number(e.target.value)))} 
-                  />
+                  <div className="relative flex items-center">
+                    <span className="absolute left-3 text-[11px] font-bold text-zinc-500 font-mono pointer-events-none select-none">$</span>
+                    <CanvaInput 
+                      type="number" min="0" value={formCostContract} 
+                      onChange={(e) => setFormCostContract(Math.max(0, Number(e.target.value)))} 
+                      className="pl-7"
+                    />
+                  </div>
                 </CanvaFormRow>
                 <CanvaFormRow label="Mileage Rate ($/m)">
-                  <CanvaInput 
-                    type="number" step="0.1" min="0" value={formCostMileage} 
-                    onChange={(e) => setFormCostMileage(Math.max(0, Number(e.target.value)))} 
-                  />
+                  <div className="relative flex items-center">
+                    <span className="absolute left-3 text-[11px] font-bold text-zinc-500 font-mono pointer-events-none select-none">$</span>
+                    <CanvaInput 
+                      type="number" step="0.1" min="0" value={formCostMileage} 
+                      onChange={(e) => setFormCostMileage(Math.max(0, Number(e.target.value)))} 
+                      className="pl-7"
+                    />
+                  </div>
                 </CanvaFormRow>
                 <CanvaFormRow label="Driver/Operator ($)">
-                  <CanvaInput 
-                    type="number" min="0" value={formCostDriver} 
-                    onChange={(e) => setFormCostDriver(Math.max(0, Number(e.target.value)))} 
-                  />
+                  <div className="relative flex items-center">
+                    <span className="absolute left-3 text-[11px] font-bold text-zinc-500 font-mono pointer-events-none select-none">$</span>
+                    <CanvaInput 
+                      type="number" min="0" value={formCostDriver} 
+                      onChange={(e) => setFormCostDriver(Math.max(0, Number(e.target.value)))} 
+                      className="pl-7"
+                    />
+                  </div>
                 </CanvaFormRow>
               </div>
             </div>
@@ -1108,7 +1125,7 @@ const ResourcesManager: React.FC = () => {
 
         {/* List of Resources */}
         <div className="overflow-x-auto custom-scroll">
-          <table className="w-full text-left border-collapse min-w-[800px]">
+          <table className="w-full text-left border-collapse min-w-[1000px]">
             <thead>
               <tr className="border-b border-zinc-800 text-[10px] uppercase font-extrabold text-zinc-500 tracking-widest">
                 <th className="pb-3 pl-4 w-10">
@@ -1130,7 +1147,9 @@ const ResourcesManager: React.FC = () => {
                     )}
                   </button>
                 </th>
-                <th className="pb-3 pl-2">Identifier / Category</th>
+                <th className="pb-3 pl-2">Identifier</th>
+                <th className="pb-3">Unit ID / Callsign</th>
+                <th className="pb-3">Owning Agency</th>
                 <th className="pb-3">Functional Kind</th>
                 <th className="pb-3">Capability Rating</th>
                 <th className="pb-3">Base Location / Jurisdiction</th>
@@ -1141,7 +1160,7 @@ const ResourcesManager: React.FC = () => {
             <tbody className="divide-y divide-zinc-900 text-xs">
               {resources.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-zinc-600 font-bold tracking-wide">
+                  <td colSpan={9} className="py-8 text-center text-zinc-600 font-bold tracking-wide">
                     NO ACTIVE RESOURCES DEPLOYED IN SYSTEM
                   </td>
                 </tr>
@@ -1169,23 +1188,35 @@ const ResourcesManager: React.FC = () => {
                         </button>
                       </td>
                       <td className="py-4 pl-2">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-col gap-0.5">
                           <span 
                             className="font-mono font-black text-zinc-100 text-sm hover:text-amber-400 cursor-pointer transition-colors"
                             onClick={() => handleOpenDetails(resource)}
                           >
-                            {resource.unitId || resource.id}
+                            {resource.id}
                           </span>
-                          <span className="text-[9px] font-bold bg-zinc-950 border border-zinc-900 text-amber-500 px-2 py-0.5 rounded uppercase">
+                          <span className="text-[9px] font-mono text-zinc-500 uppercase tracking-wider">
+                            {resource.category}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-4 font-mono">
+                        <div className="flex items-center gap-2">
+                          <span className="font-extrabold text-zinc-200 text-sm">{resource.unitId || resource.id}</span>
+                          <span className="text-[9px] font-bold bg-zinc-950 border border-zinc-900 text-amber-500 px-2 py-0.5 rounded uppercase shrink-0">
                             {resource.resource_category}
                           </span>
                         </div>
-                        <div className="text-[10px] font-mono text-zinc-500 uppercase mt-1 flex items-center gap-1.5">
-                          <span>{resource.owningAgency || 'CASCADIA_EM'}</span>
-                          <span>•</span>
-                          <span>{resource.category}</span>
-                          <span>•</span>
-                          <span className="text-zinc-600 font-bold">{resource.trackingBarcode || 'NO-BARCODE'}</span>
+                        {resource.incidentAssignment && (
+                          <div className="text-[10px] text-zinc-500 mt-1 truncate max-w-[150px]">
+                            {resource.incidentAssignment}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-4 font-mono">
+                        <span className="font-bold text-zinc-300">{resource.owningAgency || 'CASCADIA_EM'}</span>
+                        <div className="text-[9px] text-zinc-600 font-bold mt-1">
+                          {resource.trackingBarcode || 'NO-BARCODE'}
                         </div>
                       </td>
                       <td className="py-4 font-bold text-zinc-300">
@@ -1624,10 +1655,10 @@ const ResourcesManager: React.FC = () => {
       </CanvaGlassPanel>
 
       {/* ==========================================
-          🖨️ PRINT ONLY HIGH-CONTRAST AND ICS T-CARD TEMPLATE
+          🖨️ PRINT ONLY HIGH-CONTRAST AND ICS T-CARD TEMPLATE (PORTAL)
           ========================================== */}
-      {printView && (
-        <div className="print-container fixed inset-0 bg-white text-black z-[100] p-8 overflow-y-auto font-sans">
+      {printView && createPortal(
+        <div className="print-container fixed inset-0 bg-white text-black z-[9999] p-8 overflow-y-auto font-sans">
           {/* Style Injection */}
           <style dangerouslySetInnerHTML={{__html: `
             @media print {
@@ -1636,9 +1667,11 @@ const ResourcesManager: React.FC = () => {
                 color: black !important;
                 font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
               }
-              #root, header, nav, footer, .no-print, button, select, .sidebar, .topbar {
+              /* Hide standard root layout and all its parents completely */
+              #root, header, nav, footer, button, select, .sidebar, .topbar {
                 display: none !important;
               }
+              /* Make print container show and cover full area */
               .print-container {
                 display: block !important;
                 position: static !important;
@@ -1650,10 +1683,10 @@ const ResourcesManager: React.FC = () => {
           `}} />
 
           {printView === 'summary' ? (
-            <div className="space-y-6">
+            <div className="space-y-6 text-black">
               <div className="border-b-4 border-black pb-3 flex justify-between items-end">
                 <div>
-                  <h1 className="text-2xl font-black uppercase tracking-wider">Active Resource Registry</h1>
+                  <h1 className="text-2xl font-black uppercase tracking-wider text-black">Active Resource Registry</h1>
                   <p className="text-xs font-mono uppercase text-gray-600">Incident Command System (ICS) Summary Ledger</p>
                 </div>
                 <div className="text-right text-xs font-mono uppercase text-gray-600">
@@ -1662,37 +1695,37 @@ const ResourcesManager: React.FC = () => {
                 </div>
               </div>
 
-              <table className="w-full text-left border-collapse border border-black text-sm">
+              <table className="w-full text-left border-collapse border border-black text-sm text-black">
                 <thead>
-                  <tr className="bg-gray-100 border-b-2 border-black font-bold uppercase text-[10px] tracking-wider">
-                    <th className="border border-black p-2">Unit ID</th>
-                    <th className="border border-black p-2">Owning Agency</th>
-                    <th className="border border-black p-2">Category / Kind</th>
-                    <th className="border border-black p-2">Type</th>
-                    <th className="border border-black p-2">Base / Staging Location</th>
-                    <th className="border border-black p-2">Operational Status</th>
-                    <th className="border border-black p-2">Tracking Barcode</th>
+                  <tr className="bg-gray-100 border-b-2 border-black font-bold uppercase text-[10px] tracking-wider text-black">
+                    <th className="border border-black p-2 text-black">Unit ID</th>
+                    <th className="border border-black p-2 text-black">Owning Agency</th>
+                    <th className="border border-black p-2 text-black">Category / Kind</th>
+                    <th className="border border-black p-2 text-black">Type</th>
+                    <th className="border border-black p-2 text-black">Base / Staging Location</th>
+                    <th className="border border-black p-2 text-black">Operational Status</th>
+                    <th className="border border-black p-2 text-black">Tracking Barcode</th>
                   </tr>
                 </thead>
                 <tbody>
                   {(selectedResourceIds.length > 0 ? resources.filter(r => selectedResourceIds.includes(r.id)) : resources).map(r => (
-                    <tr key={r.id} className="border-b border-gray-300 font-mono text-xs">
-                      <td className="border border-black p-2 font-bold">{r.unitId || r.id}</td>
-                      <td className="border border-black p-2">{r.owningAgency || 'CASCADIA_EM'}</td>
-                      <td className="border border-black p-2">{r.category} • {r.kind}</td>
-                      <td className="border border-black p-2 font-bold">{r.typing}</td>
-                      <td className="border border-black p-2">{r.base_location} ({r.geographic.jurisdiction})</td>
-                      <td className="border border-black p-2 font-black">{r.status}</td>
-                      <td className="border border-black p-2 font-bold">{r.trackingBarcode || 'N/A'}</td>
+                    <tr key={r.id} className="border-b border-gray-300 font-mono text-xs text-black">
+                      <td className="border border-black p-2 font-bold text-black">{r.unitId || r.id}</td>
+                      <td className="border border-black p-2 text-black">{r.owningAgency || 'CASCADIA_EM'}</td>
+                      <td className="border border-black p-2 text-black">{r.category} • {r.kind}</td>
+                      <td className="border border-black p-2 font-bold text-black">{r.typing}</td>
+                      <td className="border border-black p-2 text-black">{r.base_location} ({r.geographic.jurisdiction})</td>
+                      <td className="border border-black p-2 font-black text-black">{r.status}</td>
+                      <td className="border border-black p-2 font-bold text-black">{r.trackingBarcode || 'N/A'}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           ) : (
-            <div className="space-y-6">
+            <div className="space-y-6 text-black">
               <div className="border-b-4 border-black pb-3">
-                <h1 className="text-2xl font-black uppercase tracking-wider">ICS-219 Resource T-Cards</h1>
+                <h1 className="text-2xl font-black uppercase tracking-wider text-black">ICS-219 Resource T-Cards</h1>
                 <p className="text-xs font-mono uppercase text-gray-600">Incident Command System Tracking Documents (3" x 5")</p>
               </div>
 
@@ -1706,49 +1739,49 @@ const ResourcesManager: React.FC = () => {
                   if (r.status === 'OUT_OF_SERVICE' || r.status === 'OUT OF SERVICE') statusColor = 'border-red-600 bg-red-50/10';
 
                   return (
-                    <div key={r.id} className={`border-4 rounded-xl p-4 flex flex-col justify-between h-[3in] w-[5in] shadow-sm page-break-inside-avoid break-inside-avoid ${statusColor}`}>
+                    <div key={r.id} className={`border-4 rounded-xl p-4 flex flex-col justify-between h-[3in] w-[5in] shadow-sm page-break-inside-avoid break-inside-avoid text-black ${statusColor}`}>
                       {/* T-Card Header */}
-                      <div className="border-b-2 border-black pb-1.5 flex justify-between items-start">
+                      <div className="border-b-2 border-black pb-1.5 flex justify-between items-start text-black">
                         <div>
                           <span className="text-[9px] font-bold text-gray-500 uppercase tracking-widest block">ICS-219 T-CARD</span>
-                          <span className="text-lg font-black uppercase font-mono">{r.unitId || r.id}</span>
+                          <span className="text-lg font-black uppercase font-mono text-black">{r.unitId || r.id}</span>
                         </div>
                         <div className="text-right">
                           <span className="text-[9px] font-bold text-gray-500 uppercase tracking-widest block">Operational Status</span>
-                          <span className="text-xs font-mono font-black uppercase tracking-wider border px-2 py-0.5 rounded-full bg-white">{r.status}</span>
+                          <span className="text-xs font-mono font-black uppercase tracking-wider border px-2 py-0.5 rounded-full bg-white text-black">{r.status}</span>
                         </div>
                       </div>
 
                       {/* T-Card Body Grid */}
-                      <div className="grid grid-cols-2 gap-2 text-[10px] font-mono py-2 flex-grow">
+                      <div className="grid grid-cols-2 gap-2 text-[10px] font-mono py-2 flex-grow text-black">
                         <div>
                           <span className="text-[8px] font-bold uppercase text-gray-500 block">Kind & Type</span>
-                          <span className="font-extrabold text-gray-900">{r.kind} - {r.typing}</span>
+                          <span className="font-extrabold text-black">{r.kind} - {r.typing}</span>
                         </div>
                         <div>
                           <span className="text-[8px] font-bold uppercase text-gray-500 block">Category</span>
-                          <span className="font-extrabold text-gray-900">{r.category} ({r.resource_category})</span>
+                          <span className="font-extrabold text-black">{r.category} ({r.resource_category})</span>
                         </div>
                         <div>
                           <span className="text-[8px] font-bold uppercase text-gray-500 block">Owning Agency</span>
-                          <span className="font-extrabold text-gray-900">{r.owningAgency || 'CASCADIA_EM'}</span>
+                          <span className="font-extrabold text-black">{r.owningAgency || 'CASCADIA_EM'}</span>
                         </div>
                         <div>
                           <span className="text-[8px] font-bold uppercase text-gray-500 block">Tracking Barcode</span>
-                          <span className="font-extrabold text-gray-900">{r.trackingBarcode || 'NO-BARCODE'}</span>
+                          <span className="font-extrabold text-black">{r.trackingBarcode || 'NO-BARCODE'}</span>
                         </div>
                         <div>
                           <span className="text-[8px] font-bold uppercase text-gray-500 block">Staging / Location</span>
-                          <span className="font-extrabold text-gray-900 truncate block">{r.base_location}</span>
+                          <span className="font-extrabold text-black truncate block">{r.base_location}</span>
                         </div>
                         <div>
                           <span className="text-[8px] font-bold uppercase text-gray-500 block">Incident Assignment</span>
-                          <span className="font-extrabold text-gray-900 truncate block">{r.incidentAssignment || 'UNASSIGNED'}</span>
+                          <span className="font-extrabold text-black truncate block">{r.incidentAssignment || 'UNASSIGNED'}</span>
                         </div>
                       </div>
 
                       {/* T-Card Footer */}
-                      <div className="border-t border-dashed border-gray-400 pt-1.5 flex justify-between items-center text-[8px] text-gray-500 font-mono">
+                      <div className="border-t border-dashed border-gray-400 pt-1.5 flex justify-between items-center text-[8px] text-gray-500 font-mono text-black">
                         <span>Cascadia Emergency Management (NIMS COP)</span>
                         <span>Date Printed: {new Date().toLocaleDateString()}</span>
                       </div>
@@ -1758,7 +1791,8 @@ const ResourcesManager: React.FC = () => {
               </div>
             </div>
           )}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
