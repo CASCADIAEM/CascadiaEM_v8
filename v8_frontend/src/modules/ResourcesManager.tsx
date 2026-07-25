@@ -21,7 +21,13 @@ import {
   Activity,
   Layers,
   FileSpreadsheet,
-  Eye
+  Eye,
+  Printer,
+  Download,
+  CheckSquare,
+  Square,
+  ChevronDown,
+  X
 } from 'lucide-react';
 
 // ==========================================
@@ -50,11 +56,15 @@ export interface ICSResource {
     mileage_monitor: number;
     driver_operator_cost: number;
   };
-  status: 'AVAILABLE' | 'ASSIGNED' | 'OUT OF SERVICE';
+  status: 'AVAILABLE' | 'ASSIGNED' | 'EN_ROUTE' | 'STAGING' | 'OUT_OF_SERVICE' | 'OUT OF SERVICE';
   status_updated_at: string;
   tenant_id: string;
   notes?: string;
   sub_entries?: SubResource[]; // Enforced structures for package types
+  owningAgency?: string;      // e.g., "WA-DNR", "KCFD-10", "Red Cross"
+  unitId?: string;            // e.g., "Engine 12", "Medic 31"
+  trackingBarcode?: string;   // e.g., "RES-8840" (auto-generated)
+  incidentAssignment?: string; // e.g., "Cascadia Quake - Branch II"
 }
 
 // Pre-seeded high-fidelity demonstration resources
@@ -79,7 +89,11 @@ const INITIAL_RESOURCES: ICSResource[] = [
     status: 'AVAILABLE',
     status_updated_at: new Date().toISOString(),
     tenant_id: 'cascadia_em',
-    notes: 'Heavy-duty site clearing bulldozer equipped with spark arrester.'
+    notes: 'Heavy-duty site clearing bulldozer equipped with spark arrester.',
+    owningAgency: 'WA-DNR',
+    unitId: 'DNR-D9',
+    trackingBarcode: 'RES-4481',
+    incidentAssignment: 'Cascadia Quake - Zone 1 Staging'
   },
   {
     id: 'CLINIC-2A',
@@ -101,7 +115,11 @@ const INITIAL_RESOURCES: ICSResource[] = [
     status: 'ASSIGNED',
     status_updated_at: new Date().toISOString(),
     tenant_id: 'cascadia_em',
-    notes: 'Rapid assembly clinic trailer with 4 exam rooms and cold-storage vaccination slots.'
+    notes: 'Rapid assembly clinic trailer with 4 exam rooms and cold-storage vaccination slots.',
+    owningAgency: 'Red Cross',
+    unitId: 'MEDIC-91',
+    trackingBarcode: 'RES-8820',
+    incidentAssignment: 'Cascadia Quake - Branch II'
   },
   {
     id: 'STRIKE-ENG-5',
@@ -130,7 +148,11 @@ const INITIAL_RESOURCES: ICSResource[] = [
       { id: 'TNDR-03', kind: 'WATER TENDER', typing: 'TYPE-1' },
       { id: 'TNDR-04', kind: 'WATER TENDER', typing: 'TYPE-1' },
       { id: 'TNDR-05', kind: 'WATER TENDER', typing: 'TYPE-1' }
-    ]
+    ],
+    owningAgency: 'KCFD-10',
+    unitId: 'Tender ST-5',
+    trackingBarcode: 'RES-3140',
+    incidentAssignment: 'Cascadia Quake - Sector Delta'
   }
 ];
 
@@ -185,6 +207,78 @@ const ResourcesManager: React.FC = () => {
   const [formCostDriver, setFormCostDriver] = useState(0);
   const [formNotes, setFormNotes] = useState('');
 
+  // New ICS Metadata Form States
+  const [formOwningAgency, setFormOwningAgency] = useState('');
+  const [formUnitId, setFormUnitId] = useState('');
+  const [formIncidentAssignment, setFormIncidentAssignment] = useState('');
+
+  // Bulk Multi-Select state
+  const [selectedResourceIds, setSelectedResourceIds] = useState<string[]>([]);
+
+  // Toolbar & Printing States
+  const [exportDropdownOpen, setExportDropdownOpen] = useState(false);
+  const [printDropdownOpen, setPrintDropdownOpen] = useState(false);
+  const [printView, setPrintView] = useState<'summary' | 'tcards' | null>(null);
+
+  // Export to CSV utility function
+  const exportToCSV = (data: ICSResource[]) => {
+    const headers = [
+      'ID', 'Callsign', 'Agency', 'Barcode', 'Category', 'Resource Category',
+      'Kind', 'Typing', 'Base Location', 'Jurisdiction', 'Hourly Cost',
+      'Contract Cost', 'Mileage Monitor', 'Operator Cost', 'Status', 'Assignment', 'Notes'
+    ];
+    const rows = data.map(r => [
+      r.id,
+      r.unitId || r.id,
+      r.owningAgency || 'CASCADIA_EM',
+      r.trackingBarcode || '',
+      r.category,
+      r.resource_category,
+      r.kind,
+      r.typing,
+      r.base_location,
+      r.geographic.jurisdiction,
+      r.cost.hourly,
+      r.cost.contract_rate,
+      r.cost.mileage_monitor,
+      r.cost.driver_operator_cost,
+      r.status,
+      r.incidentAssignment || 'UNASSIGNED',
+      (r.notes || '').replace(/"/g, '""')
+    ]);
+
+    const csvContent = [headers.join(','), ...rows.map(row => row.map(val => `"${val}"`).join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `ics_resource_registry_${new Date().toISOString().slice(0,10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // Export to JSON utility function
+  const exportToJSON = (data: ICSResource[]) => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `ics_resource_registry_${new Date().toISOString().slice(0,10)}.json`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // Printing trigger handler
+  const handlePrint = (view: 'summary' | 'tcards') => {
+    setPrintView(view);
+    setTimeout(() => {
+      window.print();
+      setPrintView(null);
+    }, 250);
+  };
+
   // Sub-resources builder states (Strike Team / Task Force)
   const [subIdInput, setSubIdInput] = useState('');
   const [subKindInput, setSubKindInput] = useState('AMBULANCE');
@@ -199,6 +293,19 @@ const ResourcesManager: React.FC = () => {
   // Selected resource for details popup modal
   const [selectedResource, setSelectedResource] = useState<ICSResource | null>(null);
   const [editResource, setEditResource] = useState<ICSResource | null>(null);
+
+  // Real-time synchronization subscription to DataBus for cross-module integration
+  useEffect(() => {
+    const unsubscribe = dataBus.subscribe((packet) => {
+      if (packet.type === 'SYSTEM' && packet.payload?.entity === 'ics_resources') {
+        const updated = dataBus.getCache<ICSResource[]>('ics_resources');
+        if (updated) {
+          setResources(updated);
+        }
+      }
+    });
+    return () => unsubscribe();
+  }, []);
 
   const handleOpenDetails = (resource: ICSResource) => {
     setSelectedResource(resource);
@@ -350,6 +457,8 @@ const ResourcesManager: React.FC = () => {
       return;
     }
 
+    const generatedBarcode = 'RES-' + Math.floor(1000 + Math.random() * 9000);
+
     const newResource: ICSResource = {
       id: normalizedId,
       category: formCategory,
@@ -371,7 +480,11 @@ const ResourcesManager: React.FC = () => {
       status_updated_at: new Date().toISOString(),
       tenant_id: 'cascadia_em',
       notes: formNotes.trim(),
-      sub_entries: ['STRIKE TEAM', 'TASK FORCE'].includes(formResCategory) ? tempSubEntries : undefined
+      sub_entries: ['STRIKE TEAM', 'TASK FORCE'].includes(formResCategory) ? tempSubEntries : undefined,
+      owningAgency: formOwningAgency.trim() || 'CASCADIA_EM',
+      unitId: formUnitId.trim() || normalizedId,
+      trackingBarcode: generatedBarcode,
+      incidentAssignment: formIncidentAssignment.trim() || 'UNASSIGNED'
     };
 
     setResources([...resources, newResource]);
@@ -400,6 +513,9 @@ const ResourcesManager: React.FC = () => {
 
     // Reset only unit-specific or package-specific Form Fields to support rapid duplicate entry
     setFormNotes('');
+    setFormOwningAgency('');
+    setFormUnitId('');
+    setFormIncidentAssignment('');
     setFormSubEntries([]);
   };
 
@@ -709,6 +825,31 @@ const ResourcesManager: React.FC = () => {
             </CanvaFormRow>
           </div>
 
+          {/* NIMS / ICS Core Identifiers */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-zinc-950/40 p-4 border border-zinc-900 rounded-xl">
+            <CanvaFormRow label="Owning Agency / Org">
+              <CanvaInput 
+                placeholder="e.g. WA-DNR, KCFD-10, Red Cross"
+                value={formOwningAgency}
+                onChange={(e) => setFormOwningAgency(e.target.value)}
+              />
+            </CanvaFormRow>
+            <CanvaFormRow label="Unit Callsign / Unit ID">
+              <CanvaInput 
+                placeholder="e.g. Engine 12, Medic 31"
+                value={formUnitId}
+                onChange={(e) => setFormUnitId(e.target.value)}
+              />
+            </CanvaFormRow>
+            <CanvaFormRow label="Incident Assignment">
+              <CanvaInput 
+                placeholder="e.g. Cascadia Quake - Branch II"
+                value={formIncidentAssignment}
+                onChange={(e) => setFormIncidentAssignment(e.target.value)}
+              />
+            </CanvaFormRow>
+          </div>
+
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* 💸 Cost Audit Sheet */}
             <div className="bg-zinc-950/80 border border-zinc-900 p-4 rounded-xl space-y-3">
@@ -841,24 +982,155 @@ const ResourcesManager: React.FC = () => {
       {/* ==========================================
           🖥️ MAIN ACTIVE RESOURCE REGISTRY LEDGER (FULL WIDTH)
           ========================================== */}
-      <CanvaGlassPanel className="p-6 border border-zinc-800 space-y-4" glow>
-        <div className="flex items-center justify-between border-b border-zinc-800 pb-4">
+      <CanvaGlassPanel className="p-6 border border-zinc-800 space-y-4 no-print" glow>
+        <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-zinc-800 pb-4 gap-4">
           <div className="flex items-center gap-2">
             <Layers size={18} className="text-amber-500" />
             <h2 className="text-xl font-extrabold uppercase text-zinc-100 tracking-wide">
               Active Resource Registry
             </h2>
           </div>
-          <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest bg-zinc-950 px-3 py-1.5 border border-zinc-900 rounded-full">
-            {resources.length} active ledgers
-          </span>
+          
+          {/* Action Toolbar */}
+          <div className="flex items-center flex-wrap gap-2 relative">
+            {/* Multi-select Info Action Bar */}
+            {selectedResourceIds.length > 0 && (
+              <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/20 px-3 py-1.5 rounded-lg text-xs font-bold text-amber-500 mr-2 animate-pulse">
+                <span>{selectedResourceIds.length} Selected</span>
+                <button 
+                  onClick={() => setSelectedResourceIds([])}
+                  className="p-0.5 hover:bg-amber-500/20 rounded transition-colors text-amber-500"
+                  title="Clear Selection"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            )}
+
+            {/* Export Dropdown */}
+            <div className="relative">
+              <CanvaButton 
+                variant="secondary"
+                onClick={() => {
+                  setExportDropdownOpen(!exportDropdownOpen);
+                  setPrintDropdownOpen(false);
+                }}
+                className="flex items-center gap-1 text-[11px] py-1.5 px-3"
+              >
+                <Download size={13} /> Export <ChevronDown size={12} />
+              </CanvaButton>
+              {exportDropdownOpen && (
+                <div className="absolute right-0 mt-1.5 w-56 bg-zinc-950 border border-zinc-800 rounded-xl shadow-2xl p-1.5 z-40 space-y-1">
+                  <button 
+                    onClick={() => {
+                      exportToCSV(resources);
+                      setExportDropdownOpen(false);
+                    }}
+                    className="w-full text-left font-mono font-bold text-[10px] text-zinc-300 hover:text-amber-400 hover:bg-zinc-900 px-3 py-2 rounded-lg transition-colors flex items-center gap-2"
+                  >
+                    <FileSpreadsheet size={12} className="text-emerald-500" /> Export All (CSV)
+                  </button>
+                  <button 
+                    onClick={() => {
+                      exportToJSON(resources);
+                      setExportDropdownOpen(false);
+                    }}
+                    className="w-full text-left font-mono font-bold text-[10px] text-zinc-300 hover:text-amber-400 hover:bg-zinc-900 px-3 py-2 rounded-lg transition-colors flex items-center gap-2"
+                  >
+                    <Layers size={12} className="text-yellow-500" /> Export All (JSON)
+                  </button>
+                  <div className="border-t border-zinc-900 my-1" />
+                  <button 
+                    disabled={selectedResourceIds.length === 0}
+                    onClick={() => {
+                      exportToCSV(resources.filter(r => selectedResourceIds.includes(r.id)));
+                      setExportDropdownOpen(false);
+                    }}
+                    className="w-full text-left font-mono font-bold text-[10px] text-zinc-300 hover:text-amber-400 hover:bg-zinc-900 px-3 py-2 rounded-lg transition-colors flex items-center gap-2 disabled:opacity-40 disabled:pointer-events-none"
+                  >
+                    <FileSpreadsheet size={12} className="text-emerald-500/50" /> Export Selected ({selectedResourceIds.length}) (CSV)
+                  </button>
+                  <button 
+                    disabled={selectedResourceIds.length === 0}
+                    onClick={() => {
+                      exportToJSON(resources.filter(r => selectedResourceIds.includes(r.id)));
+                      setExportDropdownOpen(false);
+                    }}
+                    className="w-full text-left font-mono font-bold text-[10px] text-zinc-300 hover:text-amber-400 hover:bg-zinc-900 px-3 py-2 rounded-lg transition-colors flex items-center gap-2 disabled:opacity-40 disabled:pointer-events-none"
+                  >
+                    <Layers size={12} className="text-yellow-500/50" /> Export Selected ({selectedResourceIds.length}) (JSON)
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Print Dropdown */}
+            <div className="relative">
+              <CanvaButton 
+                variant="secondary"
+                onClick={() => {
+                  setPrintDropdownOpen(!printDropdownOpen);
+                  setExportDropdownOpen(false);
+                }}
+                className="flex items-center gap-1 text-[11px] py-1.5 px-3"
+              >
+                <Printer size={13} /> Print <ChevronDown size={12} />
+              </CanvaButton>
+              {printDropdownOpen && (
+                <div className="absolute right-0 mt-1.5 w-56 bg-zinc-950 border border-zinc-800 rounded-xl shadow-2xl p-1.5 z-40 space-y-1">
+                  <button 
+                    onClick={() => {
+                      handlePrint('summary');
+                      setPrintDropdownOpen(false);
+                    }}
+                    className="w-full text-left font-mono font-bold text-[10px] text-zinc-300 hover:text-amber-400 hover:bg-zinc-900 px-3 py-2 rounded-lg transition-colors flex items-center gap-2"
+                  >
+                    <FileSpreadsheet size={12} className="text-indigo-400" /> Print Summary Table
+                  </button>
+                  <button 
+                    onClick={() => {
+                      handlePrint('tcards');
+                      setPrintDropdownOpen(false);
+                    }}
+                    className="w-full text-left font-mono font-bold text-[10px] text-zinc-300 hover:text-amber-400 hover:bg-zinc-900 px-3 py-2 rounded-lg transition-colors flex items-center gap-2"
+                  >
+                    <Layers size={12} className="text-amber-400" /> Print ICS T-Cards (ICS-219)
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest bg-zinc-950 px-3 py-1.5 border border-zinc-900 rounded-full shrink-0">
+              {resources.length} active ledgers
+            </span>
+          </div>
         </div>
 
+        {/* List of Resources */}
         <div className="overflow-x-auto custom-scroll">
           <table className="w-full text-left border-collapse min-w-[800px]">
             <thead>
               <tr className="border-b border-zinc-800 text-[10px] uppercase font-extrabold text-zinc-500 tracking-widest">
-                <th className="pb-3 pl-4">Identifier / Category</th>
+                <th className="pb-3 pl-4 w-10">
+                  <button 
+                    onClick={() => {
+                      if (resources.length > 0 && selectedResourceIds.length === resources.length) {
+                        setSelectedResourceIds([]);
+                      } else {
+                        setSelectedResourceIds(resources.map(r => r.id));
+                      }
+                    }}
+                    className="text-zinc-600 hover:text-zinc-300 transition-colors"
+                    title={selectedResourceIds.length === resources.length ? "Deselect All" : "Select All"}
+                  >
+                    {selectedResourceIds.length === resources.length && resources.length > 0 ? (
+                      <CheckSquare size={14} className="text-amber-500" />
+                    ) : (
+                      <Square size={14} />
+                    )}
+                  </button>
+                </th>
+                <th className="pb-3 pl-2">Identifier / Category</th>
                 <th className="pb-3">Functional Kind</th>
                 <th className="pb-3">Capability Rating</th>
                 <th className="pb-3">Base Location / Jurisdiction</th>
@@ -869,78 +1141,109 @@ const ResourcesManager: React.FC = () => {
             <tbody className="divide-y divide-zinc-900 text-xs">
               {resources.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-zinc-600 font-bold tracking-wide">
+                  <td colSpan={7} className="py-8 text-center text-zinc-600 font-bold tracking-wide">
                     NO ACTIVE RESOURCES DEPLOYED IN SYSTEM
                   </td>
                 </tr>
               ) : (
-                resources.map((resource) => (
-                  <tr key={resource.id} className="hover:bg-zinc-950/40 transition-colors">
-                    <td className="py-4 pl-4">
-                      <div className="flex items-center gap-2">
-                        <span 
-                          className="font-mono font-black text-zinc-100 text-sm hover:text-amber-400 cursor-pointer transition-colors"
-                          onClick={() => handleOpenDetails(resource)}
+                resources.map((resource) => {
+                  const isChecked = selectedResourceIds.includes(resource.id);
+                  return (
+                    <tr key={resource.id} className={`hover:bg-zinc-950/40 transition-colors ${isChecked ? 'bg-amber-500/[0.02]' : ''}`}>
+                      <td className="py-4 pl-4">
+                        <button 
+                          onClick={() => {
+                            if (isChecked) {
+                              setSelectedResourceIds(selectedResourceIds.filter(id => id !== resource.id));
+                            } else {
+                              setSelectedResourceIds([...selectedResourceIds, resource.id]);
+                            }
+                          }}
+                          className="text-zinc-600 hover:text-zinc-300 transition-colors"
                         >
-                          {resource.id}
-                        </span>
-                        <span className="text-[9px] font-bold bg-zinc-950 border border-zinc-900 text-amber-500 px-2 py-0.5 rounded">
-                          {resource.resource_category}
-                        </span>
-                      </div>
-                      <div className="text-[10px] font-mono text-zinc-500 uppercase mt-0.5">
-                        {resource.category}
-                      </div>
-                    </td>
-                    <td className="py-4 font-bold text-zinc-300">
-                      {resource.kind}
-                    </td>
-                    <td className="py-4 font-black text-amber-500 font-mono">
-                      {resource.typing}
-                    </td>
-                    <td className="py-4 text-zinc-300">
-                      <div className="font-semibold">{resource.base_location}</div>
-                      <div className="text-[10px] text-zinc-500 mt-0.5">{resource.geographic.jurisdiction}</div>
-                    </td>
-                    <td className="py-4">
-                      <select
-                        value={resource.status}
-                        onChange={(e) => handleStatusChange(resource.id, e.target.value as ICSResource['status'])}
-                        className={`font-mono font-black text-[10px] border uppercase tracking-wider px-2.5 py-1.5 rounded-full cursor-pointer focus:outline-none ${
-                          resource.status === 'AVAILABLE'
-                            ? 'bg-green-500/15 border-green-500/30 text-green-500'
-                            : resource.status === 'ASSIGNED'
-                            ? 'bg-blue-500/15 border-blue-500/30 text-blue-500'
-                            : 'bg-red-500/15 border-red-500/30 text-red-500'
-                        }`}
-                      >
-                        <option value="AVAILABLE">AVAILABLE</option>
-                        <option value="ASSIGNED">ASSIGNED</option>
-                        <option value="OUT OF SERVICE">OUT OF SERVICE</option>
-                      </select>
-                    </td>
-                    <td className="py-4 text-right pr-4">
-                      <div className="flex items-center justify-end gap-2">
-                        <CanvaButton
-                          variant="secondary"
-                          onClick={() => handleOpenDetails(resource)}
-                          className="p-1 px-2.5 text-[10px] flex items-center gap-1"
-                          title="View Full Details"
+                          {isChecked ? (
+                            <CheckSquare size={14} className="text-amber-500" />
+                          ) : (
+                            <Square size={14} />
+                          )}
+                        </button>
+                      </td>
+                      <td className="py-4 pl-2">
+                        <div className="flex items-center gap-2">
+                          <span 
+                            className="font-mono font-black text-zinc-100 text-sm hover:text-amber-400 cursor-pointer transition-colors"
+                            onClick={() => handleOpenDetails(resource)}
+                          >
+                            {resource.unitId || resource.id}
+                          </span>
+                          <span className="text-[9px] font-bold bg-zinc-950 border border-zinc-900 text-amber-500 px-2 py-0.5 rounded uppercase">
+                            {resource.resource_category}
+                          </span>
+                        </div>
+                        <div className="text-[10px] font-mono text-zinc-500 uppercase mt-1 flex items-center gap-1.5">
+                          <span>{resource.owningAgency || 'CASCADIA_EM'}</span>
+                          <span>•</span>
+                          <span>{resource.category}</span>
+                          <span>•</span>
+                          <span className="text-zinc-600 font-bold">{resource.trackingBarcode || 'NO-BARCODE'}</span>
+                        </div>
+                      </td>
+                      <td className="py-4 font-bold text-zinc-300">
+                        {resource.kind}
+                      </td>
+                      <td className="py-4 font-black text-amber-500 font-mono">
+                        {resource.typing}
+                      </td>
+                      <td className="py-4 text-zinc-300">
+                        <div className="font-semibold">{resource.base_location}</div>
+                        <div className="text-[10px] text-zinc-500 mt-0.5">{resource.geographic.jurisdiction}</div>
+                      </td>
+                      <td className="py-4">
+                        <select
+                          value={resource.status}
+                          onChange={(e) => handleStatusChange(resource.id, e.target.value as ICSResource['status'])}
+                          className={`font-mono font-black text-[10px] border uppercase tracking-wider px-2.5 py-1.5 rounded-full cursor-pointer focus:outline-none ${
+                            resource.status === 'AVAILABLE'
+                              ? 'bg-green-500/15 border-green-500/30 text-green-500'
+                              : resource.status === 'ASSIGNED'
+                              ? 'bg-blue-500/15 border-blue-500/30 text-blue-500'
+                              : resource.status === 'EN_ROUTE'
+                              ? 'bg-purple-500/15 border-purple-500/30 text-purple-500'
+                              : resource.status === 'STAGING'
+                              ? 'bg-yellow-500/15 border-yellow-500/30 text-yellow-500'
+                              : 'bg-red-500/15 border-red-500/30 text-red-500'
+                          }`}
                         >
-                          <Eye size={12} /> Details
-                        </CanvaButton>
-                        <CanvaButton
-                          variant="danger"
-                          onClick={() => handleDeleteResource(resource.id)}
-                          className="py-1 px-2.5 text-[10px]"
-                          title="Delete/Decommission"
-                        >
-                          <Trash2 size={12} />
-                        </CanvaButton>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                          <option value="AVAILABLE">AVAILABLE</option>
+                          <option value="ASSIGNED">ASSIGNED</option>
+                          <option value="EN_ROUTE">EN ROUTE</option>
+                          <option value="STAGING">STAGING</option>
+                          <option value="OUT_OF_SERVICE">OUT OF SERVICE</option>
+                        </select>
+                      </td>
+                      <td className="py-4 text-right pr-4">
+                        <div className="flex items-center justify-end gap-2">
+                          <CanvaButton
+                            variant="secondary"
+                            onClick={() => handleOpenDetails(resource)}
+                            className="p-1 px-2.5 text-[10px] flex items-center gap-1"
+                            title="View Full Details"
+                          >
+                            <Eye size={12} /> Details
+                          </CanvaButton>
+                          <CanvaButton
+                            variant="danger"
+                            onClick={() => handleDeleteResource(resource.id)}
+                            className="py-1 px-2.5 text-[10px]"
+                            title="Delete/Decommission"
+                          >
+                            <Trash2 size={12} />
+                          </CanvaButton>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -991,12 +1294,18 @@ const ResourcesManager: React.FC = () => {
                         ? 'bg-green-500/15 border-green-500/30 text-green-500'
                         : editResource.status === 'ASSIGNED'
                         ? 'bg-blue-500/15 border-blue-500/30 text-blue-500'
+                        : editResource.status === 'EN_ROUTE'
+                        ? 'bg-purple-500/15 border-purple-500/30 text-purple-500'
+                        : editResource.status === 'STAGING'
+                        ? 'bg-yellow-500/15 border-yellow-500/30 text-yellow-500'
                         : 'bg-red-500/15 border-red-500/30 text-red-500'
                     }`}
                   >
                     <option value="AVAILABLE">AVAILABLE</option>
                     <option value="ASSIGNED">ASSIGNED</option>
-                    <option value="OUT OF SERVICE">OUT OF SERVICE</option>
+                    <option value="EN_ROUTE">EN ROUTE</option>
+                    <option value="STAGING">STAGING</option>
+                    <option value="OUT_OF_SERVICE">OUT OF SERVICE</option>
                   </select>
                 </div>
 
@@ -1052,6 +1361,50 @@ const ResourcesManager: React.FC = () => {
                     onChange={(e) => setEditResource(prev => prev ? { ...prev, base_location: e.target.value } : null)}
                     className="h-8 py-0 px-2 text-xs font-bold text-zinc-100 bg-zinc-950/60 border-zinc-800"
                   />
+                </div>
+
+                {/* 📂 NIMS ICS Metadata Edit Block */}
+                <div className="bg-zinc-950/80 border border-zinc-900 p-4 rounded-xl space-y-3">
+                  <div className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest border-b border-zinc-900 pb-1.5">
+                    NIMS / ICS Resource Identification Metadata
+                  </div>
+                  <div className="grid grid-cols-2 gap-4 text-xs">
+                    <div className="bg-zinc-950/40 p-3 border border-zinc-900/60 rounded-xl space-y-1">
+                      <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider block">Owning Agency</span>
+                      <CanvaInput 
+                        value={editResource.owningAgency || ''}
+                        onChange={(e) => setEditResource(prev => prev ? { ...prev, owningAgency: e.target.value } : null)}
+                        className="h-8 py-0 px-2 text-xs font-bold text-zinc-100 bg-zinc-950/60 border-zinc-800"
+                        placeholder="e.g. WA-DNR"
+                      />
+                    </div>
+                    <div className="bg-zinc-950/40 p-3 border border-zinc-900/60 rounded-xl space-y-1">
+                      <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider block">Unit Callsign / Unit ID</span>
+                      <CanvaInput 
+                        value={editResource.unitId || ''}
+                        onChange={(e) => setEditResource(prev => prev ? { ...prev, unitId: e.target.value } : null)}
+                        className="h-8 py-0 px-2 text-xs font-bold text-zinc-100 bg-zinc-950/60 border-zinc-800"
+                        placeholder="e.g. Engine 12"
+                      />
+                    </div>
+                    <div className="bg-zinc-950/40 p-3 border border-zinc-900/60 rounded-xl space-y-1">
+                      <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider block">Tracking Barcode</span>
+                      <CanvaInput 
+                        value={editResource.trackingBarcode || ''}
+                        disabled
+                        className="h-8 py-0 px-2 text-xs font-mono font-bold text-zinc-500 bg-zinc-950/20 border-zinc-900/60 cursor-not-allowed"
+                      />
+                    </div>
+                    <div className="bg-zinc-950/40 p-3 border border-zinc-900/60 rounded-xl space-y-1">
+                      <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider block">Incident Assignment</span>
+                      <CanvaInput 
+                        value={editResource.incidentAssignment || ''}
+                        onChange={(e) => setEditResource(prev => prev ? { ...prev, incidentAssignment: e.target.value } : null)}
+                        className="h-8 py-0 px-2 text-xs font-bold text-zinc-100 bg-zinc-950/60 border-zinc-800"
+                        placeholder="e.g. Cascadia Quake - Branch II"
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 {/* Cost Section */}
@@ -1269,6 +1622,144 @@ const ResourcesManager: React.FC = () => {
           </div>
         </div>
       </CanvaGlassPanel>
+
+      {/* ==========================================
+          🖨️ PRINT ONLY HIGH-CONTRAST AND ICS T-CARD TEMPLATE
+          ========================================== */}
+      {printView && (
+        <div className="print-container fixed inset-0 bg-white text-black z-[100] p-8 overflow-y-auto font-sans">
+          {/* Style Injection */}
+          <style dangerouslySetInnerHTML={{__html: `
+            @media print {
+              body {
+                background: white !important;
+                color: black !important;
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
+              }
+              #root, header, nav, footer, .no-print, button, select, .sidebar, .topbar {
+                display: none !important;
+              }
+              .print-container {
+                display: block !important;
+                position: static !important;
+                background: white !important;
+                color: black !important;
+                width: 100% !important;
+              }
+            }
+          `}} />
+
+          {printView === 'summary' ? (
+            <div className="space-y-6">
+              <div className="border-b-4 border-black pb-3 flex justify-between items-end">
+                <div>
+                  <h1 className="text-2xl font-black uppercase tracking-wider">Active Resource Registry</h1>
+                  <p className="text-xs font-mono uppercase text-gray-600">Incident Command System (ICS) Summary Ledger</p>
+                </div>
+                <div className="text-right text-xs font-mono uppercase text-gray-600">
+                  <div>Date: {new Date().toLocaleDateString()}</div>
+                  <div>Units: {selectedResourceIds.length > 0 ? `${selectedResourceIds.length} Selected` : `${resources.length} Total`}</div>
+                </div>
+              </div>
+
+              <table className="w-full text-left border-collapse border border-black text-sm">
+                <thead>
+                  <tr className="bg-gray-100 border-b-2 border-black font-bold uppercase text-[10px] tracking-wider">
+                    <th className="border border-black p-2">Unit ID</th>
+                    <th className="border border-black p-2">Owning Agency</th>
+                    <th className="border border-black p-2">Category / Kind</th>
+                    <th className="border border-black p-2">Type</th>
+                    <th className="border border-black p-2">Base / Staging Location</th>
+                    <th className="border border-black p-2">Operational Status</th>
+                    <th className="border border-black p-2">Tracking Barcode</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(selectedResourceIds.length > 0 ? resources.filter(r => selectedResourceIds.includes(r.id)) : resources).map(r => (
+                    <tr key={r.id} className="border-b border-gray-300 font-mono text-xs">
+                      <td className="border border-black p-2 font-bold">{r.unitId || r.id}</td>
+                      <td className="border border-black p-2">{r.owningAgency || 'CASCADIA_EM'}</td>
+                      <td className="border border-black p-2">{r.category} • {r.kind}</td>
+                      <td className="border border-black p-2 font-bold">{r.typing}</td>
+                      <td className="border border-black p-2">{r.base_location} ({r.geographic.jurisdiction})</td>
+                      <td className="border border-black p-2 font-black">{r.status}</td>
+                      <td className="border border-black p-2 font-bold">{r.trackingBarcode || 'N/A'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              <div className="border-b-4 border-black pb-3">
+                <h1 className="text-2xl font-black uppercase tracking-wider">ICS-219 Resource T-Cards</h1>
+                <p className="text-xs font-mono uppercase text-gray-600">Incident Command System Tracking Documents (3" x 5")</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-6">
+                {(selectedResourceIds.length > 0 ? resources.filter(r => selectedResourceIds.includes(r.id)) : resources).map(r => {
+                  let statusColor = 'border-gray-400 bg-white';
+                  if (r.status === 'AVAILABLE') statusColor = 'border-green-600 bg-green-50/10';
+                  if (r.status === 'ASSIGNED') statusColor = 'border-blue-600 bg-blue-50/10';
+                  if (r.status === 'EN_ROUTE') statusColor = 'border-purple-600 bg-purple-50/10';
+                  if (r.status === 'STAGING') statusColor = 'border-yellow-600 bg-yellow-50/10';
+                  if (r.status === 'OUT_OF_SERVICE' || r.status === 'OUT OF SERVICE') statusColor = 'border-red-600 bg-red-50/10';
+
+                  return (
+                    <div key={r.id} className={`border-4 rounded-xl p-4 flex flex-col justify-between h-[3in] w-[5in] shadow-sm page-break-inside-avoid break-inside-avoid ${statusColor}`}>
+                      {/* T-Card Header */}
+                      <div className="border-b-2 border-black pb-1.5 flex justify-between items-start">
+                        <div>
+                          <span className="text-[9px] font-bold text-gray-500 uppercase tracking-widest block">ICS-219 T-CARD</span>
+                          <span className="text-lg font-black uppercase font-mono">{r.unitId || r.id}</span>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-[9px] font-bold text-gray-500 uppercase tracking-widest block">Operational Status</span>
+                          <span className="text-xs font-mono font-black uppercase tracking-wider border px-2 py-0.5 rounded-full bg-white">{r.status}</span>
+                        </div>
+                      </div>
+
+                      {/* T-Card Body Grid */}
+                      <div className="grid grid-cols-2 gap-2 text-[10px] font-mono py-2 flex-grow">
+                        <div>
+                          <span className="text-[8px] font-bold uppercase text-gray-500 block">Kind & Type</span>
+                          <span className="font-extrabold text-gray-900">{r.kind} - {r.typing}</span>
+                        </div>
+                        <div>
+                          <span className="text-[8px] font-bold uppercase text-gray-500 block">Category</span>
+                          <span className="font-extrabold text-gray-900">{r.category} ({r.resource_category})</span>
+                        </div>
+                        <div>
+                          <span className="text-[8px] font-bold uppercase text-gray-500 block">Owning Agency</span>
+                          <span className="font-extrabold text-gray-900">{r.owningAgency || 'CASCADIA_EM'}</span>
+                        </div>
+                        <div>
+                          <span className="text-[8px] font-bold uppercase text-gray-500 block">Tracking Barcode</span>
+                          <span className="font-extrabold text-gray-900">{r.trackingBarcode || 'NO-BARCODE'}</span>
+                        </div>
+                        <div>
+                          <span className="text-[8px] font-bold uppercase text-gray-500 block">Staging / Location</span>
+                          <span className="font-extrabold text-gray-900 truncate block">{r.base_location}</span>
+                        </div>
+                        <div>
+                          <span className="text-[8px] font-bold uppercase text-gray-500 block">Incident Assignment</span>
+                          <span className="font-extrabold text-gray-900 truncate block">{r.incidentAssignment || 'UNASSIGNED'}</span>
+                        </div>
+                      </div>
+
+                      {/* T-Card Footer */}
+                      <div className="border-t border-dashed border-gray-400 pt-1.5 flex justify-between items-center text-[8px] text-gray-500 font-mono">
+                        <span>Cascadia Emergency Management (NIMS COP)</span>
+                        <span>Date Printed: {new Date().toLocaleDateString()}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

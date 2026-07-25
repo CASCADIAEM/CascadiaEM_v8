@@ -1668,5 +1668,65 @@
       "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Resource identifier MED TENT completely removed from EOC active register."
     },
     "severity": "high"
+  },
+  {
+    "id": "PKT-1784946658088-711",
+    "timestamp": "2026-07-24T19:30:58.088463",
+    "type": "COMMS",
+    "origin": "COMMAND_CENTER",
+    "payload": {
+      "message": "\ud83d\udccb [FIELD_OPS] Update: Operational variables updated: Kind=MOBILE CLINIC, Typing=TYPE-1, Base=INCIDENT COMMAND POST, BurnRate=$300/hr"
+    },
+    "severity": "medium"
+  },
+  {
+    "id": "PKT-1784946681959-713",
+    "timestamp": "2026-07-24T19:31:21.959721",
+    "type": "SYSTEM",
+    "origin": "COMMAND_CENTER",
+    "payload": {
+      "message": "\ud83d\udccb [FIELD_OPS] Update: Operational variables updated: Kind=SECURITY VEHICLE, Typing=TYPE-1, Base=EOC CENTRAL STAGING, BurnRate=$150/hr"
+    },
+    "severity": "medium"
+  },
+  {
+    "id": "PKT-1784946704531-686",
+    "timestamp": "2026-07-24T19:31:44.531323",
+    "type": "SYSTEM",
+    "origin": "COMMAND_CENTER",
+    "payload": {
+      "message": "\ud83d\udccb [FIELD_OPS] Update: Operational variables updated: Kind=SECURITY VEHICLE, Typing=TYPE-1, Base=EOC CENTRAL STAGING, BurnRate=$150/hr"
+    },
+    "severity": "medium"
+  },
+  {
+    "id": "PKT-1784946731723-538",
+    "timestamp": "2026-07-24T19:32:11.723658",
+    "type": "COMMS",
+    "origin": "COMMAND_CENTER",
+    "payload": {
+      "message": "\ud83d\udccb [FIELD_OPS] Update: Operational variables updated: Kind=MOBILE CLINIC, Typing=TYPE-1, Base=INCIDENT COMMAND POST, BurnRate=$300/hr"
+    },
+    "severity": "medium"
+  },
+  {
+    "id": "PKT-1784946786991-113",
+    "timestamp": "2026-07-24T19:33:06.991433",
+    "type": "COMMS",
+    "origin": "COMMAND_CENTER",
+    "payload": {
+      "message": "\ud83d\udccb [FIELD_OPS] Update: Operational variables updated: Kind=MEDICAL TENT, Typing=TYPE-1, Base=INCIDENT COMMAND POST, BurnRate=$300/hr"
+    },
+    "severity": "medium"
+  },
+  {
+    "id": "PKT-1784947043887-253",
+    "timestamp": "2026-07-24T19:37:23.888006",
+    "type": "DISPATCH",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Resource identifier MED TENT completely removed from EOC active register."
+    },
+    "severity": "high"
   }
 ]
