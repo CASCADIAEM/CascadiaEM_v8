@@ -1,19 +1,41 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
-  Users, Plus, Search, X, MapPin, RotateCcw, Trash2, Activity, Flame, Shield, Building2, Wrench, Truck
+  Users, 
+  Shield, 
+  Search, 
+  Plus, 
+  Trash2, 
+  Truck, 
+  Activity, 
+  UserPlus, 
+  Box, 
+  Filter,
+  X,
+  FileText,
+  Printer,
+  CheckCircle2,
+  AlertCircle,
+  Edit3,
+  LayoutList,
+  LayoutGrid,
+  ShieldCheck,
+  UserCheck,
+  Clock,
+  Flame,
+  Wrench,
+  Building2
 } from 'lucide-react';
 import { dataBus } from '../services/DataBus';
-import { useDropdowns } from '../services/DropdownService';
 import { 
-  CanvaGlassPanel, 
-  CanvaButton, 
-  CanvaInput, 
-  CanvaSelect,
-  CanvaFormRow,
-  CanvaDropdownCustomizer
+  CanvaSelect
 } from '../components/DesignSandbox';
 import type { ICSResource } from './ResourcesManager';
+import { INITIAL_CONTACTS } from './ContactManager';
 
+
+// ==========================================
+// 📋 STRUCTURAL TYPING SCHEMAS matching systems
+// ==========================================
 interface Responder {
   id: string;
   name: string;
@@ -24,224 +46,75 @@ interface Responder {
   teamId?: string | null;
 }
 
-interface Incident {
-  id: string;
-  label: string;
-  lat: number;
-  lng: number;
-  icon?: string;
-  nature?: string;
-  incidentTitle?: string;
-  priority?: 'low' | 'medium' | 'high' | 'critical' | string;
-  unitsAssigned?: string[];
-  presentAgencies?: string[];
-  description?: string;
-  timestamp?: string;
+
+
+interface VerificationLogEntry {
+  timestamp: string;
+  user: string;
+  note: string;
 }
 
 interface TacticalUnit {
   id: string;
+  code: string;
   name: string;
-  type: 'STRIKE_TEAM' | 'TASK_FORCE' | 'UNIT' | 'GROUP' | string;
-  members: string[]; // Array of responder IDs from contacts_list
-  assignedResourceIds?: string[]; // Array of physical resource IDs from ics_resources
-  status: 'ACTIVE' | 'STANDBY' | 'DEMOBILIZED';
-  targetId: 'staging' | 'field_ops' | 'medical' | string; // Division lane or Incident ID
+  unitClass: string;
+  status: 'DEPLOYED' | 'STAGING AREA POOL' | 'ASSIGNED' | 'EN ROUTE' | 'ON SCENE' | 'UNAVAILABLE' | 'OUT OF SERVICE' | string;
+  leaderId: string | null;
+  radioFreq: string;
+  operationalPeriod: string;
+  workLocation: string;
+  specialInstructions: string;
+  verified: boolean;
+  verificationLog: VerificationLogEntry[];
+  checks: {
+    radio: boolean;
+    safety: boolean;
+    assets: boolean;
+    leader: boolean;
+  };
+  members: string[]; // Roster responder IDs from contacts_list
+  assignedResourceIds?: string[]; // Asset IDs from ics_resources
+  targetId: 'staging' | 'field_ops' | 'medical' | string; // Division lane / incident mapping
   mission?: string | null;
   tenant_id: 'cascadia_em';
   createdAt: string;
-
-  // Timeline A: Event Dispatch
-  timeOfCallRadioNotification?: string | null;
-  timeUnitAssigned?: string | null;
-  timeUnitEnroute?: string | null;
-  timeArrivedScene?: string | null;
-  is911Called?: boolean;
-  timeOnScene?: string | null;
-  timeAvailable?: string | null;
-  dispositionNotes?: string | null;
-  currentStep: 'staging' | 'assigned' | 'enroute' | 'arrived' | 'on_scene' | 'available' | 'disposed';
-
-  // Timeline B: External 911 Handover
-  time911Called?: string | null;
-  time911Arrived?: string | null;
-  time911OnScene?: string | null;
-  time911TransportedReleased?: string | null;
-  time911LeftScene?: string | null;
-  totalTime?: string | null;
-  step911: 'idle' | 'called' | 'arrived' | 'on_scene' | 'transported' | 'left' | 'done';
 }
 
-const DEFAULT_SEED_CONTACTS = [
+// Low-Code NIMS Class Categories for assembly list
+const ICS_UNIT_CLASSES = [
   {
-    id: '1',
-    name: 'Michael Fearnehough',
-    role: 'Watch Lead',
-    esf: 'ESF-5 (Emergency Management)',
-    status: 'ACTIVE',
-    contactInfo: {
-      name: 'Michael Fearnehough',
-      role: 'Watch Lead',
-      esf: 'ESF-5 (Emergency Management)'
-    },
-    professionalProfile: {
-      callSign: 'CASCADIA-1',
-      titleRank: 'CASCADIA EM'
-    }
+    category: 'MICRO / SUB-UNIT LEVEL',
+    options: [
+      { value: 'SINGLE RESOURCE', label: 'Single Resource (Individual Assignment)', desc: '1 Person with assigned role' },
+      { value: 'SQUAD / CREW', label: 'Squad / Crew (2-5 Personnel)', desc: 'Small tactical element' }
+    ]
   },
   {
-    id: '2',
-    name: 'Lisa Jackson',
-    role: 'Logistics Supervisor',
-    esf: 'ESF-7 (Resources & Logistics)',
-    status: 'ACTIVE',
-    contactInfo: {
-      name: 'Lisa Jackson',
-      role: 'Logistics Supervisor',
-      esf: 'ESF-7 (Resources & Logistics)'
-    },
-    professionalProfile: {
-      callSign: 'CASCADIA-2',
-      titleRank: 'CASCADIA LOG'
-    }
+    category: 'STANDARD TACTICAL TEAMS',
+    options: [
+      { value: 'STRIKE TEAM', label: 'Strike Team (Personnel)', desc: 'Same kind & type resources' },
+      { value: 'TASK FORCE', label: 'Task Force (Mixed Discipline)', desc: 'Combination of mixed disciplines' }
+    ]
   },
   {
-    id: '3',
-    name: 'Tom Smith',
-    role: 'Facilities Coordinator',
-    esf: 'ESF-6 (Mass Care & Shelter)',
-    status: 'STANDBY',
-    contactInfo: {
-      name: 'Tom Smith',
-      role: 'Facilities Coordinator',
-      esf: 'ESF-6 (Mass Care & Shelter)'
-    },
-    professionalProfile: {
-      callSign: 'CASCADIA-3',
-      titleRank: 'CASCADIA EM'
-    }
+    category: 'OPERATIONAL & FUNCTIONAL UNITS',
+    options: [
+      { value: 'FUNCTIONAL GROUP', label: 'Functional Group (Specific Operation)', desc: 'Organized by operational function' },
+      { value: 'GEOGRAPHIC DIVISION', label: 'Geographic Division / Sector', desc: 'Organized by boundary zone' },
+      { value: 'SUPPORT UNIT', label: 'Support Unit (Logistics / Admin)', desc: 'Logistical or administrative support' }
+    ]
   },
   {
-    id: '4',
-    name: 'Mary Smith',
-    role: 'Paramedic Depot 1',
-    esf: 'ESF-8 (Public Health & Medical)',
-    status: 'ACTIVE',
-    contactInfo: {
-      name: 'Mary Smith',
-      role: 'Paramedic Depot 1',
-      esf: 'ESF-8 (Public Health & Medical)'
-    },
-    professionalProfile: {
-      callSign: 'MUTUAL-AID-EMS',
-      titleRank: 'LOCAL FIRE/EMS'
-    }
-  },
-  {
-    id: '5',
-    name: 'David Miller',
-    role: 'Rescue Ladder 14',
-    esf: 'ESF-4 (Firefighting)',
-    status: 'STANDBY',
-    contactInfo: {
-      name: 'David Miller',
-      role: 'Rescue Ladder 14',
-      esf: 'ESF-4 (Firefighting)'
-    },
-    professionalProfile: {
-      callSign: 'MUTUAL-AID-FIRE',
-      titleRank: 'LOCAL FIRE/EMS'
-    }
-  },
-  {
-    id: '6',
-    name: 'Jane Fearnehough',
-    role: 'Patrol Officers',
-    esf: 'ESF-13 (Public Safety & Security)',
-    status: 'STANDBY',
-    contactInfo: {
-      name: 'Jane Fearnehough',
-      role: 'Patrol Officers',
-      esf: 'ESF-13 (Public Safety & Security)'
-    },
-    professionalProfile: {
-      callSign: 'MUTUAL-AID-SEC',
-      titleRank: 'MUTUAL AID'
-    }
+    category: 'COMMAND & SUPERVISORY ELEMENTS',
+    options: [
+      { value: 'COMMAND ELEMENT', label: 'Command Element / Staff Unit', desc: 'Direct support to Incident Command' },
+      { value: 'STAGING POOL', label: 'Staging / Standby Resource Pool', desc: 'Grouped personnel awaiting assignment' }
+    ]
   }
 ];
 
-const SEED_TEAMS: TacticalUnit[] = [
-  {
-    id: 'TEAM-301',
-    name: 'STRIKE TEAM MEDICAL ECHO',
-    type: 'STRIKE_TEAM',
-    members: ['4'],
-    status: 'ACTIVE',
-    targetId: 'staging',
-    currentStep: 'staging',
-    step911: 'idle',
-    tenant_id: 'cascadia_em',
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'TEAM-302',
-    name: 'TASK FORCE SECURITY ALPHA',
-    type: 'TASK_FORCE',
-    members: ['6'],
-    status: 'ACTIVE',
-    targetId: 'staging',
-    currentStep: 'staging',
-    step911: 'idle',
-    tenant_id: 'cascadia_em',
-    createdAt: new Date().toISOString()
-  }
-];
 
-const SEED_LOCATIONS: Incident[] = [
-  {
-    id: 'INC-101',
-    label: 'MAIN ENTRANCE GATE - CROWD SPIKE',
-    lat: 47.6062,
-    lng: -122.3321,
-    icon: 'assets/icons/dispatch/security.svg',
-    nature: 'security',
-    incidentTitle: 'CROWD SPIKE',
-    priority: 'medium',
-    unitsAssigned: [],
-    presentAgencies: ['CASCADIA EM'],
-    description: '10:15 - PATROL REQUEST AT MAIN GATE FROM LAW ENFORCEMENT LIAISON.',
-    timestamp: new Date().toISOString()
-  },
-  {
-    id: 'INC-102',
-    label: 'NORTH MEDICAL TENT - HEAT EXHAUSTION',
-    lat: 47.6040,
-    lng: -122.3300,
-    icon: 'assets/icons/dispatch/ems.svg',
-    nature: 'medical',
-    incidentTitle: 'HEAT EXHAUSTION',
-    priority: 'high',
-    unitsAssigned: [],
-    presentAgencies: ['LOCAL FIRE/EMS'],
-    description: '10:20 - TWO PATRONS TRANSPORTED WITH MILD HEAT STRESS OUT OF COOLDOWN ZONE A.',
-    timestamp: new Date().toISOString()
-  }
-];
-
-const getTeamIcon = (teamName: string) => {
-  const name = teamName.toLowerCase();
-  if (name.includes('med') || name.includes('ems') || name.includes('health') || name.includes('ambulance') || name.includes('paramedic')) {
-    return <Activity size={22} className="text-emerald-500 animate-pulse" />;
-  }
-  if (name.includes('fire') || name.includes('haz') || name.includes('rescue') || name.includes('ladder') || name.includes('engine') || name.includes('water')) {
-    return <Flame size={22} className="text-red-500 animate-pulse" />;
-  }
-  if (name.includes('sec') || name.includes('pol') || name.includes('guard') || name.includes('patrol') || name.includes('law') || name.includes('sheriff')) {
-    return <Shield size={22} className="text-blue-500 animate-pulse" />;
-  }
-  return <Users size={22} className="text-amber-500 animate-pulse" />;
-};
 
 const getResourceIcon = (kind: string, category: string) => {
   const k = kind.toLowerCase();
@@ -264,87 +137,96 @@ const getResourceIcon = (kind: string, category: string) => {
   return <Wrench className="text-zinc-400 shrink-0" size={12} />;
 };
 
-const TacticalTeams: React.FC = () => {
-  const { dropdowns } = useDropdowns();
-  // Live Data states
+// ==========================================
+// 🚀 EXPORTED MAIN TEAMS MANAGER MODULE
+// ==========================================
+export const TacticalTeams: React.FC = () => {
+
+  // Unified Reactive System States
   const [responders, setResponders] = useState<Responder[]>([]);
   const [teams, setTeams] = useState<TacticalUnit[]>([]);
-  const [incidents, setIncidents] = useState<Incident[]>([]);
+
   const [resources, setResources] = useState<ICSResource[]>([]);
 
-  // Search & Filter States
-  const [searchTerm, setSearchTerm] = useState('');
-  const [agencyFilter, setAgencyFilter] = useState('ALL');
+  // Presentation View Settings
+  const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
+  const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
+  const [modalTab, setModalTab] = useState<'reconciliation' | 'verification' | 'ics204'>('reconciliation');
+  const [isAssemblyOpen, setIsAssemblyOpen] = useState(false);
 
-  // NIMS Team Builder States
-  const [newTeamName, setNewTeamName] = useState('');
-  const [newTeamType, setNewTeamType] = useState('STRIKE_TEAM');
-  const [selectedResponderIds, setSelectedResponderIds] = useState<string[]>([]);
-  const [selectedResourceIds, setSelectedResourceIds] = useState<string[]>([]);
+  // Search & Filtration
+  const [searchQuery, setSearchQuery] = useState('');
+  const [classFilter, setClassFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [selectedRowIds, setSelectedRowIds] = useState<string[]>([]);
 
-  // Synchronize state from dataBus cache
+  // Drawer / Assemble Form Fields
+  const [newUnitName, setNewUnitName] = useState('');
+  const [newUnitClass, setNewUnitClass] = useState('STRIKE TEAM');
+  const [selectedAssetIds, setSelectedAssetIds] = useState<string[]>([]);
+
+  // Sync state cleanly with central PubSub DataBus
   const syncFromCache = () => {
-    // 1. Personnel (contacts)
+    // 1. Synchronize Responders (contacts_list)
     let cachedContacts = dataBus.getCache<any[]>('contacts_list');
     if (!cachedContacts || cachedContacts.length === 0) {
-      cachedContacts = DEFAULT_SEED_CONTACTS;
-      dataBus.setCache('contacts_list', cachedContacts);
+      cachedContacts = INITIAL_CONTACTS;
     }
-    
-    // Ensure all seed contacts are mapped and have status
-    const mapped = cachedContacts.map(c => ({
+    const mappedResponders = cachedContacts.map(c => ({
       id: String(c.id),
       name: (c.name || '').toUpperCase(),
       callsign: (c.professionalProfile?.callSign || `CON-${c.id}`).toUpperCase(),
       role: (c.role || 'FIELD OPS').toUpperCase(),
       agency: (c.professionalProfile?.titleRank || 'CASCADIA EM').toUpperCase(),
       status: c.status === 'INACTIVE' ? 'DEMOBILIZED' : c.status || 'STANDBY',
-      teamId: c.teamId || null
+      teamId: c.teamId || null,
+      skills: c.professionalProfile?.esf ? [c.professionalProfile.esf] : ['BLS', 'First Aid']
     }));
-    
-    setResponders(mapped.filter(r => r.status !== 'DEMOBILIZED'));
+    setResponders(mappedResponders.filter(r => r.status !== 'DEMOBILIZED'));
 
-    // 2. Tactical Units (Teams)
-    let cachedTeams = dataBus.getCache<TacticalUnit[]>('tactical_units');
-    if (!cachedTeams) {
-      cachedTeams = SEED_TEAMS;
-      dataBus.setCache('tactical_units', cachedTeams);
-    }
-    const sanitizedTeams = cachedTeams.map(t => ({
-      ...t,
-      assignedResourceIds: t.assignedResourceIds || []
+    // 2. Synchronize Tactical Units (teams)
+    let cachedUnits = dataBus.getCache<any[]>('tactical_units') || [];
+    const sanitizedUnits = cachedUnits.map(u => ({
+      id: u.id,
+      code: u.code || `UT-${u.id.split('-')[1] || Math.floor(100+Math.random()*900)}`,
+      name: (u.name || '').toUpperCase(),
+      unitClass: u.unitClass || u.type || 'STRIKE TEAM',
+      status: u.status || 'STAGING AREA POOL',
+      leaderId: u.leaderId || (u.members && u.members[0]) || null,
+      radioFreq: u.radioFreq || '154.280 MHz (Tactical 4)',
+      operationalPeriod: u.operationalPeriod || '2026-07-24 07:00 to 19:00',
+      workLocation: u.workLocation || (u.targetId === 'staging' ? 'Staging Area Alpha' : 'Incident Zone'),
+      specialInstructions: u.specialInstructions || 'Standard operational safety rules apply.',
+      verified: !!u.verified,
+      verificationLog: u.verificationLog || [],
+      checks: u.checks || { radio: true, safety: true, assets: true, leader: !!u.leaderId },
+      members: u.members || [],
+      assignedResourceIds: u.assignedResourceIds || [],
+      targetId: u.targetId || 'staging',
+      mission: u.mission || null,
+      tenant_id: 'cascadia_em' as const,
+      createdAt: u.createdAt || new Date().toISOString()
     }));
-    setTeams(sanitizedTeams.filter(t => t.status !== 'DEMOBILIZED'));
+    setTeams(sanitizedUnits.filter(t => t.status !== 'DEMOBILIZED'));
 
-    // 3. Tactical Locations (Incidents)
-    let cachedLocations = dataBus.getCache<Incident[]>('tactical_locations');
-    if (!cachedLocations) {
-      cachedLocations = SEED_LOCATIONS;
-      dataBus.setCache('tactical_locations', cachedLocations);
-    }
-    setIncidents(cachedLocations);
 
-    // 4. Physical Resources (ics_resources)
-    let cachedResources = dataBus.getCache<ICSResource[]>('ics_resources');
-    if (!cachedResources) {
-      cachedResources = [];
-    }
+
+    // 4. Synchronize Physical Resources (ics_resources)
+    let cachedResources = dataBus.getCache<ICSResource[]>('ics_resources') || [];
     setResources(cachedResources);
   };
 
   useEffect(() => {
     syncFromCache();
-
-    // Subscribe to system updates from dataBus
     const unsubscribe = dataBus.subscribe((packet) => {
       if (packet.type === 'SYSTEM' && packet.payload?.entity) {
         syncFromCache();
       }
     });
-
     return () => unsubscribe();
   }, []);
 
+  // Update mutations back to central Cache and trigger notifications
   const updateContactsInCache = (updatedResponders: Responder[]) => {
     const cachedContacts = dataBus.getCache<any[]>('contacts_list') || [];
     const newContacts = cachedContacts.map(c => {
@@ -377,8 +259,8 @@ const TacticalTeams: React.FC = () => {
     });
   };
 
-  const updateTeamsInCache = (updatedTeams: TacticalUnit[]) => {
-    dataBus.setCache('tactical_units', updatedTeams);
+  const updateTeamsInCache = (updatedUnits: TacticalUnit[]) => {
+    dataBus.setCache('tactical_units', updatedUnits);
     dataBus.broadcast({
       type: 'SYSTEM',
       origin: 'TACTICAL_TEAMS_ENGINE',
@@ -387,7 +269,6 @@ const TacticalTeams: React.FC = () => {
     });
   };
 
-  // Helper: Log event to immutable ledger (activity_log)
   const logToLedger = (title: string, severity: 'low' | 'medium' | 'high', notes: string) => {
     dataBus.broadcast({
       type: 'SYSTEM',
@@ -397,323 +278,282 @@ const TacticalTeams: React.FC = () => {
     });
   };
 
-  // Helper label resolution for dispatch targets
-  const getTargetLabel = (id: string) => {
-    if (id === 'staging') return 'STAGING AREA';
-    if (id === 'field_ops') return 'FIELD OPERATIONS';
-    if (id === 'medical') return 'MEDICAL LANE';
-    const found = incidents.find(i => i.id === id);
-    return found ? found.label : 'UNKNOWN INCIDENT';
-  };
+  // Memoized lists and filters
+  const filteredUnits = useMemo(() => {
+    return teams.filter(u => {
+      const matchesSearch = u.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                            u.name.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesClass = classFilter === 'ALL' || u.unitClass === classFilter;
+      const matchesStatus = statusFilter === 'ALL' || u.status === statusFilter;
+      return matchesSearch && matchesClass && matchesStatus;
+    });
+  }, [teams, searchQuery, classFilter, statusFilter]);
 
-  // Filter out responders who are already assigned to a team
-  const unassignedResponders = responders.filter(res => {
-    return !res.teamId || res.teamId === 'UNASSIGNED';
-  });
+  const unassignedPersonnel = useMemo(() => {
+    return responders.filter(p => !p.teamId || p.teamId === 'UNASSIGNED');
+  }, [responders]);
 
-  // Filter unassigned pool based on search and agency selections
-  const filteredUnassigned = unassignedResponders.filter(resp => {
-    const matchesSearch = resp.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                          resp.callsign.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          resp.role.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesAgency = agencyFilter === 'ALL' || resp.agency === agencyFilter;
-    return matchesSearch && matchesAgency;
-  });
+  const activeUnit = useMemo(() => {
+    return teams.find(u => u.id === selectedUnitId) || null;
+  }, [teams, selectedUnitId]);
 
-  // Handle checking and unchecking responders for assembly
-  const handleToggleResponderCheckbox = (id: string) => {
-    setSelectedResponderIds(prev => 
-      prev.includes(id) ? prev.filter(rId => rId !== id) : [...prev, id]
-    );
-  };
 
-  // Assemble responders into a Team
-  const handleAssembleTeam = (e: React.FormEvent) => {
+
+  // Operational Actions & handlers
+  const handleAssembleUnit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTeamName) {
-      alert("Please specify a Team/Unit name.");
-      return;
-    }
+    if (!newUnitName.trim()) return;
 
-    const teamId = `TEAM-${Math.floor(100 + Math.random() * 900)}`;
+    const prefix = newUnitClass.split(' ')[0].substring(0, 4).toUpperCase();
+    const randomNum = Math.floor(Math.random() * 90) + 10;
+    const unitId = `TEAM-${Date.now()}`;
+    const code = `${prefix}-${randomNum}`;
+    
     const newUnit: TacticalUnit = {
-      id: teamId,
-      name: newTeamName.toUpperCase(),
-      type: newTeamType,
-      members: selectedResponderIds,
-      assignedResourceIds: selectedResourceIds,
-      status: 'ACTIVE',
+      id: unitId,
+      code: code,
+      name: newUnitName.trim().toUpperCase(),
+      unitClass: newUnitClass,
+      status: 'STAGING AREA POOL',
+      leaderId: null,
+      radioFreq: '154.280 MHz (Tactical 4)',
+      operationalPeriod: '2026-07-24 07:00 to 19:00',
+      workLocation: 'Staging Area Alpha',
+      specialInstructions: 'Standard operational safety rules apply.',
+      verified: false,
+      verificationLog: [],
+      checks: { radio: false, safety: false, assets: false, leader: false },
+      members: [],
+      assignedResourceIds: selectedAssetIds,
       targetId: 'staging',
-      currentStep: 'staging',
-      step911: 'idle',
+      mission: 'GENERAL SUPPORT',
       tenant_id: 'cascadia_em',
       createdAt: new Date().toISOString()
     };
 
-    // Update locally and in cache
-    const updatedResponders = responders.map(r => {
-      if (selectedResponderIds.includes(r.id)) {
-        return { ...r, teamId: teamId };
-      }
-      return r;
-    });
-
-    // Update physical resources to ASSIGNED
-    const updatedResources = resources.map(res => {
-      if (selectedResourceIds.includes(res.id)) {
-        return {
-          ...res,
-          status: 'ASSIGNED' as const,
-          status_updated_at: new Date().toISOString()
-        };
-      }
-      return res;
-    });
+    // Update assets assigned
+    if (selectedAssetIds.length > 0) {
+      const updatedRes = resources.map(a => 
+        selectedAssetIds.includes(a.id) 
+          ? { ...a, status: 'ASSIGNED' as const, status_updated_at: new Date().toISOString() } 
+          : a
+      );
+      updateResourcesInCache(updatedRes);
+    }
 
     const updatedTeams = [...teams, newUnit];
-
     updateTeamsInCache(updatedTeams);
-    updateContactsInCache(updatedResponders);
-    updateResourcesInCache(updatedResources);
 
-    // Audit Log
-    const checkedResponders = responders.filter(r => selectedResponderIds.includes(r.id));
-    const responderDetails = checkedResponders.map(r => `${r.name} (${r.callsign})`).join(', ');
-    const resourceDetails = selectedResourceIds.join(', ');
     logToLedger(
       `📦 [UNIT ASSEMBLED]`,
       'medium',
-      `Assembled Tactical Unit [${newUnit.name}] (${newUnit.type}) with members: [${responderDetails || 'EMPTY - STAGED'}] and physical resources: [${resourceDetails || 'NONE'}].`
+      `Assembled Tactical Unit [${newUnit.name}] (${newUnit.unitClass}) code [${code}] with assigned assets: ${selectedAssetIds.join(', ') || 'NONE'}.`
     );
 
-    // Reset Form
-    setNewTeamName('');
-    setNewTeamType('STRIKE_TEAM');
-    setSelectedResponderIds([]);
-    setSelectedResourceIds([]);
+    setNewUnitName('');
+    setSelectedAssetIds([]);
+    setIsAssemblyOpen(false);
   };
 
-  const handleAddResponderToUnit = (responderId: string, unitId: string) => {
-    const responder = responders.find(r => r.id === responderId);
-    const unit = teams.find(t => t.id === unitId);
-    if (!responder || !unit) return;
+  const handleStatusChange = (unitId: string, newStatus: string) => {
+    const updated = teams.map(u => {
+      if (u.id === unitId) {
+        const targetId = newStatus === 'DEPLOYED' || newStatus === 'ON SCENE' ? 'field_ops' : 'staging';
+        return { ...u, status: newStatus, targetId };
+      }
+      return u;
+    });
+    updateTeamsInCache(updated);
+  };
 
-    let updatedTeams = [...teams];
+  const handleToggleVerify = (unitId: string) => {
+    const updated = teams.map(u => {
+      if (u.id === unitId) {
+        const nextState = !u.verified;
+        const newLog = [...u.verificationLog];
+        if (nextState) {
+          newLog.unshift({
+            timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
+            user: 'Watch Commander',
+            note: 'Manual NIMS compliance check and unit sign-off verified.'
+          });
+        }
+        return { 
+          ...u, 
+          verified: nextState, 
+          verificationLog: newLog,
+          checks: { radio: true, safety: true, assets: true, leader: !!u.leaderId }
+        };
+      }
+      return u;
+    });
+    updateTeamsInCache(updated);
+  };
+
+  const handleAssignPersonnel = (personId: string, unitId: string) => {
+    // Unassign from old team if any
     const updatedResponders = responders.map(r => {
-      if (r.id === responderId) {
+      if (r.id === personId) {
         return { ...r, teamId: unitId };
       }
       return r;
     });
 
-    // If responder was on another team, clean it up
-    if (responder.teamId && responder.teamId !== 'UNASSIGNED' && responder.teamId !== unitId) {
-      updatedTeams = updatedTeams.map(t => {
-        if (t.id === responder.teamId) {
-          return { ...t, members: t.members.filter(id => id !== responderId) };
-        }
-        return t;
-      });
-    }
-
-    // Add to dest unit
-    updatedTeams = updatedTeams.map(t => {
-      if (t.id === unitId && !t.members.includes(responderId)) {
-        return { ...t, members: [...t.members, responderId] };
+    const updatedTeams = teams.map(u => {
+      if (u.id === unitId) {
+        const exists = u.members.includes(personId);
+        const members = exists ? u.members : [...u.members, personId];
+        return { ...u, members, checks: { ...u.checks, leader: u.leaderId ? true : members.length > 0 } };
       }
-      return t;
+      // remove from other units
+      if (u.members.includes(personId)) {
+        return { 
+          ...u, 
+          members: u.members.filter(id => id !== personId),
+          leaderId: u.leaderId === personId ? null : u.leaderId
+        };
+      }
+      return u;
     });
 
     updateTeamsInCache(updatedTeams);
     updateContactsInCache(updatedResponders);
-
-    logToLedger(
-      `📦 [ROSTER UPDATED]`,
-      'low',
-      `Assigned responder ${responder.name} (${responder.callsign}) to Tactical Unit [${unit.name}].`
-    );
   };
 
-  const handleRemoveResponderFromUnit = (responderId: string, unitId: string) => {
-    const responder = responders.find(r => r.id === responderId);
-    const unit = teams.find(t => t.id === unitId);
-    if (!responder || !unit) return;
-
-    const updatedTeams = teams.map(t => {
-      if (t.id === unitId) {
-        return { ...t, members: t.members.filter(id => id !== responderId) };
-      }
-      return t;
-    });
-
+  const handleUnassignPersonnel = (personId: string) => {
     const updatedResponders = responders.map(r => {
-      if (r.id === responderId) {
+      if (r.id === personId) {
         return { ...r, teamId: null };
       }
       return r;
     });
 
+    const updatedTeams = teams.map(u => {
+      if (u.members.includes(personId)) {
+        const nextMembers = u.members.filter(id => id !== personId);
+        const nextLeader = u.leaderId === personId ? null : u.leaderId;
+        return { 
+          ...u, 
+          members: nextMembers, 
+          leaderId: nextLeader,
+          checks: { ...u.checks, leader: !!nextLeader }
+        };
+      }
+      return u;
+    });
+
     updateTeamsInCache(updatedTeams);
     updateContactsInCache(updatedResponders);
-
-    logToLedger(
-      `📦 [ROSTER UPDATED]`,
-      'low',
-      `Removed responder ${responder.name} (${responder.callsign}) from Tactical Unit [${unit.name}].`
-    );
   };
 
-  const handleAddResourceToUnit = (resourceId: string, unitId: string) => {
-    const resource = resources.find(r => r.id === resourceId);
-    const unit = teams.find(t => t.id === unitId);
-    if (!resource || !unit) return;
+  const handleSetUnitLeader = (unitId: string, personId: string) => {
+    const updatedTeams = teams.map(u => {
+      if (u.id === unitId) {
+        return { 
+          ...u, 
+          leaderId: personId,
+          checks: { ...u.checks, leader: !!personId }
+        };
+      }
+      return u;
+    });
+    updateTeamsInCache(updatedTeams);
+  };
 
-    // Check Strike Team typing rules
-    if (unit.type === 'STRIKE_TEAM' && unit.assignedResourceIds && unit.assignedResourceIds.length > 0) {
-      const existingResource = resources.find(r => unit.assignedResourceIds?.includes(r.id));
-      if (existingResource && (existingResource.kind !== resource.kind || existingResource.typing !== resource.typing)) {
-        alert(`⚠️ STRIKE TEAM RULE VIOLATION:\nAll resources in Strike Team [${unit.name}] must match identical functional Kind [${existingResource.kind}] and Typing [${existingResource.typing}].`);
+  const handleAssignAssetToUnit = (assetId: string, unitId: string) => {
+    const asset = resources.find(r => r.id === assetId);
+    const unit = teams.find(t => t.id === unitId);
+    if (!asset || !unit) return;
+
+    // Strike Team homogeneous check
+    if (unit.unitClass === 'STRIKE TEAM' && unit.assignedResourceIds && unit.assignedResourceIds.length > 0) {
+      const firstId = unit.assignedResourceIds[0];
+      const existing = resources.find(r => r.id === firstId);
+      if (existing && (existing.kind !== asset.kind || existing.typing !== asset.typing)) {
+        alert(`⚠️ STRIKE TEAM RULE VIOLATION:\nAll assets in Strike Team [${unit.name}] must match functional Kind [${existing.kind}] and Typing [${existing.typing}].`);
         return;
       }
     }
 
     const updatedTeams = teams.map(t => {
       if (t.id === unitId) {
-        const existingResources = t.assignedResourceIds || [];
-        if (!existingResources.includes(resourceId)) {
-          return { ...t, assignedResourceIds: [...existingResources, resourceId] };
+        const current = t.assignedResourceIds || [];
+        if (!current.includes(assetId)) {
+          return { ...t, assignedResourceIds: [...current, assetId] };
         }
       }
       return t;
     });
 
-    const updatedResources = resources.map(res => {
-      if (res.id === resourceId) {
-        return {
-          ...res,
-          status: 'ASSIGNED' as const,
-          status_updated_at: new Date().toISOString()
-        };
+    const updatedRes = resources.map(res => {
+      if (res.id === assetId) {
+        return { ...res, status: 'ASSIGNED' as const, status_updated_at: new Date().toISOString() };
       }
       return res;
     });
 
     updateTeamsInCache(updatedTeams);
-    updateResourcesInCache(updatedResources);
-
-    logToLedger(
-      `📦 [RESOURCE ASSIGNED]`,
-      'medium',
-      `Assigned physical resource ${resourceId} (${resource.kind} - ${resource.typing}) to Tactical Unit [${unit.name}].`
-    );
+    updateResourcesInCache(updatedRes);
   };
 
-  const handleRemoveResourceFromUnit = (resourceId: string, unitId: string) => {
-    const resource = resources.find(r => r.id === resourceId);
-    const unit = teams.find(t => t.id === unitId);
-    if (!resource || !unit) return;
-
+  const handleRemoveAssetFromUnit = (assetId: string, unitId: string) => {
     const updatedTeams = teams.map(t => {
       if (t.id === unitId) {
-        const existingResources = t.assignedResourceIds || [];
-        return { ...t, assignedResourceIds: existingResources.filter(id => id !== resourceId) };
+        const current = t.assignedResourceIds || [];
+        return { ...t, assignedResourceIds: current.filter(id => id !== assetId) };
       }
       return t;
     });
 
-    const updatedResources = resources.map(res => {
-      if (res.id === resourceId) {
-        return {
-          ...res,
-          status: 'AVAILABLE' as const,
-          status_updated_at: new Date().toISOString()
-        };
+    const updatedRes = resources.map(res => {
+      if (res.id === assetId) {
+        return { ...res, status: 'AVAILABLE' as const, status_updated_at: new Date().toISOString() };
       }
       return res;
     });
 
     updateTeamsInCache(updatedTeams);
-    updateResourcesInCache(updatedResources);
+    updateResourcesInCache(updatedRes);
+  };
 
-    logToLedger(
-      `📦 [RESOURCE RELEASED]`,
-      'medium',
-      `Released physical resource ${resourceId} (${resource.kind}) from Tactical Unit [${unit.name}].`
+  const handleToggleRowSelection = (unitId: string) => {
+    setSelectedRowIds(prev => 
+      prev.includes(unitId) ? prev.filter(id => id !== unitId) : [...prev, unitId]
     );
   };
 
-  const handleMoveResponderBetweenUnits = (responderId: string, sourceUnitId: string, destUnitId: string) => {
-    const responder = responders.find(r => r.id === responderId);
-    const srcUnit = teams.find(t => t.id === sourceUnitId);
-    const destUnit = teams.find(t => t.id === destUnitId);
-    if (!responder || !srcUnit || !destUnit) return;
-
-    const updatedTeams = teams.map(t => {
-      if (t.id === sourceUnitId) {
-        return { ...t, members: t.members.filter(id => id !== responderId) };
-      }
-      if (t.id === destUnitId && !t.members.includes(responderId)) {
-        return { ...t, members: [...t.members, responderId] };
-      }
-      return t;
-    });
-
-    const updatedResponders = responders.map(r => {
-      if (r.id === responderId) {
-        return { ...r, teamId: destUnitId };
-      }
-      return r;
-    });
-
-    updateTeamsInCache(updatedTeams);
-    updateContactsInCache(updatedResponders);
-
-    logToLedger(
-      `📦 [ROSTER UPDATED]`,
-      'low',
-      `Transferred responder ${responder.name} (${responder.callsign}) from Unit [${srcUnit.name}] to Unit [${destUnit.name}].`
-    );
-  };
-
-  const handleRecallUnitToStaging = (unitId: string) => {
-    const unit = teams.find(t => t.id === unitId);
-    if (!unit) return;
-
-    const updatedTeams = teams.map(t => {
-      if (t.id === unitId) {
+  const handleBulkVerify = () => {
+    const updated = teams.map(u => {
+      if (selectedRowIds.includes(u.id)) {
         return {
-          ...t,
-          targetId: 'staging',
-          currentStep: 'staging',
-          mission: 'GENERAL SUPPORT',
-          timeUnitAssigned: null,
-          timeUnitEnroute: null,
-          timeArrivedScene: null,
-          timeOnScene: null,
-          timeAvailable: null
-        } as TacticalUnit;
+          ...u,
+          verified: true,
+          checks: { radio: true, safety: true, assets: true, leader: !!u.leaderId }
+        };
       }
-      return t;
+      return u;
     });
-
-    updateTeamsInCache(updatedTeams);
-
-    logToLedger(
-      `📥 [UNIT RE-STAGED]`,
-      'medium',
-      `Recalled Tactical Unit [${unit.name}] back to STAGING AREA.`
-    );
+    updateTeamsInCache(updated);
+    setSelectedRowIds([]);
   };
 
-  const handleDisbandTeam = (team: TacticalUnit) => {
-    if (!confirm(`Are you sure you want to DISBAND [${team.name}]? \nAll members will be returned back to the Single Resource pool.`)) return;
-    
-    const updatedTeams = teams.map(t => {
-      if (t.id === team.id) {
-        return { ...t, status: 'DEMOBILIZED', targetId: 'demobilized' } as TacticalUnit;
+  const handleBulkSetStatus = (newStatus: string) => {
+    const updated = teams.map(u => {
+      if (selectedRowIds.includes(u.id)) {
+        const targetId = newStatus === 'DEPLOYED' || newStatus === 'ON SCENE' ? 'field_ops' : 'staging';
+        return { ...u, status: newStatus, targetId };
       }
-      return t;
+      return u;
     });
+    updateTeamsInCache(updated);
+    setSelectedRowIds([]);
+  };
+
+  const handleDisbandTeam = (unitId: string) => {
+    const team = teams.find(t => t.id === unitId);
+    if (!team) return;
+
+    if (!confirm(`Are you sure you want to DISBAND unit [${team.name}]? \nAll rostered crew and resources will be returned back to the Single Resource pool.`)) return;
 
     const updatedResponders = responders.map(r => {
       if (team.members.includes(r.id)) {
@@ -722,138 +562,1101 @@ const TacticalTeams: React.FC = () => {
       return r;
     });
 
-    // Release assigned physical resources back to AVAILABLE
-    const resourcesToRelease = team.assignedResourceIds || [];
-    const updatedResources = resources.map(res => {
-      if (resourcesToRelease.includes(res.id)) {
-        return {
-          ...res,
-          status: 'AVAILABLE' as const,
-          status_updated_at: new Date().toISOString()
-        };
+    const assetsToRelease = team.assignedResourceIds || [];
+    const updatedRes = resources.map(res => {
+      if (assetsToRelease.includes(res.id)) {
+        return { ...res, status: 'AVAILABLE' as const, status_updated_at: new Date().toISOString() };
       }
       return res;
     });
 
+    const updatedTeams = teams.map(t => {
+      if (t.id === unitId) {
+        return { ...t, status: 'DEMOBILIZED', targetId: 'demobilized' } as any;
+      }
+      return t;
+    });
+
     updateTeamsInCache(updatedTeams);
     updateContactsInCache(updatedResponders);
-    updateResourcesInCache(updatedResources);
+    updateResourcesInCache(updatedRes);
 
     logToLedger(
       `📦 [UNIT DISBANDED]`,
       'medium',
-      `Disbanded Tactical Unit [${team.name}] (${team.type}). Members returned to Single Resource Pool, and physical assets [${resourcesToRelease.join(', ') || 'NONE'}] were released.`
+      `Disbanded Tactical Unit [${team.name}] (${team.unitClass}). Roster returned to pool.`
     );
   };
 
   return (
-    <div className="space-y-6 h-full flex flex-col min-h-0">
+    <div className="space-y-6 h-full flex flex-col min-h-0 selection:bg-amber-500 selection:text-black">
       
-      {/* Header Controller */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* Module Header Title & Counters */}
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between border-b border-zinc-900 pb-4 gap-4 print:hidden">
         <div>
-          <h1 className="text-3xl font-black text-amber-500 tracking-wider flex items-center gap-3">
-            <Users className="text-amber-500 animate-pulse" size={28} />
-            <span>TEAMS MANAGER</span>
-          </h1>
-          <p className="text-xs text-zinc-400 mt-1 uppercase font-mono tracking-wide leading-none">
-            NIMS-compliant dynamic unit builder, real-time crew sync, and dispatching overview.
+          <div className="flex items-center space-x-3">
+            <div className="p-2 bg-amber-500/10 border border-amber-500/30 rounded-lg">
+              <Users className="w-6 h-6 text-amber-400" />
+            </div>
+            <h1 className="text-2xl font-black tracking-wider text-amber-500 uppercase font-sans">
+              TEAMS MANAGER
+            </h1>
+          </div>
+          <p className="text-[10px] text-zinc-400 tracking-wide mt-1 pl-1 uppercase font-mono">
+            ICS-204 DYNAMIC UNITS ASSEMBLY & MULTI-AGENCY ROSTERS
           </p>
+        </div>
+
+        <div className="flex items-center space-x-3 text-xs font-mono">
+          <div className="bg-zinc-950 border border-zinc-900 px-3 py-2 rounded-lg flex items-center space-x-2">
+            <span className="text-zinc-500 text-[10px]">UNASSIGNED POOL:</span>
+            <span className="bg-amber-500/20 text-amber-400 px-2.5 py-0.5 rounded font-bold border border-amber-500/20 text-[10px]">
+              {unassignedPersonnel.length} READY
+            </span>
+          </div>
+          <div className="bg-zinc-950 border border-zinc-900 px-3 py-2 rounded-lg flex items-center space-x-2">
+            <span className="text-zinc-500 text-[10px]">TOTAL UNITS:</span>
+            <span className="bg-emerald-500/20 text-emerald-400 px-2.5 py-0.5 rounded font-bold border border-emerald-500/20 text-[10px]">
+              {teams.length} ACTIVE
+            </span>
+          </div>
+          <button
+            onClick={() => setIsAssemblyOpen(true)}
+            className="bg-amber-500 hover:bg-amber-400 text-black font-black px-4 py-2 rounded-lg flex items-center space-x-2 uppercase tracking-wider transition active:scale-95 shadow-lg shadow-amber-500/10 cursor-pointer text-[10px]"
+          >
+            <Plus className="w-4 h-4 stroke-[3]" />
+            <span>ASSEMBLE NEW UNIT</span>
+          </button>
         </div>
       </div>
 
-      {/* 2-Column Responsive Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1 min-h-0">
+      {/* Main Directory Layout Container */}
+      <div className="bg-zinc-950 border border-zinc-900 rounded-xl overflow-hidden shadow-2xl print:hidden flex-1 flex flex-col min-h-0">
         
-        {/* Left Column: Personnel Pool & Quick Unit Builder (lg:col-span-5) */}
-        <section className="lg:col-span-5 flex flex-col min-h-0">
-          <CanvaGlassPanel className="p-5 flex flex-col space-y-4 h-full min-h-0">
+        {/* Resource Directory High Contrast Header Banner */}
+        <div className="bg-gradient-to-r from-emerald-950/80 via-zinc-950/60 to-zinc-950 border-b border-emerald-500/20 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center space-x-3 font-mono">
+            <span className="text-emerald-400 text-sm">⚡</span>
+            <h2 className="text-xs font-black tracking-widest text-emerald-300 uppercase">
+              ACTIVE RESOURCE DIRECTORY
+            </h2>
+          </div>
+          
+          {/* View Modes Switcher */}
+          <div className="flex items-center space-x-3 shrink-0">
+            <div className="bg-[#0b0c0f] p-1 rounded-lg border border-zinc-900 flex items-center space-x-1">
+              <button
+                onClick={() => setViewMode('table')}
+                className={`px-3 py-1 rounded-md text-[10px] font-black flex items-center space-x-1.5 transition ${
+                  viewMode === 'table' ? 'bg-amber-500 text-black shadow' : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                <LayoutList className="w-3.5 h-3.5" />
+                <span>LIST VIEW</span>
+              </button>
+              <button
+                onClick={() => setViewMode('grid')}
+                className={`px-3 py-1 rounded-md text-[10px] font-black flex items-center space-x-1.5 transition ${
+                  viewMode === 'grid' ? 'bg-amber-500 text-black shadow' : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>DETAIL VIEW</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Dynamic Filters Control Bar */}
+        <div className="bg-[#090a0d] border-b border-zinc-900 p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs shrink-0">
+          <div className="flex flex-wrap items-center gap-3 flex-1 font-mono">
             
-            {/* Title block */}
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
-              <div className="flex items-center gap-2 text-xs font-black tracking-wider text-zinc-300 font-mono uppercase">
-                <Users className="text-amber-500" size={14} />
-                <span>AVAILABLE RESOURCES POOL</span>
-              </div>
-              <span className="text-[10px] font-mono font-bold bg-amber-950/20 text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded">
-                {unassignedResponders.length} UNASSIGNED
-              </span>
+            {/* Search Input */}
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="SEARCH UNIT CODE, NAME OR CALLSIGN..."
+                className="w-full bg-zinc-950 border border-zinc-900 rounded-lg pl-9 pr-3 py-2 text-[10px] text-white placeholder-zinc-600 focus:outline-none focus:border-amber-500 uppercase font-bold"
+              />
             </div>
 
-            {/* Quick Unit Assemble Card */}
-            <div className="bg-zinc-900/30 p-4 border border-zinc-800/60 rounded-xl space-y-3.5 font-mono">
-              <div className="flex items-center justify-between text-[10px] font-black tracking-wider text-zinc-400 uppercase">
-                <span>Quick Unit Assembly</span>
-                {selectedResponderIds.length > 0 && (
-                  <span className="text-amber-400 font-bold">{selectedResponderIds.length} CHECKED</span>
+            {/* Structural Class Filter */}
+            <div className="flex items-center space-x-2">
+              <Filter className="w-3.5 h-3.5 text-zinc-500" />
+              <select
+                value={classFilter}
+                onChange={(e) => setClassFilter(e.target.value)}
+                className="bg-zinc-950 border border-zinc-900 text-zinc-300 text-[10px] rounded-lg px-2.5 py-2 focus:outline-none focus:border-amber-500 font-bold"
+              >
+                <option value="ALL">ALL CLASS STRUCTURES</option>
+                <option value="STRIKE TEAM">STRIKE TEAM</option>
+                <option value="TASK FORCE">TASK FORCE</option>
+                <option value="FUNCTIONAL GROUP">FUNCTIONAL GROUP</option>
+                <option value="GEOGRAPHIC DIVISION">GEOGRAPHIC DIVISION</option>
+                <option value="COMMAND ELEMENT">COMMAND ELEMENT</option>
+                <option value="SINGLE RESOURCE">SINGLE RESOURCE</option>
+                <option value="SQUAD / CREW">SQUAD / CREW</option>
+              </select>
+            </div>
+
+            {/* Operational Status Filter */}
+            <div className="flex items-center space-x-2">
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="bg-zinc-950 border border-zinc-900 text-zinc-300 text-[10px] rounded-lg px-2.5 py-2 focus:outline-none focus:border-amber-500 font-bold"
+              >
+                <option value="ALL">ALL STATUS STATES</option>
+                <option value="STAGING AREA POOL">STAGING AREA POOL</option>
+                <option value="ASSIGNED">ASSIGNED</option>
+                <option value="DEPLOYED">DEPLOYED</option>
+                <option value="EN ROUTE">EN ROUTE</option>
+                <option value="ON SCENE">ON SCENE</option>
+                <option value="UNAVAILABLE">UNAVAILABLE</option>
+                <option value="OUT OF SERVICE">OUT OF SERVICE</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Bulk Selection Operations Action Bar */}
+          {selectedRowIds.length > 0 && (
+            <div className="flex items-center space-x-2 bg-amber-500/10 border border-amber-500/20 px-3 py-1.5 rounded-lg font-mono animate-in slide-in-from-right duration-200 shrink-0">
+              <span className="text-amber-400 font-black text-[10px]">{selectedRowIds.length} SELECTED:</span>
+              <button
+                onClick={handleBulkVerify}
+                className="bg-emerald-500 hover:bg-emerald-400 text-black px-2.5 py-1 rounded font-black text-[9px] uppercase tracking-wider transition active:scale-95 cursor-pointer"
+              >
+                BULK VERIFY
+              </button>
+              <button
+                onClick={() => handleBulkSetStatus('DEPLOYED')}
+                className="bg-amber-500 hover:bg-amber-400 text-black px-2.5 py-1 rounded font-black text-[9px] uppercase tracking-wider transition active:scale-95 cursor-pointer"
+              >
+                SET DEPLOYED
+              </button>
+              <button
+                onClick={() => setSelectedRowIds([])}
+                className="p-1 hover:bg-zinc-900 rounded text-zinc-400 hover:text-white transition"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* VIEW 1: DATA LIST GRID (TABLE VIEW) */}
+        {viewMode === 'table' && (
+          <div className="flex-1 overflow-y-auto min-h-0 custom-scroll">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-[#0b0c0f] border-b border-zinc-900 text-[10px] font-mono text-zinc-500 uppercase tracking-widest sticky top-0 z-10">
+                  <th className="py-3 px-4 w-10 text-center">
+                    <input
+                      type="checkbox"
+                      checked={selectedRowIds.length === filteredUnits.length && filteredUnits.length > 0}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedRowIds(filteredUnits.map(u => u.id));
+                        } else {
+                          setSelectedRowIds([]);
+                        }
+                      }}
+                      className="rounded border-zinc-800 bg-zinc-950 text-amber-500 focus:ring-0 cursor-pointer"
+                    />
+                  </th>
+                  <th className="py-3 px-4">UNIT STATUS</th>
+                  <th className="py-3 px-4">CALLSIGN CODE</th>
+                  <th className="py-3 px-4">UNIT TITLE & CLASS</th>
+                  <th className="py-3 px-4">UNIT LEADER & ROSTER COUNT</th>
+                  <th className="py-3 px-4">ASSIGNED PHYSICAL ASSETS</th>
+                  <th className="py-3 px-4">SAFETY COMPLIANCE STATE</th>
+                  <th className="py-3 px-4 text-right">ACTIONS</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-900 text-xs font-mono">
+                {filteredUnits.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-12 text-center text-zinc-600 italic">
+                      NO ACTIVE TACTICAL UNITS FOUND MATCHING THE APPLIED CRITERIA
+                    </td>
+                  </tr>
+                ) : (
+                  filteredUnits.map(unit => {
+                    const crewCount = unit.members.length;
+                    const unitAssets = resources.filter(a => (unit.assignedResourceIds || []).includes(a.id));
+                    const leader = responders.find(p => p.id === unit.leaderId);
+                    const isSelected = selectedRowIds.includes(unit.id);
+
+                    return (
+                      <tr 
+                        key={unit.id}
+                        className={`hover:bg-zinc-900/30 transition-all duration-150 group cursor-pointer ${
+                          isSelected ? 'bg-amber-500/5' : ''
+                        }`}
+                        onClick={() => {
+                          setSelectedUnitId(unit.id);
+                          setModalTab('reconciliation');
+                        }}
+                      >
+                        <td className="py-3 px-4 text-center" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => handleToggleRowSelection(unit.id)}
+                            className="rounded border-zinc-800 bg-zinc-950 text-amber-500 focus:ring-0 cursor-pointer"
+                          />
+                        </td>
+
+                        <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
+                          <select
+                            value={unit.status}
+                            onChange={(e) => handleStatusChange(unit.id, e.target.value)}
+                            className={`text-[9px] font-black uppercase rounded-lg px-2.5 py-1 border transition cursor-pointer outline-none ${
+                              unit.status === 'DEPLOYED' || unit.status === 'ON SCENE'
+                                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                                : unit.status === 'STAGING AREA POOL'
+                                ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                                : unit.status === 'ASSIGNED' || unit.status === 'EN ROUTE'
+                                ? 'bg-blue-500/10 text-blue-400 border-blue-500/20'
+                                : 'bg-zinc-900 text-zinc-400 border-zinc-800'
+                            }`}
+                          >
+                            <option value="STAGING AREA POOL" className="bg-zinc-950 text-amber-400">STAGING</option>
+                            <option value="ASSIGNED" className="bg-zinc-950 text-blue-400">ASSIGNED</option>
+                            <option value="DEPLOYED" className="bg-zinc-950 text-emerald-400">DEPLOYED</option>
+                            <option value="EN ROUTE" className="bg-zinc-950 text-blue-400">EN ROUTE</option>
+                            <option value="ON SCENE" className="bg-zinc-950 text-cyan-400">ON SCENE</option>
+                            <option value="UNAVAILABLE" className="bg-zinc-950 text-red-400">UNAVAILABLE</option>
+                            <option value="OUT OF SERVICE" className="bg-zinc-950 text-purple-400">OUT OF SERVICE</option>
+                          </select>
+                        </td>
+
+                        <td className="py-3 px-4 font-black text-amber-400">
+                          <span className="text-[13px] tracking-widest">[{unit.code}]</span>
+                        </td>
+
+                        <td className="py-3 px-4">
+                          <div className="font-extrabold text-zinc-100 uppercase tracking-wide">{unit.name}</div>
+                          <div className="text-[8px] text-zinc-500 tracking-widest uppercase mt-0.5">{unit.unitClass}</div>
+                        </td>
+
+                        <td className="py-3 px-4">
+                          {leader ? (
+                            <div className="flex items-center space-x-2">
+                              <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
+                              <span className="font-bold text-zinc-300">{leader.name}</span>
+                              <span className="bg-zinc-900 text-zinc-500 text-[9px] px-1.5 py-0.5 rounded font-bold">
+                                +{crewCount - 1} CREW
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center space-x-1.5 text-red-400/90 font-extrabold text-[10px]">
+                              <AlertCircle className="w-3.5 h-3.5 animate-pulse" />
+                              <span>[NO ASSIGNED LEADER]</span>
+                            </div>
+                          )}
+                        </td>
+
+                        <td className="py-3 px-4">
+                          {unitAssets.length === 0 ? (
+                            <span className="text-zinc-600 italic text-[10px]">NONE</span>
+                          ) : (
+                            <div className="flex flex-wrap gap-1">
+                              {unitAssets.map(a => (
+                                <span key={a.id} className="bg-amber-950/20 text-amber-400 border border-amber-500/20 text-[9px] px-1.5 py-0.5 rounded font-black">
+                                  [{a.id}]
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+
+                        <td className="py-3 px-4">
+                          {unit.verified ? (
+                            <span className="inline-flex items-center space-x-1 text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-lg text-[9px] font-black tracking-widest">
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                              <span>ICS SIGNED</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center space-x-1 text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-lg text-[9px] font-black tracking-widest">
+                              <Clock className="w-3.5 h-3.5 shrink-0" />
+                              <span>PENDING RECONCILE</span>
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="py-3 px-4 text-right space-x-1.5" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            onClick={() => {
+                              setSelectedUnitId(unit.id);
+                              setModalTab('reconciliation');
+                            }}
+                            className="bg-amber-500/10 hover:bg-amber-500 text-amber-400 hover:text-black border border-amber-500/20 font-black px-2.5 py-1 rounded-lg text-[10px] tracking-wider transition active:scale-95 inline-flex items-center space-x-1 cursor-pointer"
+                          >
+                            <Edit3 className="w-3 h-3" />
+                            <span>MANAGE</span>
+                          </button>
+                          <button
+                            onClick={() => {
+                              setSelectedUnitId(unit.id);
+                              setModalTab('ics204');
+                            }}
+                            className="bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 font-black px-2.5 py-1 rounded-lg text-[10px] tracking-wider transition active:scale-95 inline-flex items-center space-x-1 cursor-pointer"
+                          >
+                            <Printer className="w-3 h-3" />
+                            <span>ICS-204</span>
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* VIEW 2: DENSE DETAIL GRID (CARDS VIEW) */}
+        {viewMode === 'grid' && (
+          <div className="flex-1 overflow-y-auto p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 min-h-0 custom-scroll">
+            {filteredUnits.length === 0 ? (
+              <div className="col-span-full py-12 text-center text-zinc-600 font-mono italic">
+                NO TACTICAL UNITS DEPLOYED MATCHING CURRENT FILTERS
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <CanvaFormRow label="Unit / Team Name">
-                  <CanvaInput
-                    type="text"
-                    value={newTeamName}
-                    onChange={(e) => setNewTeamName(e.target.value)}
-                    placeholder="e.g. STRIKE TEAM ECHO"
-                    className="px-3 py-2 text-xs uppercase font-mono font-black placeholder:text-zinc-600"
-                  />
-                </CanvaFormRow>
-                <CanvaFormRow 
-                  label="Unit Class / Type" 
-                  rightElement={<CanvaDropdownCustomizer dropdownKey="team_types" label="Unit Class" />}
-                >
-                  <CanvaSelect
-                    value={newTeamType}
-                    onChange={(e) => setNewTeamType(e.target.value)}
-                    className="px-3 py-2 text-xs font-mono font-bold w-full"
+            ) : (
+              filteredUnits.map(unit => {
+                const crewCount = unit.members.length;
+                const unitAssets = resources.filter(a => (unit.assignedResourceIds || []).includes(a.id));
+                const leader = responders.find(p => p.id === unit.leaderId);
+
+                return (
+                  <div 
+                    key={unit.id} 
+                    className="bg-zinc-950 border border-zinc-900 rounded-xl p-4.5 space-y-4 hover:border-amber-500/30 transition flex flex-col justify-between font-mono hover:shadow-lg hover:shadow-amber-500/5 cursor-pointer"
+                    onClick={() => {
+                      setSelectedUnitId(unit.id);
+                      setModalTab('reconciliation');
+                    }}
                   >
-                    {dropdowns.team_types.map(type => (
-                      <option key={type} value={type}>{type.toUpperCase()}</option>
-                    ))}
-                  </CanvaSelect>
-                </CanvaFormRow>
+                    <div className="flex items-start justify-between border-b border-zinc-900 pb-2.5">
+                      <div>
+                        <span className="text-xs font-black text-amber-400 tracking-wider">[{unit.code}]</span>
+                        <h3 className="font-extrabold text-zinc-100 text-sm mt-0.5 uppercase tracking-wide">{unit.name}</h3>
+                        <span className="text-[8px] text-zinc-500 uppercase tracking-widest">{unit.unitClass}</span>
+                      </div>
+                      <span className={`text-[8px] px-2 py-0.5 rounded-md border uppercase font-black tracking-widest ${
+                        unit.verified 
+                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' 
+                          : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                      }`}>
+                        {unit.verified ? 'VERIFIED' : 'PENDING'}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5 text-[10px] text-zinc-400">
+                      <div className="flex items-center space-x-2">
+                        <span>LEADER:</span>
+                        <span className="text-zinc-200 font-black">{leader ? leader.name : 'UNASSIGNED'}</span>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <span>ROSTER HEADCOUNT:</span>
+                        <span className="text-amber-400 font-black">{crewCount} ACTIVE MEMBERS</span>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <span>ASSIGNED ASSETS:</span>
+                        <span className="text-zinc-300 font-black">{unitAssets.map(a => a.id).join(', ') || 'NONE'}</span>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <span>FREQ:</span>
+                        <span className="text-blue-400 font-black">{unit.radioFreq}</span>
+                      </div>
+                    </div>
+
+                    <div className="pt-3 border-t border-zinc-900 flex items-center justify-between text-[10px] font-bold" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        onClick={() => handleToggleVerify(unit.id)}
+                        className="text-emerald-400 hover:text-emerald-300 transition uppercase tracking-wider text-[9px] font-black cursor-pointer"
+                      >
+                        {unit.verified ? 'REVOKE SIGN-OFF' : 'QUICK SIGN-OFF'}
+                      </button>
+                      <button
+                        onClick={() => {
+                          setSelectedUnitId(unit.id);
+                          setModalTab('reconciliation');
+                        }}
+                        className="bg-amber-500 hover:bg-amber-400 text-black text-[9px] font-black px-3 py-1.5 rounded-lg transition active:scale-95 uppercase tracking-wider cursor-pointer"
+                      >
+                        OPEN UNIT HUB
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+
+      </div>
+
+      {/* ==========================================
+          🎯 CENTER-SCREEN DETAILED MODAL HUB (ROSTER / SIGN-OFF / ICS-204)
+          ========================================== */}
+      {activeUnit && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 print:p-0 print:static print:bg-white">
+          <div className="bg-zinc-950 border border-zinc-900 w-full max-w-5xl h-[88vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150 print:h-auto print:border-none print:shadow-none print:bg-white">
+            
+            {/* Modal Top Navigation Header */}
+            <div className="bg-[#0b0c0f] border-b border-zinc-900 p-4 flex items-center justify-between print:hidden shrink-0">
+              <div className="flex items-center space-x-3 font-mono">
+                <div className="p-2 bg-amber-500/10 border border-amber-500/20 rounded-lg text-amber-400 font-black">
+                  [{activeUnit.code}]
+                </div>
+                <div>
+                  <h2 className="text-sm font-black text-white tracking-wider uppercase">{activeUnit.name}</h2>
+                  <div className="flex items-center space-x-2 text-[10px] text-zinc-500">
+                    <span className="text-amber-400 uppercase font-black">{activeUnit.unitClass}</span>
+                    <span>•</span>
+                    <span>ZONE: {activeUnit.workLocation}</span>
+                  </div>
+                </div>
               </div>
 
-              {/* Assign Physical Resources */}
-              <div className="space-y-1.5 text-left font-mono">
-                <div className="flex items-center justify-between text-[10px] font-black tracking-wider text-zinc-400 uppercase pb-1 border-b border-zinc-800/40">
-                  <span>Assign Physical Resources</span>
-                  {selectedResourceIds.length > 0 && (
-                    <span className="text-amber-400 font-bold">{selectedResourceIds.length} SELECTED</span>
-                  )}
+              <div className="flex items-center space-x-3 font-mono">
+                <button
+                  onClick={() => handleToggleVerify(activeUnit.id)}
+                  className={`px-3 py-1.5 rounded-lg border text-[10px] font-black flex items-center space-x-1.5 transition active:scale-95 cursor-pointer ${
+                    activeUnit.verified 
+                      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' 
+                      : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                  }`}
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>{activeUnit.verified ? 'VERIFIED SIGN-OFF' : 'NEEDS RECONCILE'}</span>
+                </button>
+                <button
+                  onClick={() => handleDisbandTeam(activeUnit.id)}
+                  className="bg-red-500/10 hover:bg-red-500 border border-red-500/20 text-red-400 hover:text-black font-black p-1.5 rounded-lg transition active:scale-95 cursor-pointer"
+                  title="Disband Tactical Unit"
+                >
+                  <Trash2 size={15} />
+                </button>
+                <button
+                  onClick={() => setSelectedUnitId(null)}
+                  className="p-1.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white rounded-lg transition active:scale-95 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Internal Navigation Tab Selectors */}
+            <div className="bg-[#090a0d] border-b border-zinc-900 px-4 flex items-center space-x-2 text-[10px] font-mono shrink-0 print:hidden">
+              <button
+                onClick={() => setModalTab('reconciliation')}
+                className={`py-3 px-4 border-b-2 font-black tracking-widest flex items-center space-x-2 transition ${
+                  modalTab === 'reconciliation'
+                    ? 'border-amber-500 text-amber-400 bg-zinc-950/30'
+                    : 'border-transparent text-zinc-500 hover:text-zinc-300'
+                }`}
+              >
+                <Users className="w-4 h-4" />
+                <span>1. CREW & ASSETS RECONCILIATION</span>
+              </button>
+              <button
+                onClick={() => setModalTab('verification')}
+                className={`py-3 px-4 border-b-2 font-black tracking-widest flex items-center space-x-2 transition ${
+                  modalTab === 'verification'
+                    ? 'border-amber-500 text-amber-400 bg-zinc-950/30'
+                    : 'border-transparent text-zinc-500 hover:text-zinc-300'
+                }`}
+              >
+                <ShieldCheck className="w-4 h-4" />
+                <span>2. VERIFICATION & SAFETY TRAIL</span>
+              </button>
+              <button
+                onClick={() => setModalTab('ics204')}
+                className={`py-3 px-4 border-b-2 font-black tracking-widest flex items-center space-x-2 transition ${
+                  modalTab === 'ics204'
+                    ? 'border-amber-500 text-amber-400 bg-zinc-950/30'
+                    : 'border-transparent text-zinc-500 hover:text-zinc-300'
+                }`}
+              >
+                <FileText className="w-4 h-4" />
+                <span>3. OFFICIAL ICS 204 HARDCOPY Form</span>
+              </button>
+            </div>
+
+            {/* Modal Tab Workspace */}
+            <div className="flex-1 overflow-y-auto p-6 text-xs font-mono space-y-6 custom-scroll">
+
+              {/* TAB 1: CREW & ASSETS ALLOCATION */}
+              {modalTab === 'reconciliation' && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                  
+                  {/* Left Column: Assigned Unit Crew & Assets */}
+                  <div className="space-y-4">
+                    {/* Unit Crew Roster */}
+                    <div className="bg-zinc-950 border border-zinc-900 rounded-xl p-4.5 space-y-4">
+                      <div className="flex items-center justify-between border-b border-zinc-900 pb-2">
+                        <span className="font-black text-amber-400 uppercase tracking-widest flex items-center space-x-2 text-[10px]">
+                          <Users className="w-4 h-4 text-amber-400" />
+                          <span>ROSTERED CREW ({responders.filter(p => p.teamId === activeUnit.id).length})</span>
+                        </span>
+                      </div>
+
+                      <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1 custom-scroll">
+                        {responders.filter(p => p.teamId === activeUnit.id).length === 0 ? (
+                          <div className="text-center py-8 text-zinc-600 italic">
+                            NO CREW PERSONNEL ASSIGNED TO THIS UNIT
+                          </div>
+                        ) : (
+                          responders.filter(p => p.teamId === activeUnit.id).map(p => {
+                            const isLeader = activeUnit.leaderId === p.id;
+                            return (
+                              <div key={p.id} className={`p-3 rounded-xl border flex items-center justify-between transition-colors ${
+                                isLeader ? 'bg-amber-500/5 border-amber-500/20' : 'bg-zinc-900/50 border-zinc-900'
+                              }`}>
+                                <div className="leading-snug">
+                                  <div className="flex items-center space-x-2">
+                                    <span className="font-black text-white">{p.name}</span>
+                                    {isLeader && (
+                                      <span className="bg-amber-500 text-black text-[8px] font-black px-1.5 py-0.5 rounded">
+                                        UNIT LEADER
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-[9px] text-zinc-500 uppercase mt-0.5">{p.role} &bull; {p.agency}</div>
+                                </div>
+
+                                <div className="flex items-center space-x-2">
+                                  {!isLeader && (
+                                    <button
+                                      onClick={() => handleSetUnitLeader(activeUnit.id, p.id)}
+                                      className="px-2.5 py-1 bg-zinc-900 hover:bg-amber-500 hover:text-black border border-zinc-800 rounded-lg text-[9px] font-black uppercase transition active:scale-95 cursor-pointer"
+                                    >
+                                      MAKE LEADER
+                                    </button>
+                                  )}
+                                  <button
+                                    onClick={() => handleUnassignPersonnel(p.id)}
+                                    className="p-1 text-zinc-500 hover:text-red-400 transition cursor-pointer"
+                                    title="Unassign personnel"
+                                  >
+                                    <X className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+
+                      {/* Dropdown Add Crew Member */}
+                      {unassignedPersonnel.length > 0 && (
+                        <div className="pt-2 border-t border-zinc-900">
+                          <label className="block text-zinc-500 text-[8px] font-black uppercase mb-1.5">Add Member to Crew</label>
+                          <CanvaSelect
+                            value=""
+                            onChange={(e) => {
+                              if (e.target.value) {
+                                handleAssignPersonnel(e.target.value, activeUnit.id);
+                                e.target.value = "";
+                              }
+                            }}
+                            className="text-[10px] font-bold"
+                          >
+                            <option value="">-- SELECT POOL MEMBER --</option>
+                            {unassignedPersonnel.map(r => (
+                              <option key={r.id} value={r.id}>
+                                {r.name} - {r.role}
+                              </option>
+                            ))}
+                          </CanvaSelect>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Unit Physical Assets */}
+                    <div className="bg-zinc-950 border border-zinc-900 rounded-xl p-4.5 space-y-4">
+                      <div className="flex items-center justify-between border-b border-zinc-900 pb-2">
+                        <span className="font-black text-amber-400 uppercase tracking-widest flex items-center space-x-2 text-[10px]">
+                          <Box className="w-4 h-4 text-amber-400" />
+                          <span>ASSIGNED ASSETS ({(activeUnit.assignedResourceIds || []).length})</span>
+                        </span>
+                      </div>
+
+                      <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1 custom-scroll">
+                        {(!activeUnit.assignedResourceIds || activeUnit.assignedResourceIds.length === 0) ? (
+                          <div className="text-center py-8 text-zinc-600 italic">
+                            NO PHYSICAL ASSETS ASSIGNED TO THIS UNIT
+                          </div>
+                        ) : (
+                          resources
+                            .filter(a => (activeUnit.assignedResourceIds || []).includes(a.id))
+                            .map(res => (
+                              <div key={res.id} className="p-3 bg-zinc-900/50 border border-zinc-900 rounded-xl flex items-center justify-between">
+                                <div className="flex items-start gap-2.5 min-w-0">
+                                  <div className="mt-0.5 shrink-0">
+                                    {getResourceIcon(res.kind, res.category)}
+                                  </div>
+                                  <div className="leading-tight">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="font-black text-amber-400">[{res.id}]</span>
+                                      <span className="font-extrabold text-zinc-200 uppercase">{res.kind}</span>
+                                      <span className="text-[8px] bg-zinc-800 text-zinc-500 px-1 py-0.2 rounded font-black">{res.typing}</span>
+                                    </div>
+                                    <p className="text-[8px] text-zinc-500 uppercase mt-0.5 truncate">
+                                      Loc: {res.base_location}
+                                    </p>
+                                  </div>
+                                </div>
+                                <button
+                                  onClick={() => handleRemoveAssetFromUnit(res.id, activeUnit.id)}
+                                  className="p-1 text-zinc-500 hover:text-red-400 transition cursor-pointer shrink-0"
+                                  title="Detach asset"
+                                >
+                                  <X className="w-4 h-4" />
+                                </button>
+                              </div>
+                            ))
+                        )}
+                      </div>
+
+                      {/* Dropdown Add Asset */}
+                      {resources.filter(r => r.status === 'AVAILABLE').length > 0 && (
+                        <div className="pt-2 border-t border-zinc-900">
+                          <label className="block text-zinc-500 text-[8px] font-black uppercase mb-1.5">Attach Physical Asset</label>
+                          <CanvaSelect
+                            value=""
+                            onChange={(e) => {
+                              if (e.target.value) {
+                                handleAssignAssetToUnit(e.target.value, activeUnit.id);
+                                e.target.value = "";
+                              }
+                            }}
+                            className="text-[10px] font-bold"
+                          >
+                            <option value="">-- SELECT AVAILABLE ASSET --</option>
+                            {resources
+                              .filter(r => r.status === 'AVAILABLE')
+                              .filter(r => {
+                                if (activeUnit.unitClass === 'STRIKE TEAM' && activeUnit.assignedResourceIds && activeUnit.assignedResourceIds.length > 0) {
+                                  const firstId = activeUnit.assignedResourceIds[0];
+                                  const existing = resources.find(x => x.id === firstId);
+                                  if (existing) {
+                                    return r.kind === existing.kind && r.typing === existing.typing;
+                                  }
+                                }
+                                return true;
+                              })
+                              .map(r => (
+                                <option key={r.id} value={r.id}>
+                                  [{r.id}] {r.kind} ({r.typing})
+                                </option>
+                              ))}
+                          </CanvaSelect>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Right Column: General Unassigned Pool Directory */}
+                  <div className="bg-zinc-950 border border-zinc-900 rounded-xl p-4.5 space-y-4">
+                    <div className="flex items-center justify-between border-b border-zinc-900 pb-2">
+                      <span className="font-black text-emerald-400 uppercase tracking-widest flex items-center space-x-2 text-[10px]">
+                        <UserPlus className="w-4 h-4 text-emerald-400" />
+                        <span>AVAILABLE UNASSIGNED POOL ({unassignedPersonnel.length})</span>
+                      </span>
+                    </div>
+
+                    <div className="space-y-2 max-h-[490px] overflow-y-auto pr-1 custom-scroll">
+                      {unassignedPersonnel.length === 0 ? (
+                        <div className="text-center py-12 text-zinc-600 italic">
+                          ALL PERSONNEL ARE ASSIGNED TO OPERATIONAL ROSTERS
+                        </div>
+                      ) : (
+                        unassignedPersonnel.map(p => (
+                          <div key={p.id} className="p-3 bg-zinc-900/40 border border-zinc-900 rounded-xl flex items-center justify-between hover:border-emerald-500/20 transition duration-150">
+                            <div className="leading-snug min-w-0 pr-2">
+                              <div className="flex items-center space-x-2">
+                                <span className="font-black text-amber-500">[{p.callsign}]</span>
+                                <span className="font-bold text-zinc-100 truncate">{p.name}</span>
+                              </div>
+                              <div className="text-[9px] text-zinc-500 uppercase mt-0.5">{p.role} &bull; {p.agency}</div>
+                            </div>
+                            <button
+                              onClick={() => handleAssignPersonnel(p.id, activeUnit.id)}
+                              className="px-3 py-1.5 bg-emerald-500/10 hover:bg-emerald-500 hover:text-black text-emerald-400 font-black border border-emerald-500/20 rounded-lg text-[9px] uppercase tracking-wider transition active:scale-95 cursor-pointer shrink-0"
+                            >
+                              + ROSTER
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
                 </div>
+              )}
+
+              {/* TAB 2: VERIFICATION & AUDIT CHECKLIST */}
+              {modalTab === 'verification' && (
+                <div className="space-y-6 font-mono">
+                  <div className="bg-zinc-950 border border-zinc-900 rounded-xl p-5 space-y-4">
+                    <h3 className="font-black text-amber-400 uppercase tracking-widest border-b border-zinc-900 pb-2.5 text-[10px]">
+                      NIMS SAFETY & OPERATIONAL VERIFICATION CHECKLIST
+                    </h3>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <label className="flex items-start space-x-3 p-3 bg-zinc-900/50 rounded-xl border border-zinc-900 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={activeUnit.checks.radio}
+                          onChange={(e) => {
+                            const val = e.target.checked;
+                            const updated = teams.map(u => u.id === activeUnit.id ? { ...u, checks: { ...u.checks, radio: val } } : u);
+                            updateTeamsInCache(updated);
+                          }}
+                          className="rounded border-zinc-800 text-amber-500 focus:ring-0 cursor-pointer mt-0.5"
+                        />
+                        <div className="leading-tight">
+                          <div className="font-bold text-zinc-200">1. Tactical Radio Comm Established</div>
+                          <div className="text-[9px] text-zinc-500 uppercase mt-0.5">Freq: {activeUnit.radioFreq} checked & open.</div>
+                        </div>
+                      </label>
+
+                      <label className="flex items-start space-x-3 p-3 bg-zinc-900/50 rounded-xl border border-zinc-900 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={activeUnit.checks.leader}
+                          onChange={(e) => {
+                            const val = e.target.checked;
+                            const updated = teams.map(u => u.id === activeUnit.id ? { ...u, checks: { ...u.checks, leader: val } } : u);
+                            updateTeamsInCache(updated);
+                          }}
+                          className="rounded border-zinc-800 text-amber-500 focus:ring-0 cursor-pointer mt-0.5"
+                        />
+                        <div className="leading-tight">
+                          <div className="font-bold text-zinc-200">2. Designated Unit Leader Check</div>
+                          <div className="text-[9px] text-zinc-500 uppercase mt-0.5">Line command and span of control satisfied.</div>
+                        </div>
+                      </label>
+
+                      <label className="flex items-start space-x-3 p-3 bg-zinc-900/50 rounded-xl border border-zinc-900 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={activeUnit.checks.safety}
+                          onChange={(e) => {
+                            const val = e.target.checked;
+                            const updated = teams.map(u => u.id === activeUnit.id ? { ...u, checks: { ...u.checks, safety: val } } : u);
+                            updateTeamsInCache(updated);
+                          }}
+                          className="rounded border-zinc-800 text-amber-500 focus:ring-0 cursor-pointer mt-0.5"
+                        />
+                        <div className="leading-tight">
+                          <div className="font-bold text-zinc-200">3. Operational Briefing Completed</div>
+                          <div className="text-[9px] text-zinc-500 uppercase mt-0.5">Crew briefed on boundaries and incident actions.</div>
+                        </div>
+                      </label>
+
+                      <label className="flex items-start space-x-3 p-3 bg-zinc-900/50 rounded-xl border border-zinc-900 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={activeUnit.checks.assets}
+                          onChange={(e) => {
+                            const val = e.target.checked;
+                            const updated = teams.map(u => u.id === activeUnit.id ? { ...u, checks: { ...u.checks, assets: val } } : u);
+                            updateTeamsInCache(updated);
+                          }}
+                          className="rounded border-zinc-800 text-amber-500 focus:ring-0 cursor-pointer mt-0.5"
+                        />
+                        <div className="leading-tight">
+                          <div className="font-bold text-zinc-200">4. Physical Assets Audited</div>
+                          <div className="text-[9px] text-zinc-500 uppercase mt-0.5">Assigned logistics & equipment verified on roster.</div>
+                        </div>
+                      </label>
+                    </div>
+
+                    <div className="pt-3 border-t border-zinc-900 flex justify-end">
+                      <button
+                        onClick={() => handleToggleVerify(activeUnit.id)}
+                        className={`px-4 py-2 rounded-lg font-black text-[10px] uppercase tracking-wider transition active:scale-95 cursor-pointer ${
+                          activeUnit.verified 
+                            ? 'bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500 hover:text-black' 
+                            : 'bg-emerald-500 hover:bg-emerald-400 text-black shadow-lg shadow-emerald-500/10'
+                        }`}
+                      >
+                        {activeUnit.verified ? 'REVOKE SIGN-OFF' : 'VERIFY & REGISTER SIGN-OFF'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="bg-zinc-950 border border-zinc-900 rounded-xl p-5 space-y-3">
+                    <h3 className="font-black text-zinc-300 uppercase tracking-widest text-[9px]">COMPLIANCE SIGN-OFF LEDGER</h3>
+                    <div className="space-y-2 max-h-[160px] overflow-y-auto pr-1 custom-scroll">
+                      {activeUnit.verificationLog.length === 0 ? (
+                        <div className="text-zinc-600 italic py-2 text-[10px]">NO IMMUTABLE SIGN-OFFS RECORDED FOR THE CURRENT PERIOD.</div>
+                      ) : (
+                        activeUnit.verificationLog.map((log, idx) => (
+                          <div key={idx} className="p-3 bg-zinc-900/40 rounded-lg border border-zinc-900 flex items-center justify-between text-[10px]">
+                            <div>
+                              <span className="text-amber-400 font-extrabold">{log.user}:</span> {log.note}
+                            </div>
+                            <span className="text-zinc-500 text-[9px] shrink-0 font-bold ml-2">{log.timestamp}</span>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 3: DYNAMIC HARDCOPY REPLICA: OFFICIAL ICS FORM 204 */}
+              {modalTab === 'ics204' && (
+                <div className="space-y-4">
+                  {/* Action Bar Above ICS-204 */}
+                  <div className="flex items-center justify-between bg-zinc-950 p-3 rounded-lg border border-zinc-900 print:hidden font-mono">
+                    <span className="text-amber-400 font-black uppercase tracking-widest text-[10px]">ICS-204 HARDCOPY GENERATOR</span>
+                    <button
+                      onClick={() => window.print()}
+                      className="bg-amber-500 hover:bg-amber-400 text-black px-4 py-2 rounded-lg font-black flex items-center space-x-2 uppercase tracking-wider text-[10px] transition active:scale-95 shadow cursor-pointer"
+                    >
+                      <Printer className="w-4 h-4" />
+                      <span>PRINT ICS-204 FORM</span>
+                    </button>
+                  </div>
+
+                  {/* HARDCOPY REPLICA CONTAINER */}
+                  <div className="bg-white text-black p-8 rounded-lg shadow-2xl font-sans max-w-4xl mx-auto border-2 border-black print:shadow-none print:max-w-none print:p-0">
+                    
+                    <div className="border-b-2 border-black pb-2 mb-4 flex justify-between items-center">
+                      <div>
+                        <h1 className="text-xl font-black uppercase tracking-tight font-sans">DIVISION / GROUP ASSIGNMENT LIST (ICS 204)</h1>
+                        <p className="text-[10px] font-sans font-bold uppercase text-neutral-700 leading-none mt-0.5">INCIDENT COMMAND SYSTEM &bull; NIMS COMPLIANT HARDCOPY LAYOUT</p>
+                      </div>
+                      <div className="text-right text-[10px] border-l-2 border-black pl-3 font-mono">
+                        <div><strong>CONTROL NO:</strong> CASC-{activeUnit.code}</div>
+                        <div><strong>VERIFIED RSL:</strong> {activeUnit.verified ? 'YES' : 'PENDING'}</div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 border-2 border-black text-[10px] font-sans mb-4">
+                      <div className="p-2 border-r border-b border-black">
+                        <strong>1. INCIDENT NAME:</strong><br />
+                        <span className="text-xs font-black uppercase">CASCADIA SUBDUCTION ZONE EARTHQUAKE</span>
+                      </div>
+                      <div className="p-2 border-b border-black">
+                        <strong>2. OPERATIONAL PERIOD:</strong><br />
+                        <span className="font-bold">{activeUnit.operationalPeriod}</span>
+                      </div>
+                      <div className="p-2 border-r border-black">
+                        <strong>3. DIVISION / GROUP / TACTICAL UNIT:</strong><br />
+                        <span className="text-sm font-black uppercase">[{activeUnit.code}] {activeUnit.name}</span>
+                      </div>
+                      <div className="p-2">
+                        <strong>4. STRUCTURAL CLASS / TYPE:</strong><br />
+                        <span className="font-bold uppercase">{activeUnit.unitClass}</span>
+                      </div>
+                    </div>
+
+                    <div className="border-2 border-black mb-4">
+                      <div className="bg-neutral-100 border-b border-black p-1.5 text-[10px] font-bold font-sans uppercase">
+                        5. ASSIGNED RESOURCES & ROSTERED CREW
+                      </div>
+                      <table className="w-full text-[10px] font-sans text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-black bg-neutral-50 font-bold">
+                            <th className="p-2 border-r border-black w-1/4">ROLE / ICS POSITION</th>
+                            <th className="p-2 border-r border-black w-1/4">NAME</th>
+                            <th className="p-2 border-r border-black w-1/4">AGENCY</th>
+                            <th className="p-2">SPECIALIST / ESF CODES</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-black">
+                          {responders.filter(p => p.teamId === activeUnit.id).length === 0 ? (
+                            <tr>
+                              <td colSpan={4} className="p-4 text-center text-neutral-500 italic">
+                                NO ACTIVE RESPONDERS ASSIGNED TO THE ROSTER
+                              </td>
+                            </tr>
+                          ) : (
+                            responders.filter(p => p.teamId === activeUnit.id).map((p, idx) => (
+                              <tr key={idx} className="divide-x divide-black">
+                                <td className="p-2 font-bold uppercase">
+                                  {activeUnit.leaderId === p.id ? 'UNIT LEADER' : 'CREW MEMBER'}
+                                </td>
+                                <td className="p-2 uppercase">{p.name}</td>
+                                <td className="p-2 uppercase">{p.agency}</td>
+                                <td className="p-2 uppercase">{(p as any).skills ? (p as any).skills.join(', ') : 'BLS, RESCUE'}</td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Assigned physical equipment assets under ICS 204 */}
+                    <div className="border-2 border-black mb-4">
+                      <div className="bg-neutral-100 border-b border-black p-1.5 text-[10px] font-bold font-sans uppercase">
+                        6. ASSIGNED LOGISTICS & EQUIPMENT ASSETS
+                      </div>
+                      <table className="w-full text-[10px] font-sans text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-black bg-neutral-50 font-bold">
+                            <th className="p-2 border-r border-black w-1/3">RESOURCE ID / TAG</th>
+                            <th className="p-2 border-r border-black w-1/3">FUNCTIONAL KIND</th>
+                            <th className="p-2">NIMS TYPING</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-black">
+                          {resources.filter(a => (activeUnit.assignedResourceIds || []).includes(a.id)).length === 0 ? (
+                            <tr>
+                              <td colSpan={3} className="p-3 text-center text-neutral-500 italic">
+                                NO LOGISTICAL / EQUIPMENT ASSETS ASSIGNED TO THE UNIT
+                              </td>
+                            </tr>
+                          ) : (
+                            resources.filter(a => (activeUnit.assignedResourceIds || []).includes(a.id)).map((a, idx) => (
+                              <tr key={idx} className="divide-x divide-black">
+                                <td className="p-2 font-mono font-bold">[{a.id}]</td>
+                                <td className="p-2 uppercase">{a.kind}</td>
+                                <td className="p-2 font-bold uppercase">{a.typing}</td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="grid grid-cols-2 border-2 border-black text-[10px] font-sans mb-4">
+                      <div className="p-2 border-r border-black">
+                        <strong>7. OPERATIONAL WORK LOCATION:</strong><br />
+                        <span className="text-xs uppercase">{activeUnit.workLocation}</span>
+                      </div>
+                      <div className="p-2">
+                        <strong>8. TACTICAL RADIO FREQUENCY:</strong><br />
+                        <span className="text-xs font-mono font-bold uppercase">{activeUnit.radioFreq}</span>
+                      </div>
+                    </div>
+
+                    <div className="border-2 border-black p-3 mb-6 text-[10px] font-sans">
+                      <strong>9. SPECIAL INSTRUCTIONS / SPECIFIC ACTIONS:</strong>
+                      <p className="mt-1 bg-neutral-50 p-2 border border-neutral-300 leading-relaxed uppercase">
+                        {activeUnit.specialInstructions}
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4 text-[9px] font-sans border-t-2 border-black pt-4 uppercase">
+                      <div>
+                        <strong>PREPARED BY (RESOURCE UNIT LEADER):</strong><br />
+                        <span className="text-xs font-bold font-mono">WATCH STAFF COMMAND UNIT</span>
+                      </div>
+                      <div>
+                        <strong>APPROVED BY (OPERATIONS SECTION CHIEF):</strong><br />
+                        <span className="text-xs font-bold underline">
+                          {activeUnit.verified ? 'DIGITALLY VERIFIED SIGN-OFF' : '[PENDING FINAL FIELD SIGN-OFF]'}
+                        </span>
+                      </div>
+                    </div>
+
+                  </div>
+                </div>
+              )}
+
+            </div>
+
+          </div>
+        </div>
+      )}
+
+      {/* ==========================================
+          📂 ASSEMBLE NEW UNIT MODAL (DRAWER FORM)
+          ========================================== */}
+      {isAssemblyOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-zinc-950 border border-zinc-900 w-full max-w-lg rounded-2xl p-6 space-y-4 text-xs font-mono animate-in zoom-in-95 duration-150">
+            
+            <div className="flex items-center justify-between border-b border-zinc-900 pb-3">
+              <span className="font-black text-amber-400 text-[11px] tracking-widest uppercase flex items-center gap-2">
+                <Plus size={14} className="stroke-[3]" />
+                <span>ASSEMBLE NEW TACTICAL UNIT</span>
+              </span>
+              <button onClick={() => setIsAssemblyOpen(false)} className="text-zinc-500 hover:text-white transition cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAssembleUnit} className="space-y-4">
+              <div>
+                <label className="block text-zinc-500 text-[9px] font-black uppercase mb-1">UNIT / TEAM NAME</label>
+                <input
+                  type="text"
+                  value={newUnitName}
+                  onChange={(e) => setNewUnitName(e.target.value)}
+                  placeholder="E.G. STRIKE TEAM ECHO"
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-amber-500 text-[11px] uppercase font-bold"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-zinc-500 text-[9px] font-black uppercase mb-1">STRUCTURAL CLASS / TYPE</label>
+                <select
+                  value={newUnitClass}
+                  onChange={(e) => setNewUnitClass(e.target.value)}
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-amber-300 focus:outline-none focus:border-amber-500 text-[11px] font-bold"
+                >
+                  {ICS_UNIT_CLASSES.map((group, idx) => (
+                    <optgroup key={idx} label={group.category} className="bg-zinc-950 text-zinc-600 uppercase text-[9px] font-black">
+                      {group.options.map(opt => (
+                        <option key={opt.value} value={opt.value} className="bg-zinc-950 text-zinc-200">
+                          {opt.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between text-[9px] font-black uppercase text-zinc-500 mb-1 border-b border-zinc-900/60 pb-1">
+                  <span>Allocate Initial Assets</span>
+                  {selectedAssetIds.length > 0 && <span className="text-amber-400">{selectedAssetIds.length} SELECTED</span>}
+                </div>
+                
                 {resources.filter(r => r.status === 'AVAILABLE').length === 0 ? (
-                  <div className="text-[10px] text-zinc-500 italic py-2 text-center bg-zinc-950/20 rounded-xl border border-zinc-850">
-                    No physical assets available in registry
+                  <div className="text-zinc-600 italic py-3 text-center bg-zinc-900/10 rounded-xl border border-dashed border-zinc-900 text-[10px]">
+                    NO PHYSICAL ASSETS CURRENTLY AVAILABLE IN REGISTRY
                   </div>
                 ) : (
-                  <div className="max-h-[110px] overflow-y-auto border border-zinc-800/80 bg-zinc-950/40 rounded-xl p-2.5 space-y-1.5 custom-scroll text-[10px]">
+                  <div className="max-h-[140px] overflow-y-auto border border-zinc-900 bg-zinc-900/20 rounded-xl p-2 space-y-1.5 custom-scroll text-[10px]">
                     {resources.filter(r => r.status === 'AVAILABLE').map(res => {
-                      // Strike Team rule filtering
                       let disabled = false;
                       let reason = "";
-                      if (newTeamType === 'STRIKE_TEAM' && selectedResourceIds.length > 0) {
-                        const firstSelected = resources.find(r => r.id === selectedResourceIds[0]);
-                        if (firstSelected && (firstSelected.kind !== res.kind || firstSelected.typing !== res.typing)) {
+
+                      if (newUnitClass === 'STRIKE TEAM' && selectedAssetIds.length > 0) {
+                        const first = resources.find(x => x.id === selectedAssetIds[0]);
+                        if (first && (first.kind !== res.kind || first.typing !== res.typing)) {
                           disabled = true;
-                          reason = `STRIKE TEAM: MUST MATCH [${firstSelected.kind}] [${firstSelected.typing}]`;
+                          reason = `STRIKE TEAM TYPE VIOLATION: NOT A [${first.kind}] [${first.typing}]`;
                         }
                       }
 
-                      const checked = selectedResourceIds.includes(res.id);
-
                       return (
-                        <label
-                          key={res.id}
+                        <label 
+                          key={res.id} 
                           className={`flex items-start gap-2 p-1.5 rounded-lg hover:bg-zinc-900/40 transition-colors select-none cursor-pointer ${disabled ? 'opacity-40 cursor-not-allowed' : ''}`}
                         >
                           <input
                             type="checkbox"
                             disabled={disabled}
-                            checked={checked}
+                            checked={selectedAssetIds.includes(res.id)}
                             onChange={() => {
-                              setSelectedResourceIds(prev => 
-                                prev.includes(res.id) ? prev.filter(id => id !== res.id) : [...prev, res.id]
+                              setSelectedAssetIds(prev => 
+                                prev.includes(res.id) ? prev.filter(x => x !== res.id) : [...prev, res.id]
                               );
                             }}
                             className="accent-amber-500 w-3.5 h-3.5 mt-0.5 rounded cursor-pointer"
@@ -861,7 +1664,7 @@ const TacticalTeams: React.FC = () => {
                           <div className="leading-tight">
                             <span className="font-extrabold text-zinc-300">[{res.id}]</span>{' '}
                             <span className="text-zinc-400">{res.kind} ({res.typing})</span>
-                            {reason && <span className="block text-[8px] text-red-400 mt-0.5 font-bold uppercase">{reason}</span>}
+                            {reason && <span className="block text-[8px] text-red-400 font-black mt-0.5">{reason}</span>}
                           </div>
                         </label>
                       );
@@ -870,603 +1673,18 @@ const TacticalTeams: React.FC = () => {
                 )}
               </div>
 
-              <CanvaButton
-                variant="primary"
-                onClick={handleAssembleTeam}
-                className="w-full py-2 text-xs font-mono tracking-wider font-extrabold uppercase"
-              >
-                <Plus size={14} className="mr-1 inline-block align-middle" />
-                <span>
-                  Assemble Unit{' '}
-                  {selectedResponderIds.length > 0 || selectedResourceIds.length > 0
-                    ? `[${selectedResponderIds.length} Crew / ${selectedResourceIds.length} Asset(s)]`
-                    : 'Empty'}
-                </span>
-              </CanvaButton>
-            </div>
-
-            {/* Search and Filters */}
-            <div className="flex gap-2 items-center font-mono">
-              <div className="bg-zinc-950 border border-zinc-900 rounded-xl px-3 py-2 flex items-center gap-2 flex-1">
-                <Search size={14} className="text-zinc-500" />
-                <input
-                  type="text"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="SEARCH NAME, ROLE..."
-                  className="bg-transparent text-xs text-white focus:outline-none w-full uppercase font-mono font-bold placeholder:text-zinc-600"
-                />
-                {searchTerm && (
-                  <button onClick={() => setSearchTerm('')} className="text-zinc-500 hover:text-zinc-300">
-                    <X size={12} />
-                  </button>
-                )}
-              </div>
-              <div className="flex items-center gap-1 bg-zinc-950/40 border border-zinc-900 rounded-xl px-2">
-                <CanvaSelect
-                  value={agencyFilter}
-                  onChange={(e) => setAgencyFilter(e.target.value)}
-                  className="py-2 px-1 text-[10px] text-zinc-300 outline-none border-0 bg-transparent font-mono font-bold cursor-pointer"
+              <div className="pt-2">
+                <button
+                  type="submit"
+                  className="w-full bg-amber-500 hover:bg-amber-400 text-black font-black py-2.5 rounded-lg uppercase tracking-widest transition active:scale-95 text-[10px] cursor-pointer shadow-lg shadow-amber-500/5"
                 >
-                  <option value="ALL">ALL AGENCIES</option>
-                  {dropdowns.sponsoring_agencies.map(agency => (
-                    <option key={agency} value={agency}>{agency.toUpperCase()}</option>
-                  ))}
-                </CanvaSelect>
-                <CanvaDropdownCustomizer dropdownKey="sponsoring_agencies" label="Sponsoring Agency" className="p-1 hover:bg-zinc-800 text-zinc-500 hover:text-amber-500 rounded" />
+                  ASSEMBLE & DEPLOY UNIT
+                </button>
               </div>
-            </div>
-
-            {/* Available Responders Cards Pool */}
-            <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 custom-scroll">
-              {filteredUnassigned.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-full text-center py-8 border border-dashed border-zinc-800 rounded-xl bg-black/10">
-                  <p className="text-[11px] text-zinc-600 font-mono italic">No available personnel matches criteria</p>
-                </div>
-              ) : (
-                filteredUnassigned.map(resp => (
-                  <div
-                    key={resp.id}
-                    draggable
-                    onDragStart={(e) => {
-                      e.dataTransfer.setData('text/plain', resp.id);
-                    }}
-                    className="p-3 bg-zinc-900/10 border border-zinc-800/80 rounded-xl flex items-center justify-between gap-3 hover:border-amber-500/20 hover:bg-zinc-900/30 transition-all duration-200 cursor-grab active:cursor-grabbing select-none font-mono"
-                  >
-                    <div className="flex items-start gap-2.5">
-                      <input
-                        type="checkbox"
-                        checked={selectedResponderIds.includes(resp.id)}
-                        onChange={() => handleToggleResponderCheckbox(resp.id)}
-                        className="accent-amber-500 w-3.5 h-3.5 cursor-pointer rounded mt-0.5"
-                        title="Check to assemble crew"
-                      />
-                      <div className="leading-tight text-xs">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-extrabold text-amber-500">[{resp.callsign}]</span>
-                          <span className="font-black text-zinc-200 uppercase">{resp.name}</span>
-                        </div>
-                        <p className="text-[9px] text-zinc-500 uppercase mt-0.5">{resp.role} &bull; {resp.agency}</p>
-                      </div>
-                    </div>
-
-                    {/* Quick-assign action */}
-                    <div className="flex items-center gap-1 bg-black/40 p-1 rounded-lg border border-zinc-900">
-                      <select
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          if (val) {
-                            handleAddResponderToUnit(resp.id, val);
-                            e.target.value = "";
-                          }
-                        }}
-                        className="bg-transparent text-[9px] font-bold text-zinc-400 outline-none cursor-pointer px-1 py-0.5 max-w-[80px]"
-                      >
-                        <option value="">+ ASSIGN</option>
-                        {teams.map(t => (
-                          <option key={t.id} value={t.id}>{t.name}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-
-          </CanvaGlassPanel>
-        </section>
-
-        {/* Right Column: Tactical Unit Management Board (lg:col-span-7) */}
-        <section className="lg:col-span-7 flex flex-col min-h-0">
-          <CanvaGlassPanel className="p-5 flex flex-col h-full min-h-0">
-            
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-800 text-xs font-black tracking-wider text-zinc-300 font-mono uppercase">
-              <div className="flex items-center gap-2">
-                <Users size={14} className="text-amber-500" />
-                <span>TACTICAL UNIT MANAGEMENT BOARD</span>
-              </div>
-              <span className="text-[10px] font-mono font-bold bg-amber-950/20 text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded">
-                {teams.length} ACTIVE UNITS
-              </span>
-            </div>
-
-            <div className="flex-1 overflow-y-auto space-y-6 pt-4 pr-1 custom-scroll min-h-0">
-              
-              {/* SECTION A: STAGED UNITS (targetId === 'staging') */}
-              <div className="space-y-3">
-                <div className="text-[10px] font-mono font-black text-zinc-500 uppercase tracking-widest flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full"></span>
-                  <span>STAGING AREA POOL ({teams.filter(t => t.targetId === 'staging').length} STAGED)</span>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
-                  {teams.filter(t => t.targetId === 'staging').length === 0 ? (
-                    <div className="col-span-full py-8 text-center text-zinc-600 font-mono text-[11px] italic border border-dashed border-zinc-900 rounded-xl bg-black/10">
-                      No units currently held in Staging area. Create a Unit or Re-Stage active assets.
-                    </div>
-                  ) : (
-                    teams.filter(t => t.targetId === 'staging').map((team) => {
-                      return (
-                        <div
-                          key={team.id}
-                          onDragOver={(e) => e.preventDefault()}
-                          onDrop={(e) => {
-                            e.preventDefault();
-                            const responderId = e.dataTransfer.getData('text/plain');
-                            const sourceUnitId = e.dataTransfer.getData('sourceUnitId');
-                            if (responderId) {
-                              if (sourceUnitId && sourceUnitId !== team.id) {
-                                handleMoveResponderBetweenUnits(responderId, sourceUnitId, team.id);
-                              } else {
-                                handleAddResponderToUnit(responderId, team.id);
-                              }
-                            }
-                          }}
-                          className="pt-6 pb-4 px-4 bg-zinc-950/80 border border-zinc-900 rounded-[20px] flex flex-col gap-4 transition-all duration-200 font-sans relative overflow-hidden shadow-lg"
-                        >
-                          {/* Absolute Top Priority Accent Bar */}
-                          <div className="absolute top-0 left-0 right-0 h-[6px] rounded-t-[20px] bg-emerald-500/80" />
-
-                          {/* Absolute Top Disband Button in Top Right */}
-                          <button
-                            onClick={() => handleDisbandTeam(team)}
-                            title="Disband Team / Demobilize"
-                            className="absolute top-3 right-3 p-1.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-red-500/40 hover:text-red-400 text-zinc-600 rounded-lg transition-all active:scale-95 shadow-md z-10 cursor-pointer"
-                          >
-                            <Trash2 size={11} className="stroke-[2.5]" />
-                          </button>
-
-                          {/* CAD-style Partition Columns */}
-                          <div className="flex items-stretch gap-3">
-                            {/* Left Column: Category Icon & Status Badge */}
-                            <div className="flex flex-col items-center justify-center gap-1.5 pr-0.5 w-14 shrink-0 select-none">
-                              <div className="w-14 h-14 rounded-[14px] bg-[#0c0c0e] border border-zinc-900 flex items-center justify-center shadow-inner">
-                                {getTeamIcon(team.name)}
-                              </div>
-                              <div className="px-2 py-0.5 rounded-full bg-emerald-950/40 text-emerald-400 border border-emerald-500/20 font-mono text-[9px] font-black tracking-widest transition-all select-none">
-                                STG
-                              </div>
-                            </div>
-
-                            {/* Thin vertical divider line */}
-                            <div className="w-[1px] bg-zinc-900 shrink-0 self-stretch my-1" />
-
-                            {/* Middle Column: Info Rows */}
-                            <div className="flex-1 min-w-0 flex flex-col justify-center pl-2">
-                              {/* Row 1: TEAM_NAME | TEAM_TYPE */}
-                              <div className="text-sm font-black text-white tracking-wider uppercase leading-none font-sans">
-                                {team.name}
-                              </div>
-                              <div className="text-[10px] font-mono font-bold text-amber-500 tracking-wider mt-1 uppercase leading-none">
-                                {team.type.replace('_', ' ')}
-                              </div>
-
-                              {/* Row 2: Sector Info */}
-                              <div className="text-[10px] font-extrabold text-zinc-400 tracking-wider uppercase mt-1.5 leading-none font-sans">
-                                STAGING AREA POOL
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Divider */}
-                          <div className="h-[1px] bg-zinc-900 w-full" />
-
-                          {/* Crew members rendering (Draggable and removable) */}
-                          <div className="space-y-2">
-                            <span className="text-xs font-black text-zinc-400 uppercase tracking-wider font-sans block">
-                              Crew Roster ({team.members.length}):
-                            </span>
-                            {team.members.length === 0 ? (
-                              <div className="py-4 px-3 border border-dashed border-zinc-900 rounded-xl text-center text-xs text-zinc-500 font-semibold bg-zinc-950/20 italic font-mono">
-                                EMPTY CREW - DRAG HERE
-                              </div>
-                            ) : (
-                              <div className="flex flex-wrap gap-1.5 max-h-[120px] overflow-y-auto pr-1 custom-scroll">
-                                {team.members.map(mId => {
-                                  const res = responders.find(r => r.id === mId);
-                                  if (!res) return null;
-                                  return (
-                                    <div
-                                      key={res.id}
-                                      draggable
-                                      onDragStart={(e) => {
-                                        e.dataTransfer.setData('text/plain', res.id);
-                                        e.dataTransfer.setData('sourceUnitId', team.id);
-                                      }}
-                                      className="bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 px-3 py-1.5 rounded-xl flex items-center justify-between gap-2 text-xs font-bold cursor-grab active:cursor-grabbing text-slate-200 select-none transition-all duration-150"
-                                    >
-                                      <span>{res.name}</span>
-                                      <button
-                                        onClick={() => handleRemoveResponderFromUnit(res.id, team.id)}
-                                        className="text-zinc-500 hover:text-red-400 font-bold transition-colors ml-1 p-0.5 hover:bg-zinc-900 rounded cursor-pointer"
-                                        title="Remove from Unit"
-                                      >
-                                        <X size={10} className="stroke-[2.5]" />
-                                      </button>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Physical Assets rendering */}
-                          <div className="space-y-2">
-                            <span className="text-xs font-black text-zinc-400 uppercase tracking-wider font-sans block">
-                              Physical Assets ({(team.assignedResourceIds || []).length}):
-                            </span>
-                            {(!team.assignedResourceIds || team.assignedResourceIds.length === 0) ? (
-                              <div className="py-2.5 px-3 border border-dashed border-zinc-900 rounded-xl text-center text-[10px] text-zinc-500 font-semibold bg-zinc-950/20 italic font-mono">
-                                NO PHYSICAL ASSETS ASSIGNED
-                              </div>
-                            ) : (
-                              <div className="space-y-1.5 max-h-[120px] overflow-y-auto pr-1 custom-scroll">
-                                {(team.assignedResourceIds || []).map(rId => {
-                                  const res = resources.find(r => r.id === rId);
-                                  if (!res) return null;
-                                  return (
-                                    <div
-                                      key={res.id}
-                                      className="bg-zinc-950 hover:bg-zinc-900/60 border border-zinc-900 px-2.5 py-2 rounded-xl flex items-start justify-between gap-2 text-[10px] font-mono select-none transition-all duration-150"
-                                    >
-                                      <div className="flex items-start gap-1.5 min-w-0">
-                                        <div className="mt-0.5 shrink-0">
-                                          {getResourceIcon(res.kind, res.category)}
-                                        </div>
-                                        <div className="leading-tight min-w-0">
-                                          <div className="flex items-center gap-1.5 flex-wrap">
-                                            <span className="font-extrabold text-amber-500">[{res.id}]</span>
-                                            <span className="font-black text-zinc-200 uppercase truncate max-w-[120px]" title={res.kind}>{res.kind}</span>
-                                            <span className="text-[8px] bg-zinc-800/80 text-zinc-400 px-1 py-0.5 rounded font-black">{res.typing}</span>
-                                          </div>
-                                          <p className="text-[8px] text-zinc-500 uppercase mt-0.5 truncate" title={res.base_location}>
-                                            Loc: {res.base_location}
-                                          </p>
-                                        </div>
-                                      </div>
-                                      <button
-                                        onClick={() => handleRemoveResourceFromUnit(res.id, team.id)}
-                                        className="text-zinc-500 hover:text-red-400 font-bold transition-colors ml-1 p-1 hover:bg-zinc-900 rounded shrink-0 cursor-pointer"
-                                        title="Detach Asset"
-                                      >
-                                        <X size={10} className="stroke-[2.5]" />
-                                      </button>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Responsive grid for crew & physical assets dropdown additions */}
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mt-1">
-                            <div>
-                              <CanvaSelect
-                                value=""
-                                onChange={(e) => {
-                                  const resId = e.target.value;
-                                  if (resId) {
-                                    handleAddResponderToUnit(resId, team.id);
-                                    e.target.value = "";
-                                  }
-                                }}
-                                className="px-3 py-1.5 text-[10px] font-bold text-zinc-400 outline-none cursor-pointer w-full font-mono uppercase"
-                              >
-                                <option value="">+ ADD CREW</option>
-                                {unassignedResponders.map(r => (
-                                  <option key={r.id} value={r.id}>
-                                    [{r.callsign}] {r.name.split(' ')[0]}
-                                  </option>
-                                ))}
-                              </CanvaSelect>
-                            </div>
-
-                            <div>
-                              <CanvaSelect
-                                value=""
-                                onChange={(e) => {
-                                  const resId = e.target.value;
-                                  if (resId) {
-                                    handleAddResourceToUnit(resId, team.id);
-                                    e.target.value = "";
-                                  }
-                                }}
-                                className="px-3 py-1.5 text-[10px] font-bold text-zinc-400 outline-none cursor-pointer w-full font-mono uppercase"
-                              >
-                                <option value="">+ ASSIGN ASSET</option>
-                                {resources
-                                  .filter(r => r.status === 'AVAILABLE')
-                                  .filter(r => {
-                                    if (team.type === 'STRIKE_TEAM' && team.assignedResourceIds && team.assignedResourceIds.length > 0) {
-                                      const firstAssignedId = team.assignedResourceIds[0];
-                                      const firstAssigned = resources.find(x => x.id === firstAssignedId);
-                                      if (firstAssigned) {
-                                        return r.kind === firstAssigned.kind && r.typing === firstAssigned.typing;
-                                      }
-                                    }
-                                    return true;
-                                  })
-                                  .map(r => (
-                                    <option key={r.id} value={r.id}>
-                                      [{r.id}] {r.kind} ({r.typing})
-                                    </option>
-                                  ))}
-                              </CanvaSelect>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-
-              {/* SECTION B: FIELD ASSIGNED UNITS (targetId !== 'staging') */}
-              <div className="space-y-3 pt-2">
-                <div className="text-[10px] font-mono font-black text-zinc-500 uppercase tracking-widest flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 bg-amber-500 rounded-full animate-pulse"></span>
-                  <span>FIELD ACTIVE UNITS ({teams.filter(t => t.targetId !== 'staging').length} DISPATCHED)</span>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
-                  {teams.filter(t => t.targetId !== 'staging').length === 0 ? (
-                    <div className="col-span-full py-8 text-center text-zinc-600 font-mono text-[11px] italic border border-dashed border-zinc-900 rounded-xl bg-black/10">
-                      No units currently deployed in active field operations.
-                    </div>
-                  ) : (
-                    teams.filter(t => t.targetId !== 'staging').map((team) => (
-                      <div
-                        key={team.id}
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          const responderId = e.dataTransfer.getData('text/plain');
-                          const sourceUnitId = e.dataTransfer.getData('sourceUnitId');
-                          if (responderId) {
-                            if (sourceUnitId && sourceUnitId !== team.id) {
-                              handleMoveResponderBetweenUnits(responderId, sourceUnitId, team.id);
-                            } else {
-                              handleAddResponderToUnit(responderId, team.id);
-                            }
-                          }
-                        }}
-                        className="pt-6 pb-4 px-4 bg-zinc-950/80 border border-amber-500/20 rounded-[20px] flex flex-col gap-4 transition-all duration-200 font-sans relative overflow-hidden shadow-lg shadow-amber-950/10"
-                      >
-                        {/* Absolute Top Priority Accent Bar */}
-                        <div className="absolute top-0 left-0 right-0 h-[6px] rounded-t-[20px] bg-amber-500/80" />
-
-                        {/* Absolute Top Disband Button in Top Right */}
-                        <button
-                          onClick={() => handleDisbandTeam(team)}
-                          title="Disband Team / Demobilize"
-                          className="absolute top-3 right-3 p-1.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-red-500/40 hover:text-red-400 text-zinc-600 rounded-lg transition-all active:scale-95 shadow-md z-10 cursor-pointer"
-                        >
-                          <Trash2 size={11} className="stroke-[2.5]" />
-                        </button>
-
-                        {/* CAD-style Partition Columns */}
-                        <div className="flex items-stretch gap-3">
-                          {/* Left Column: Category Icon & Status Badge */}
-                          <div className="flex flex-col items-center justify-center gap-1.5 pr-0.5 w-14 shrink-0 select-none">
-                            <div className="w-14 h-14 rounded-[14px] bg-[#0c0c0e] border border-zinc-900 flex items-center justify-center shadow-inner">
-                              {getTeamIcon(team.name)}
-                            </div>
-                            <div className="px-2 py-0.5 rounded-full bg-amber-950/40 text-amber-400 border border-amber-500/20 font-mono text-[9px] font-black tracking-widest transition-all select-none">
-                              FLD
-                            </div>
-                          </div>
-
-                          {/* Thin vertical divider line */}
-                          <div className="w-[1px] bg-zinc-900 shrink-0 self-stretch my-1" />
-
-                          {/* Middle Column: Info Rows */}
-                          <div className="flex-1 min-w-0 flex flex-col justify-center pl-2">
-                            {/* Row 1: TEAM_NAME */}
-                            <div className="text-sm font-black text-white tracking-wider uppercase leading-none font-sans truncate">
-                              {team.name}
-                            </div>
-                            <div className="text-[10px] font-mono font-bold text-amber-500 tracking-wider mt-1 uppercase leading-none">
-                              {team.type.replace('_', ' ')}
-                            </div>
-
-                            {/* Row 2: Location Info */}
-                            <div className="text-xs font-extrabold text-[#ffd000] tracking-wider uppercase mt-1.5 leading-none font-sans flex items-center gap-1 truncate">
-                              <MapPin size={11} className="text-amber-500 shrink-0 animate-pulse" />
-                              <span className="truncate">{getTargetLabel(team.targetId)}</span>
-                            </div>
-
-                            {/* Row 3: Metadata */}
-                            <div className="text-[10px] font-mono font-bold text-zinc-500 tracking-wider mt-1.5 leading-none uppercase truncate">
-                              Mission: {team.mission || 'General Support'}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Recall to Staging Button */}
-                        <button
-                          onClick={() => handleRecallUnitToStaging(team.id)}
-                          className="py-1.5 px-3 bg-red-950/20 hover:bg-red-900/30 border border-red-500/20 hover:border-red-500/40 text-red-400 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all duration-150 uppercase shadow-md shadow-red-950/10 w-full cursor-pointer"
-                        >
-                          <RotateCcw size={10} className="stroke-[2.5]" />
-                          <span>Recall to Staging</span>
-                        </button>
-
-                        {/* Divider */}
-                        <div className="h-[1px] bg-zinc-900/60 w-full" />
-
-                        {/* Crew members rendering */}
-                        <div className="space-y-2">
-                          <span className="text-xs font-black text-zinc-400 uppercase tracking-wider font-sans block">
-                            Crew Roster ({team.members.length}):
-                          </span>
-                          {team.members.length === 0 ? (
-                            <div className="py-4 px-3 border border-dashed border-zinc-900 rounded-xl text-center text-xs text-zinc-500 font-semibold bg-zinc-950/20 italic font-mono">
-                              EMPTY CREW - DRAG HERE
-                            </div>
-                          ) : (
-                            <div className="flex flex-wrap gap-1.5 max-h-[120px] overflow-y-auto pr-1 custom-scroll">
-                              {team.members.map(mId => {
-                                const res = responders.find(r => r.id === mId);
-                                if (!res) return null;
-                                return (
-                                  <div
-                                    key={res.id}
-                                    draggable
-                                    onDragStart={(e) => {
-                                      e.dataTransfer.setData('text/plain', res.id);
-                                      e.dataTransfer.setData('sourceUnitId', team.id);
-                                    }}
-                                    className="bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 px-3 py-1.5 rounded-xl flex items-center justify-between gap-2 text-xs font-bold cursor-grab active:cursor-grabbing text-slate-200 select-none transition-all duration-150"
-                                  >
-                                    <span>{res.name}</span>
-                                    <button
-                                      onClick={() => handleRemoveResponderFromUnit(res.id, team.id)}
-                                      className="text-zinc-500 hover:text-red-400 font-bold transition-colors ml-1 p-0.5 hover:bg-zinc-900 rounded cursor-pointer"
-                                      title="Remove from Unit"
-                                    >
-                                      <X size={10} className="stroke-[2.5]" />
-                                    </button>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Physical Assets rendering */}
-                        <div className="space-y-2">
-                          <span className="text-xs font-black text-zinc-400 uppercase tracking-wider font-sans block">
-                            Physical Assets ({(team.assignedResourceIds || []).length}):
-                          </span>
-                          {(!team.assignedResourceIds || team.assignedResourceIds.length === 0) ? (
-                            <div className="py-2.5 px-3 border border-dashed border-zinc-900 rounded-xl text-center text-[10px] text-zinc-500 font-semibold bg-zinc-950/20 italic font-mono">
-                              NO PHYSICAL ASSETS ASSIGNED
-                            </div>
-                          ) : (
-                            <div className="space-y-1.5 max-h-[120px] overflow-y-auto pr-1 custom-scroll">
-                              {(team.assignedResourceIds || []).map(rId => {
-                                const res = resources.find(r => r.id === rId);
-                                if (!res) return null;
-                                return (
-                                  <div
-                                    key={res.id}
-                                    className="bg-zinc-950 hover:bg-zinc-900/60 border border-zinc-900 px-2.5 py-2 rounded-xl flex items-start justify-between gap-2 text-[10px] font-mono select-none transition-all duration-150"
-                                  >
-                                    <div className="flex items-start gap-1.5 min-w-0">
-                                      <div className="mt-0.5 shrink-0">
-                                        {getResourceIcon(res.kind, res.category)}
-                                      </div>
-                                      <div className="leading-tight min-w-0">
-                                        <div className="flex items-center gap-1.5 flex-wrap">
-                                          <span className="font-extrabold text-amber-500">[{res.id}]</span>
-                                          <span className="font-black text-zinc-200 uppercase truncate max-w-[120px]" title={res.kind}>{res.kind}</span>
-                                          <span className="text-[8px] bg-zinc-800/80 text-zinc-400 px-1 py-0.5 rounded font-black">{res.typing}</span>
-                                        </div>
-                                        <p className="text-[8px] text-zinc-500 uppercase mt-0.5 truncate" title={res.base_location}>
-                                          Loc: {res.base_location}
-                                        </p>
-                                      </div>
-                                    </div>
-                                    <button
-                                      onClick={() => handleRemoveResourceFromUnit(res.id, team.id)}
-                                      className="text-zinc-500 hover:text-red-400 font-bold transition-colors ml-1 p-1 hover:bg-zinc-900 rounded shrink-0 cursor-pointer"
-                                      title="Detach Asset"
-                                    >
-                                      <X size={10} className="stroke-[2.5]" />
-                                    </button>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Responsive grid for crew & physical assets dropdown additions */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mt-1">
-                          <div>
-                            <CanvaSelect
-                              value=""
-                              onChange={(e) => {
-                                const resId = e.target.value;
-                                if (resId) {
-                                  handleAddResponderToUnit(resId, team.id);
-                                  e.target.value = "";
-                                }
-                              }}
-                              className="px-3 py-1.5 text-[10px] font-bold text-zinc-400 outline-none cursor-pointer w-full font-mono uppercase"
-                            >
-                              <option value="">+ ADD CREW</option>
-                              {unassignedResponders.map(r => (
-                                <option key={r.id} value={r.id}>
-                                  [{r.callsign}] {r.name.split(' ')[0]}
-                                </option>
-                              ))}
-                            </CanvaSelect>
-                          </div>
-
-                          <div>
-                            <CanvaSelect
-                              value=""
-                              onChange={(e) => {
-                                const resId = e.target.value;
-                                if (resId) {
-                                  handleAddResourceToUnit(resId, team.id);
-                                  e.target.value = "";
-                                }
-                              }}
-                              className="px-3 py-1.5 text-[10px] font-bold text-zinc-400 outline-none cursor-pointer w-full font-mono uppercase"
-                            >
-                              <option value="">+ ASSIGN ASSET</option>
-                              {resources
-                                .filter(r => r.status === 'AVAILABLE')
-                                .filter(r => {
-                                  if (team.type === 'STRIKE_TEAM' && team.assignedResourceIds && team.assignedResourceIds.length > 0) {
-                                    const firstAssignedId = team.assignedResourceIds[0];
-                                    const firstAssigned = resources.find(x => x.id === firstAssignedId);
-                                    if (firstAssigned) {
-                                      return r.kind === firstAssigned.kind && r.typing === firstAssigned.typing;
-                                    }
-                                  }
-                                  return true;
-                                })
-                                .map(r => (
-                                  <option key={r.id} value={r.id}>
-                                    [{r.id}] {r.kind} ({r.typing})
-                                  </option>
-                                ))}
-                            </CanvaSelect>
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-
-            </div>
-          </CanvaGlassPanel>
-        </section>
-      </div>
+            </form>
+          </div>
+        </div>
+      )}
 
     </div>
   );

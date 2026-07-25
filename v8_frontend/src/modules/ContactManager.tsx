@@ -269,7 +269,7 @@ const createEmptyContact = (): Contact => ({
 // 3. INITIAL RICH MASTER ROSTER
 // ==========================================
 
-const INITIAL_CONTACTS: Contact[] = [
+export const INITIAL_CONTACTS: Contact[] = [
   {
     id: '1',
     name: 'Michael Fearnehough',

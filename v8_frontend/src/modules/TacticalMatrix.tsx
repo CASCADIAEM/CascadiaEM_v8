@@ -180,32 +180,7 @@ const DEFAULT_SEED_CONTACTS = [
   }
 ];
 
-const SEED_TEAMS: TacticalUnit[] = [
-  {
-    id: 'TEAM-301',
-    name: 'STRIKE TEAM MEDICAL ECHO',
-    type: 'STRIKE_TEAM',
-    members: ['4'],
-    status: 'ACTIVE',
-    targetId: 'staging',
-    currentStep: 'staging',
-    step911: 'idle',
-    tenant_id: 'cascadia_em',
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'TEAM-302',
-    name: 'TASK FORCE SECURITY ALPHA',
-    type: 'TASK_FORCE',
-    members: ['6'],
-    status: 'ACTIVE',
-    targetId: 'staging',
-    currentStep: 'staging',
-    step911: 'idle',
-    tenant_id: 'cascadia_em',
-    createdAt: new Date().toISOString()
-  }
-];
+
 
 const SEED_LOCATIONS: Incident[] = [
   {
@@ -432,7 +407,7 @@ const TacticalMatrix: React.FC = () => {
     // 2. Tactical Units (Teams)
     let cachedTeams = dataBus.getCache<TacticalUnit[]>('tactical_units');
     if (!cachedTeams) {
-      cachedTeams = SEED_TEAMS;
+      cachedTeams = [];
       dataBus.setCache('tactical_units', cachedTeams);
     }
     const activeTeams = cachedTeams.filter(t => t.status !== 'DEMOBILIZED');

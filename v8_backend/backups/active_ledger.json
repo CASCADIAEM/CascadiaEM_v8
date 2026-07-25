@@ -1658,5 +1658,15 @@
       "message": "\ud83d\udce2 [PUBLIC_INFO_OFFICER] Broadcast: CRITICAL DIRECTIVE: Open and staff all municipal shelter facilities. Deploy cots, activate auxiliary backup generators, and prepare to register arriving community members. via (SMS)"
     },
     "severity": "high"
+  },
+  {
+    "id": "PKT-1784943236241-166",
+    "timestamp": "2026-07-24T18:33:56.241530",
+    "type": "DISPATCH",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Resource identifier MED TENT completely removed from EOC active register."
+    },
+    "severity": "high"
   }
 ]

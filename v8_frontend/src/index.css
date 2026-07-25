@@ -21,17 +21,12 @@
   }
 
   /* Force global Arial/Helvetica typography across all HTML elements */
-  *, html, body, #root, .font-sans {
-    font-family: 'Arial', 'Helvetica', sans-serif;
-  }
-
-  /* Maintain standard monospaced layout tracking for serials, times, and tabular grids */
-  .font-mono, .font-mono *, code, pre, input[type="date"], input[type="time"] {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important;
+  *, html, body, #root, .font-sans, .font-mono, .font-mono *, code, pre, input, select, textarea, button {
+    font-family: 'Arial', 'Helvetica', sans-serif !important;
   }
 
   html {
-    font-size: calc(16px * var(--ui-scale));
+    font-size: calc(18px * var(--ui-scale));
     background-color: var(--command-bg);
     color: var(--text-primary);
     -webkit-font-smoothing: antialiased;
@@ -119,5 +114,11 @@
 
   .waypoint-rotate {
     animation: rotate-waypoint 12s linear infinite;
+  }
+}
+
+@media print {
+  *, html, body, #root, div, span, table, tr, th, td, p, h1, h2, h3, h4, h5, h6, input, select, textarea, button {
+    font-family: 'Arial', 'Helvetica', sans-serif !important;
   }
 }
