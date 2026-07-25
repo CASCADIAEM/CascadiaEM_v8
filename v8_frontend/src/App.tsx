@@ -25,7 +25,9 @@ import {
   Users,
   Kanban,
   Anchor,
-  CloudLightning
+  CloudLightning,
+  Map,
+  Siren
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -114,6 +116,22 @@ const SIDEBAR_TREE_NODES: MenuNode[] = [
         name: 'WATCH CENTER',
         type: 'folder',
         children: [
+          {
+            id: 'tactical-dispatch-node',
+            name: 'DISPATCH CONSOLE',
+            type: 'module',
+            moduleId: 'tactical-dispatch',
+            icon: Siren,
+            description: 'NIMS 911 dispatch and responder tracking'
+          },
+          {
+            id: 'tactical-map-node',
+            name: 'TACTICAL MAP',
+            type: 'module',
+            moduleId: 'tactical-map',
+            icon: Map,
+            description: 'Interactive Leaflet GIS Command Center'
+          },
           {
             id: 'active-incident-node',
             name: 'ACTIVE TRACKER',
@@ -217,7 +235,7 @@ const App: React.FC = () => {
   
   // Active/Configured Modules
   const [activeModuleIds, setActiveModuleIds] = useState<string[]>([
-    'mission-builder', 'active-incident', 'dashboard', 'contact-manager', 'logistics-facilities', 'messaging-center', 'tactical-teams', 'tactical-matrix', 'ics-resources', 'canoe-landing', 'weather-hazards'
+    'mission-builder', 'active-incident', 'dashboard', 'contact-manager', 'logistics-facilities', 'messaging-center', 'tactical-teams', 'tactical-matrix', 'ics-resources', 'canoe-landing', 'weather-hazards', 'tactical-dispatch'
   ]);
   const [activeModule, setActiveModule] = useState<ModuleDefinition | null>(null);
   const [systemTime, setSystemTime] = useState<string>('');

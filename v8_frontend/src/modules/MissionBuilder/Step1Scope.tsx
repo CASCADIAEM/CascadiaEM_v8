@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useEffect } from 'react';
 import { Compass } from 'lucide-react';
 import { CanvaInput, CanvaFormRow, CanvaDropdownCustomizer } from '../../components/DesignSandbox';
 import { useAdminEngine } from '../../services/AdminEngineService';
@@ -78,6 +78,70 @@ export const Step1Scope: React.FC<Step1ScopeProps> = ({
   activeCategoryData
 }) => {
   const { isAdminMode } = useAdminEngine();
+  const addressInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    // Dynamic Google Places Autocomplete Integration
+    if (!(window as any).google?.maps?.places) return;
+
+    let autocomplete: any = null;
+    if (addressInputRef.current) {
+      autocomplete = new (window as any).google.maps.places.Autocomplete(addressInputRef.current, {
+        componentRestrictions: { country: "us" },
+        fields: ["address_components", "geometry", "formatted_address"]
+      });
+
+      autocomplete.addListener('place_changed', () => {
+        const place = autocomplete.getPlace();
+        if (!place.geometry || !place.address_components) return;
+
+        // Parse address components
+        let streetNumber = '';
+        let route = '';
+        let extractedCity = '';
+        let extractedCounty = '';
+        let extractedState = '';
+        let extractedZip = '';
+
+        for (const component of place.address_components) {
+          const types = component.types;
+          if (types.includes('street_number')) {
+            streetNumber = component.long_name;
+          }
+          if (types.includes('route')) {
+            route = component.long_name;
+          }
+          if (types.includes('locality')) {
+            extractedCity = component.long_name;
+          }
+          if (types.includes('administrative_area_level_2')) {
+            extractedCounty = component.long_name;
+          }
+          if (types.includes('administrative_area_level_1')) {
+            extractedState = component.short_name; // e.g. "WA"
+          }
+          if (types.includes('postal_code')) {
+            extractedZip = component.long_name;
+          }
+        }
+
+        const fullStreet = streetNumber ? `${streetNumber} ${route}` : route;
+        if (fullStreet) setAddress(fullStreet);
+        else if (place.formatted_address) setAddress(place.formatted_address.split(',')[0]);
+
+        if (extractedCity) setCity(extractedCity);
+        if (extractedCounty) setCounty(extractedCounty);
+        if (extractedState) setState(extractedState);
+        if (extractedZip) setZipCode(extractedZip);
+      });
+    }
+
+    return () => {
+      if (autocomplete) {
+        (window as any).google.maps.event.clearInstanceListeners(autocomplete);
+      }
+    };
+  }, [setAddress, setCity, setCounty, setState, setZipCode]);
 
   return (
     <div className="space-y-4">
@@ -227,6 +291,7 @@ export const Step1Scope: React.FC<Step1ScopeProps> = ({
             <div className="sm:col-span-2 md:col-span-2">
               <CanvaFormRow label="Street Address / Intersection">
                 <CanvaInput 
+                  ref={addressInputRef}
                   type="text"
                   value={address}
                   onChange={e => setAddress(e.target.value)}

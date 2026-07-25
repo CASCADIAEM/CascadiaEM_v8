@@ -94,4 +94,30 @@
   .custom-scroll::-webkit-scrollbar-thumb:hover {
     background: #52525b;
   }
+
+  /* Tactical GIS Map custom hover, glowing, and rotational animations */
+  .leaflet-popup-close-button:hover {
+    color: #ffffff !important;
+    background: transparent !important;
+  }
+
+  .tactical-glow {
+    filter: blur(8px);
+    transition: all 0.5s ease;
+  }
+
+  .waypoint-drop-active {
+    transform: scale(1.25);
+    filter: drop-shadow(0 0 15px var(--neon-amber)) !important;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  @keyframes rotate-waypoint {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  .waypoint-rotate {
+    animation: rotate-waypoint 12s linear infinite;
+  }
 }

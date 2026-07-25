@@ -375,6 +375,17 @@ const DEFAULT_CLASSIFICATION_CATEGORIES = [
 ];
 
 const MissionBuilder: React.FC = () => {
+  const getContactPhone = (c: any) => {
+    if (!c) return '';
+    return c.phone || 
+           c.phonePersonalCell || 
+           c.contactInfo?.phonePersonalCell || 
+           c.contactInfo?.phoneWorkCell || 
+           c.contactInfo?.phoneWork || 
+           c.phoneWorkCell || 
+           '';
+  };
+
   const { dropdowns } = useDropdowns();
   const CLASSIFICATION_CATEGORIES = dropdowns?.mission_categories || DEFAULT_CLASSIFICATION_CATEGORIES;
 
@@ -482,11 +493,34 @@ const MissionBuilder: React.FC = () => {
   });
 
   // central meteorological compiler state managed by useIncidentWeather custom hook
-  const initialForecastText = dataBus.getCache<string>('mission_builder_weather_forecast') || 
-    (CLASSIFICATION_LIBRARY[classification]?.defaultWeather || '');
-  const initialForecastArray = dataBus.getCache<any[]>('mission_builder_forecast') || [];
-  const initialAlertsArray = dataBus.getCache<any[]>('mission_builder_alerts') || [];
-  const initialCoords = dataBus.getCache<[number, number]>('mission_builder_coords') || [47.8107, -122.3774];
+  const initialForecastText = (() => {
+    const cachedBuilder = dataBus.getCache<string>('mission_builder_weather_forecast');
+    if (cachedBuilder) return cachedBuilder;
+    const activeWeather = dataBus.getCache<any>('active_weather_hazards');
+    return activeWeather?.briefing || (CLASSIFICATION_LIBRARY[classification]?.defaultWeather || '');
+  })();
+
+  const initialForecastArray = (() => {
+    const cachedBuilder = dataBus.getCache<any[]>('mission_builder_forecast');
+    if (cachedBuilder && cachedBuilder.length > 0) return cachedBuilder;
+    const activeWeather = dataBus.getCache<any>('active_weather_hazards');
+    return activeWeather?.forecast || [];
+  })();
+
+  const initialAlertsArray = (() => {
+    const cachedBuilder = dataBus.getCache<any[]>('mission_builder_alerts');
+    if (cachedBuilder && cachedBuilder.length > 0) return cachedBuilder;
+    const activeWeather = dataBus.getCache<any>('active_weather_hazards');
+    return activeWeather?.alerts || [];
+  })();
+
+  const initialCoords = (() => {
+    const cachedBuilder = dataBus.getCache<[number, number]>('mission_builder_coords');
+    if (cachedBuilder) return cachedBuilder;
+    const activeWeather = dataBus.getCache<any>('active_weather_hazards');
+    return activeWeather?.coordinates || [47.8107, -122.3774];
+  })();
+
   const initialLastGeocoded = dataBus.getCache<string>('mission_builder_last_geocoded_location') || '';
 
   const {
@@ -498,6 +532,7 @@ const MissionBuilder: React.FC = () => {
     setWeatherForecast,
     setMissionForecast,
     setMissionAlerts,
+    setWeatherCoords,
     handlePullWeatherByZip,
     handlePullWeatherByIncidentLocation
   } = useIncidentWeather(
@@ -512,6 +547,10 @@ const MissionBuilder: React.FC = () => {
     const cachedClass = dataBus.getCache<string>('mission_builder_classification') || 'earthquake';
     const defaultSafety = CLASSIFICATION_LIBRARY[cachedClass]?.defaultSafety || '';
     return dataBus.getCache<string>('mission_builder_safety_message') || defaultSafety;
+  });
+
+  const [contactsList, setContactsList] = useState<Contact[]>(() => {
+    return dataBus.getCache<Contact[]>('contacts_list') || PRE_SEEDED_CONTACTS;
   });
 
   // STEP 3: Who States (ICS Command Mapping)
@@ -615,6 +654,25 @@ const MissionBuilder: React.FC = () => {
     assignedFacilityIds, facilityInitialStates, objectives, agencyName, agencyLogo
   ]);
 
+  // Subscribe to real-time personnel registry updates and active weather hazards from dataBus
+  useEffect(() => {
+    const unsubscribe = dataBus.subscribe((packet) => {
+      if (packet.payload?.entity === 'contacts_list') {
+        const fresh = dataBus.getCache<Contact[]>('contacts_list') || PRE_SEEDED_CONTACTS;
+        setContactsList(fresh);
+      } else if (packet.payload?.entity === 'active_weather_hazards') {
+        const activeWeather = dataBus.getCache<any>('active_weather_hazards');
+        if (activeWeather) {
+          if (activeWeather.briefing) setWeatherForecast(activeWeather.briefing);
+          if (activeWeather.forecast) setMissionForecast(activeWeather.forecast);
+          if (activeWeather.alerts) setMissionAlerts(activeWeather.alerts);
+          if (activeWeather.coordinates) setWeatherCoords(activeWeather.coordinates);
+        }
+      }
+    });
+    return unsubscribe;
+  }, []);
+
   // Stepper handlers
   const handleNext = () => {
     if (step < 6) setStep((step + 1) as any);
@@ -662,7 +720,7 @@ const MissionBuilder: React.FC = () => {
   // Activate Mission Execution
   const handleActivateMission = () => {
     const activeClassData = classificationLibrary[classification] || CLASSIFICATION_LIBRARY[classification];
-    const cmdName = PRE_SEEDED_CONTACTS.find(c => c.id === commanderId)?.name || 'N/A';
+    const cmdName = contactsList.find(c => c.id === commanderId)?.name || 'N/A';
     
     // Broadcast parameters across Sentinel Pub/Sub Bus
     dataBus.broadcast({
@@ -976,7 +1034,7 @@ const MissionBuilder: React.FC = () => {
                   setSafetyId={setSafetyId}
                   pioId={pioId}
                   setPIOId={setPIOId}
-                  contacts={PRE_SEEDED_CONTACTS}
+                  contacts={contactsList}
                 />
               )}
 
@@ -1026,8 +1084,9 @@ const MissionBuilder: React.FC = () => {
                   assignedFacilityIds={assignedFacilityIds}
                   facilityInitialStates={facilityInitialStates}
                   objectives={objectives}
-                  contacts={PRE_SEEDED_CONTACTS}
+                  contacts={contactsList}
                   facilities={PRE_SEEDED_FACILITIES}
+                  classCategory={classCategory}
                 />
               )}
 
@@ -1215,20 +1274,26 @@ const MissionBuilder: React.FC = () => {
           <div className="bg-zinc-100 px-3 py-1 font-black text-[9px] border-b-2 border-black uppercase tracking-wider">
             SECTION 1: MISSION PROFILE & SCOPE
           </div>
-          <div className="grid grid-cols-4 divide-x divide-black text-left text-[9px] font-bold">
-            <div className="p-2.5">
+          <div className="grid grid-cols-[1.1fr_0.8fr_1.4fr_0.7fr] divide-x divide-black text-left text-[9px] font-bold">
+            <div className="p-2">
               <div className="text-[8px] font-black text-zinc-500 uppercase">MISSION CODE NAME</div>
               <div className="font-extrabold text-[11px] mt-0.5 uppercase text-zinc-900">{missionName}</div>
             </div>
-            <div className="p-2.5">
+            <div className="p-2">
               <div className="text-[8px] font-black text-zinc-500 uppercase">MISSION CATEGORY</div>
               <div className="font-extrabold text-[11px] mt-0.5 uppercase text-zinc-900">{category}</div>
             </div>
-            <div className="p-2.5">
-              <div className="text-[8px] font-black text-zinc-500 uppercase">INCIDENT SOP CLASSIFICATION</div>
+            <div className="p-2">
+              <div className="text-[8px] font-black text-zinc-500 uppercase">
+                {classCategory === 'natural_hazards' ? 'NATURAL HAZARDS TYPE' :
+                 classCategory === 'man_made_hazards' ? 'MAN MADE HAZARDS TYPE' :
+                 classCategory === 'exercise_drill' ? 'EXERCISE / DRILL TYPE' :
+                 classCategory === 'event_support' ? 'EVENT SUPPORT TYPE' :
+                 classCategory === 'test_mission' ? 'TEST MISSION TYPE' : 'INCIDENT TYPE'}
+              </div>
               <div className="font-extrabold text-[11px] mt-0.5 text-zinc-900">{activeClassData?.title}</div>
             </div>
-            <div className="p-2.5">
+            <div className="p-2">
               <div className="text-[8px] font-black text-zinc-500 uppercase">OPERATIONAL PERIOD</div>
               <div className="font-extrabold text-[11px] mt-0.5 text-zinc-900">{opPeriodCode}</div>
             </div>
@@ -1241,51 +1306,56 @@ const MissionBuilder: React.FC = () => {
             SECTION 2: NIMS COMMAND STRUCTURE (ICS)
           </div>
           <div className="grid grid-cols-3 divide-x divide-black text-left text-[9px] font-bold border-b border-black">
-            <div className="p-2.5">
+            <div className="p-2">
               <div className="text-[8px] font-black text-zinc-500 uppercase">INCIDENT COMMANDER (IC)</div>
               <div className="font-extrabold text-[10px] mt-0.5 text-zinc-900">
-                {PRE_SEEDED_CONTACTS.find(c => c.id === commanderId)?.name || 'Unassigned'}
-              </div>
-              <div className="font-mono text-[8px] text-zinc-500 mt-0.5">
-                {PRE_SEEDED_CONTACTS.find(c => c.id === commanderId)?.phone}
+                {(() => {
+                  const c = contactsList.find(x => x.id === commanderId);
+                  const p = getContactPhone(c);
+                  return c ? `${c.name} | ${p}${p && !p.toLowerCase().includes('cell') ? ' Cell' : ''}` : 'Unassigned';
+                })()}
               </div>
             </div>
-            <div className="p-2.5">
+            <div className="p-2">
               <div className="text-[8px] font-black text-zinc-500 uppercase">OPERATIONS SECTION CHIEF</div>
               <div className="font-extrabold text-[10px] mt-0.5 text-zinc-900">
-                {PRE_SEEDED_CONTACTS.find(c => c.id === operationsId)?.name || 'Unassigned'}
-              </div>
-              <div className="font-mono text-[8px] text-zinc-500 mt-0.5">
-                {PRE_SEEDED_CONTACTS.find(c => c.id === operationsId)?.phone}
+                {(() => {
+                  const c = contactsList.find(x => x.id === operationsId);
+                  const p = getContactPhone(c);
+                  return c ? `${c.name} | ${p}${p && !p.toLowerCase().includes('cell') ? ' Cell' : ''}` : 'Unassigned';
+                })()}
               </div>
             </div>
-            <div className="p-2.5">
+            <div className="p-2">
               <div className="text-[8px] font-black text-zinc-500 uppercase">LOGISTICS SECTION CHIEF</div>
               <div className="font-extrabold text-[10px] mt-0.5 text-zinc-900">
-                {PRE_SEEDED_CONTACTS.find(c => c.id === logisticsId)?.name || 'Unassigned'}
-              </div>
-              <div className="font-mono text-[8px] text-zinc-500 mt-0.5">
-                {PRE_SEEDED_CONTACTS.find(c => c.id === logisticsId)?.phone}
+                {(() => {
+                  const c = contactsList.find(x => x.id === logisticsId);
+                  const p = getContactPhone(c);
+                  return c ? `${c.name} | ${p}${p && !p.toLowerCase().includes('cell') ? ' Cell' : ''}` : 'Unassigned';
+                })()}
               </div>
             </div>
           </div>
           <div className="grid grid-cols-2 divide-x divide-black text-left text-[9px] font-bold">
-            <div className="p-2.5">
+            <div className="p-2">
               <div className="text-[8px] font-black text-zinc-500 uppercase">INCIDENT SAFETY OFFICER</div>
               <div className="font-extrabold text-[10px] mt-0.5 text-zinc-900">
-                {PRE_SEEDED_CONTACTS.find(c => c.id === safetyId)?.name || 'Unassigned'}
-              </div>
-              <div className="font-mono text-[8px] text-zinc-500 mt-0.5">
-                {PRE_SEEDED_CONTACTS.find(c => c.id === safetyId)?.phone}
+                {(() => {
+                  const c = contactsList.find(x => x.id === safetyId);
+                  const p = getContactPhone(c);
+                  return c ? `${c.name} | ${p}${p && !p.toLowerCase().includes('cell') ? ' Cell' : ''}` : 'Unassigned';
+                })()}
               </div>
             </div>
-            <div className="p-2.5">
+            <div className="p-2">
               <div className="text-[8px] font-black text-zinc-500 uppercase">PUBLIC INFORMATION OFFICER (PIO)</div>
               <div className="font-extrabold text-[10px] mt-0.5 text-zinc-900">
-                {PRE_SEEDED_CONTACTS.find(c => c.id === pioId)?.name || 'Unassigned'}
-              </div>
-              <div className="font-mono text-[8px] text-zinc-500 mt-0.5">
-                {PRE_SEEDED_CONTACTS.find(c => c.id === pioId)?.phone}
+                {(() => {
+                  const c = contactsList.find(x => x.id === pioId);
+                  const p = getContactPhone(c);
+                  return c ? `${c.name} | ${p}${p && !p.toLowerCase().includes('cell') ? ' Cell' : ''}` : 'Unassigned';
+                })()}
               </div>
             </div>
           </div>

@@ -131,6 +131,29 @@ class DataBus {
     }, (error) => {
       console.error('🚨 [FIRESTORE SYNC]: Error in ics_resources real-time sync:', error);
     });
+
+    // Real-time listener for logistics_facilities (facilities_registry collection)
+    onSnapshot(collection(db, 'facilities_registry'), (snapshot) => {
+      const facilities: any[] = [];
+      snapshot.forEach((d) => {
+        facilities.push({ id: d.id, ...d.data() });
+      });
+
+      console.log(`📥 [LOG RECEIVED]: facilities_registry sync loaded ${facilities.length} facility records.`);
+
+      // Update in-memory cache
+      this.cache.set('logistics_facilities', facilities);
+
+      // Broadcast update packet to all active subscribers
+      this.broadcast({
+        type: 'SYSTEM',
+        origin: 'FIRESTORE_SYNC_ENGINE',
+        payload: { entity: 'logistics_facilities', action: 'update' },
+        severity: 'low'
+      });
+    }, (error) => {
+      console.error('🚨 [FIRESTORE SYNC]: Error in facilities_registry real-time sync:', error);
+    });
   }
 
   public subscribe(callback: BusSubscriber): () => void {
@@ -154,7 +177,7 @@ class DataBus {
 
     this.cache.set(key, value);
 
-    if (key === 'contacts_list' || key === 'tactical_units' || key === 'ics_resources') {
+    if (key === 'contacts_list' || key === 'tactical_units' || key === 'ics_resources' || key === 'logistics_facilities') {
       this.syncToFirestore(key, oldValue, value);
     }
   }
@@ -164,6 +187,7 @@ class DataBus {
     if (key === 'contacts_list') collectionName = 'personnel_registry';
     else if (key === 'tactical_units') collectionName = 'tactical_units';
     else if (key === 'ics_resources') collectionName = 'ics_resources';
+    else if (key === 'logistics_facilities') collectionName = 'facilities_registry';
     try {
       const oldArray = Array.isArray(oldValue) ? oldValue : [];
       const newArray = Array.isArray(newValue) ? newValue : [];

@@ -1628,5 +1628,35 @@
       "message": "\ud83d\udccb [FIELD_OPS] Update: LOG UPDATE"
     },
     "severity": "low"
+  },
+  {
+    "id": "PKT-1784509742871-620",
+    "timestamp": "2026-07-19T18:09:02.871247",
+    "type": "COMMS",
+    "origin": "COMMAND_CENTER",
+    "payload": {
+      "message": "\ud83d\udccb [FIELD_OPS] Update: Operational variables updated: Name=Muckleshoot Community Center, 911 Address=17432 SE 392nd Street, Capacity=1200, Status=COLD"
+    },
+    "severity": "medium"
+  },
+  {
+    "id": "PKT-1784656778893-421",
+    "timestamp": "2026-07-21T10:59:38.893446",
+    "type": "DISPATCH",
+    "origin": "CASCADIA_EM_COMMS",
+    "payload": {
+      "message": "\ud83d\udce2 [PUBLIC_INFO_OFFICER] Broadcast: This is a test broadcast for training evaluation purposes. Exercise briefing will commence at 10:00 hours at the command outpost. Report attendance metrics. via (EMAIL)"
+    },
+    "severity": "high"
+  },
+  {
+    "id": "PKT-1784656789034-152",
+    "timestamp": "2026-07-21T10:59:49.034054",
+    "type": "DISPATCH",
+    "origin": "CASCADIA_EM_COMMS",
+    "payload": {
+      "message": "\ud83d\udce2 [PUBLIC_INFO_OFFICER] Broadcast: CRITICAL DIRECTIVE: Open and staff all municipal shelter facilities. Deploy cots, activate auxiliary backup generators, and prepare to register arriving community members. via (SMS)"
+    },
+    "severity": "high"
   }
 ]

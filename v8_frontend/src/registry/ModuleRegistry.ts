@@ -9,6 +9,8 @@ import {
   Kanban,
   CloudLightning,
   Anchor,
+  Map,
+  Siren,
   type LucideIcon
 } from 'lucide-react';
 import React from 'react';
@@ -23,6 +25,22 @@ export interface ModuleDefinition {
 }
 
 export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
+  {
+    id: 'tactical-dispatch',
+    name: 'Dispatch Console',
+    icon: Siren,
+    description: 'Dispatch tactical NIMS responders, coordinate 911 calls, and tracking active incident logs.',
+    component: React.lazy(() => import('../modules/Dispatch')),
+    category: 'tactical'
+  },
+  {
+    id: 'tactical-map',
+    name: 'Tactical Map',
+    icon: Map,
+    description: 'Interactive Leaflet GIS tracking with double-click pin drops and drag-and-drop team dispatches.',
+    component: React.lazy(() => import('../modules/IncidentMap')),
+    category: 'tactical'
+  },
   {
     id: 'tactical-teams',
     name: 'Teams Manager',

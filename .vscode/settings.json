@@ -1,0 +1,23 @@
+{
+    "piny.project_settings": {
+        "open-pages": [
+            "pinyfakepage.html"
+        ],
+        "app-routes": {
+            "routes": [
+                "/"
+            ],
+            "current_route": "/"
+        },
+        "urls": {
+            "pinyfakepage.html": {
+                "open-page-views": [
+                    {
+                        "w": 1184,
+                        "h": 0
+                    }
+                ]
+            }
+        }
+    }
+}

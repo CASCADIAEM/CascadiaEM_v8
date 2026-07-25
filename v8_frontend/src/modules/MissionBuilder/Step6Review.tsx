@@ -19,6 +19,7 @@ interface Step6ReviewProps {
   activeClassData: {
     title: string;
   };
+  classCategory: string;
   eventStartDate: string;
   eventStartTime: string;
   eventEndDate: string;
@@ -44,6 +45,7 @@ export const Step6Review: React.FC<Step6ReviewProps> = ({
   seocMissionNum,
   opPeriodCode,
   activeClassData,
+  classCategory,
   eventStartDate,
   eventStartTime,
   eventEndDate,
@@ -103,7 +105,13 @@ export const Step6Review: React.FC<Step6ReviewProps> = ({
             <span className="font-extrabold text-zinc-200">{opPeriodCode}</span>
           </div>
           <div>
-            <span className="text-[9px] text-zinc-500 font-extrabold uppercase tracking-wider block">SOP Classification</span>
+            <span className="text-[9px] text-zinc-500 font-extrabold uppercase tracking-wider block">
+              {classCategory === 'natural_hazards' ? 'Natural Hazards Type' :
+               classCategory === 'man_made_hazards' ? 'Man Made Hazards Type' :
+               classCategory === 'exercise_drill' ? 'Exercise / Drill Type' :
+               classCategory === 'event_support' ? 'Event Support Type' :
+               classCategory === 'test_mission' ? 'Test Mission Type' : 'Incident Type'}
+            </span>
             <span className="font-extrabold text-zinc-200">{activeClassData.title}</span>
           </div>
           <div>
