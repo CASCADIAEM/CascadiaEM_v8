@@ -1,15 +1,5 @@
 [
   {
-    "id": "PKT-init-3",
-    "timestamp": "2026-07-09T10:06:01.444898",
-    "type": "LOGISTICS",
-    "origin": "CASCADIA_LOG_CHIEF",
-    "payload": {
-      "message": "[LOGISTICS STANDBY]: ROSTER COUPLING DISPATCHED TO SHELTERS AND DISPATCH NETWORKS."
-    },
-    "severity": "low"
-  },
-  {
     "id": "PKT-init-4",
     "timestamp": "2026-07-09T10:36:01.444900",
     "type": "COMMS",
@@ -1998,5 +1988,15 @@
       "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Activated new SINGLE RESOURCE [AMBULANCE-1] under jurisdiction [KING]"
     },
     "severity": "medium"
+  },
+  {
+    "id": "PKT-1784953808762-224",
+    "timestamp": "2026-07-24T21:30:08.762416",
+    "type": "DISPATCH",
+    "origin": "CASCADIA_EM",
+    "payload": {
+      "message": "\ud83d\udccb [LOGISTICS_CHIEF] Update: Resource identifier MED TENT completely removed from EOC active register."
+    },
+    "severity": "high"
   }
 ]

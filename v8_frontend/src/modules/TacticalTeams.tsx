@@ -1011,9 +1011,6 @@ export const TacticalTeams: React.FC = () => {
             {/* Modal Top Navigation Header */}
             <div className="bg-[#0b0c0f] border-b border-zinc-900 p-4 flex items-center justify-between print:hidden shrink-0">
               <div className="flex items-center space-x-3 font-mono">
-                <div className="p-2 bg-amber-500/10 border border-amber-500/20 rounded-lg text-amber-400 font-black">
-                  [{activeUnit.code}]
-                </div>
                 <div>
                   <h2 className="text-sm font-black text-white tracking-wider uppercase">{activeUnit.name}</h2>
                   <div className="flex items-center space-x-2 text-[10px] text-zinc-500">
@@ -1053,7 +1050,7 @@ export const TacticalTeams: React.FC = () => {
             </div>
 
             {/* Modal Internal Navigation Tab Selectors */}
-            <div className="bg-[#090a0d] border-b border-zinc-900 px-4 flex items-center space-x-2 text-[10px] font-mono shrink-0 print:hidden">
+            <div className="bg-[#090a0d] border-b border-zinc-900 px-4 flex items-center space-x-2 text-xs md:text-sm font-mono shrink-0 print:hidden">
               <button
                 onClick={() => setModalTab('reconciliation')}
                 className={`py-3 px-4 border-b-2 font-black tracking-widest flex items-center space-x-2 transition ${
@@ -1063,7 +1060,7 @@ export const TacticalTeams: React.FC = () => {
                 }`}
               >
                 <Users className="w-4 h-4" />
-                <span>1. CREW & ASSETS RECONCILIATION</span>
+                <span>1. CREW & ASSETS</span>
               </button>
               <button
                 onClick={() => setModalTab('verification')}
@@ -1074,7 +1071,7 @@ export const TacticalTeams: React.FC = () => {
                 }`}
               >
                 <ShieldCheck className="w-4 h-4" />
-                <span>2. VERIFICATION & SAFETY TRAIL</span>
+                <span>2. VERIFICATION</span>
               </button>
               <button
                 onClick={() => setModalTab('ics204')}
@@ -1085,7 +1082,7 @@ export const TacticalTeams: React.FC = () => {
                 }`}
               >
                 <FileText className="w-4 h-4" />
-                <span>3. OFFICIAL ICS 204 HARDCOPY Form</span>
+                <span>3. PRINT ICS-204</span>
               </button>
             </div>
 
@@ -1166,7 +1163,7 @@ export const TacticalTeams: React.FC = () => {
                                 e.target.value = "";
                               }
                             }}
-                            className="text-[10px] font-bold"
+                            className="text-xs md:text-sm font-bold"
                           >
                             <option value="">-- SELECT POOL MEMBER --</option>
                             {unassignedPersonnel.map(r => (
@@ -1237,7 +1234,7 @@ export const TacticalTeams: React.FC = () => {
                                 e.target.value = "";
                               }
                             }}
-                            className="text-[10px] font-bold"
+                            className="text-xs md:text-sm font-bold"
                           >
                             <option value="">-- SELECT AVAILABLE ASSET --</option>
                             {resources
@@ -1430,7 +1427,26 @@ export const TacticalTeams: React.FC = () => {
                   </div>
 
                   {/* HARDCOPY REPLICA CONTAINER */}
-                  <div className="bg-white text-black p-8 rounded-lg shadow-2xl font-sans max-w-4xl mx-auto border-2 border-black print:shadow-none print:max-w-none print:p-0">
+                  <style dangerouslySetInnerHTML={{ __html: `
+                    @media print {
+                      body * {
+                        visibility: hidden !important;
+                      }
+                      #print-ics-204-form, #print-ics-204-form * {
+                        visibility: visible !important;
+                      }
+                      #print-ics-204-form {
+                        position: absolute !important;
+                        left: 0 !important;
+                        top: 0 !important;
+                        width: 100% !important;
+                        margin: 0 !important;
+                        padding: 0 !important;
+                        border: none !important;
+                      }
+                    }
+                  `}} />
+                  <div id="print-ics-204-form" className="bg-white text-black p-8 rounded-lg shadow-2xl font-sans max-w-4xl mx-auto border-2 border-black print:shadow-none print:max-w-none print:p-0">
                     
                     <div className="border-b-2 border-black pb-2 mb-4 flex justify-between items-center">
                       <div>
@@ -1531,14 +1547,42 @@ export const TacticalTeams: React.FC = () => {
                       </table>
                     </div>
 
-                    <div className="grid grid-cols-2 border-2 border-black text-[10px] font-sans mb-4">
-                      <div className="p-2 border-r border-black">
+                    <div className="grid grid-cols-1 border-2 border-black text-[10px] font-sans mb-4">
+                      <div className="p-2 border-b border-black">
                         <strong>7. OPERATIONAL WORK LOCATION:</strong><br />
-                        <span className="text-xs uppercase">{activeUnit.workLocation}</span>
+                        <span className="text-xs font-bold uppercase">{activeUnit.workLocation}</span>
                       </div>
-                      <div className="p-2">
-                        <strong>8. TACTICAL RADIO FREQUENCY:</strong><br />
-                        <span className="text-xs font-mono font-bold uppercase">{activeUnit.radioFreq}</span>
+                      <div>
+                        <div className="bg-neutral-100 border-b border-black p-1.5 font-bold uppercase">
+                          8. COMMUNICATIONS (RADIO AND/OR PHONE) MATRIX
+                        </div>
+                        <table className="w-full text-[10px] font-sans text-left border-collapse">
+                          <thead>
+                            <tr className="border-b border-black bg-neutral-50 font-bold">
+                              <th className="p-1.5 border-r border-black w-1/4">SYSTEM / CACHE</th>
+                              <th className="p-1.5 border-r border-black w-1/6">CHANNEL</th>
+                              <th className="p-1.5 border-r border-black w-1/4">FUNCTION</th>
+                              <th className="p-1.5 border-r border-black w-1/5">FREQUENCY</th>
+                              <th className="p-1.5">REMARKS</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-black">
+                            <tr className="divide-x divide-black">
+                              <td className="p-1.5 font-bold">LMR CASCADIA</td>
+                              <td className="p-1.5">TAC 4</td>
+                              <td className="p-1.5">TACTICAL TEAM COMM</td>
+                              <td className="p-1.5 font-mono font-bold">{activeUnit.radioFreq}</td>
+                              <td className="p-1.5">PRIMARY COMMAND CHANNEL</td>
+                            </tr>
+                            <tr className="divide-x divide-black">
+                              <td className="p-1.5 font-bold">LMR CASCADIA</td>
+                              <td className="p-1.5">GUARD 1</td>
+                              <td className="p-1.5">SAFETY & CALLOUT</td>
+                              <td className="p-1.5 font-mono">156.050 MHz</td>
+                              <td className="p-1.5">SECONDARY / EMERGENCY</td>
+                            </tr>
+                          </tbody>
+                        </table>
                       </div>
                     </div>
 

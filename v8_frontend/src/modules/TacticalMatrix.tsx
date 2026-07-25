@@ -478,7 +478,7 @@ const TacticalMatrix: React.FC = () => {
     logToLedger(
       `📦 [UNIT DISBANDED]`,
       'medium',
-      `Disbanded Tactical Unit [${team.name}] (${team.type}). All members demobilized to the single resources pool.`
+      `Disbanded Tactical Unit [${team.name}] (${team.type || 'STRIKE_TEAM'}). All members demobilized to the single resources pool.`
     );
   };
 
@@ -714,7 +714,7 @@ const TacticalMatrix: React.FC = () => {
       updateTeamsInCache(updatedTeams);
 
       // 2. Add team representation text to incident's unitsAssigned on cache
-      const teamDesc = `${team.name} (${team.type})`.toUpperCase();
+      const teamDesc = `${team.name} (${team.type || 'STRIKE_TEAM'})`.toUpperCase();
       const cachedIncidents = dataBus.getCache<Incident[]>('tactical_locations') || [];
       const updatedIncidents = cachedIncidents.map(i => {
         if (i.id === incident.id) {
@@ -774,7 +774,7 @@ const TacticalMatrix: React.FC = () => {
       updateTeamsInCache(updatedTeams);
 
       // 2. Remove team from unitsAssigned list on incident in cache
-      const teamNameDesc = `${team.name} (${team.type})`.toUpperCase();
+      const teamNameDesc = `${team.name} (${team.type || 'STRIKE_TEAM'})`.toUpperCase();
       const cachedIncidents = dataBus.getCache<Incident[]>('tactical_locations') || [];
       const updatedIncidents = cachedIncidents.map(i => {
         if (i.id === incident.id) {
@@ -1395,7 +1395,7 @@ const TacticalMatrix: React.FC = () => {
                       <div className="flex-1 min-w-0 flex flex-col justify-center pl-2">
                         {/* Row 1: TEAM_NAME | TEAM_TYPE in large bold white */}
                         <div className="text-base md:text-lg font-black text-white tracking-wider uppercase leading-none font-sans">
-                          {team.name} | {team.type.replace('_', ' ')}
+                          {team.name} | {(team.type || 'STRIKE_TEAM').replace('_', ' ')}
                         </div>
 
                         {/* Row 2: Sector Info */}
@@ -1465,7 +1465,7 @@ const TacticalMatrix: React.FC = () => {
                       <div className="flex-1 min-w-0 flex flex-col justify-center pl-2">
                         {/* Row 1: TEAM_NAME | TEAM_TYPE in large bold white */}
                         <div className="text-base md:text-lg font-black text-white tracking-wider uppercase leading-none font-sans">
-                          {team.name} | {team.type.replace('_', ' ')}
+                          {team.name} | {(team.type || 'STRIKE_TEAM').replace('_', ' ')}
                         </div>
 
                         {/* Row 2: Sector Info */}
@@ -2047,7 +2047,7 @@ const TacticalMatrix: React.FC = () => {
                             <option value="">+ DEPLOY STAGED TEAM...</option>
                             {stagedTeams.map(team => (
                               <option key={team.id} value={team.id}>
-                                {team.name} [{team.type.replace('_', ' ')}]
+                                {team.name} [{(team.type || 'STRIKE_TEAM').replace('_', ' ')}]
                               </option>
                             ))}
                           </select>
@@ -2081,7 +2081,7 @@ const TacticalMatrix: React.FC = () => {
                                     {team.name}
                                   </div>
                                   <div className="text-[9px] font-bold text-zinc-500 font-mono uppercase tracking-wider mt-0.5">
-                                    {team.type.replace('_', ' ')}
+                                    {(team.type || 'STRIKE_TEAM').replace('_', ' ')}
                                   </div>
                                 </div>
 
@@ -2323,12 +2323,48 @@ export const UnitTimelineCard: React.FC<UnitTimelineProps> = ({ team, responders
     }
 
     const updateTimer = () => {
-      const parts = timestamp.split(':');
-      if (parts.length >= 2) {
-        const hours = parseInt(parts[0], 10);
-        const minutes = parseInt(parts[1], 10);
-        const seconds = parts.length > 2 ? parseInt(parts[2], 10) : 0;
+      let hours = 0;
+      let minutes = 0;
+      let seconds = 0;
+      let valid = false;
+      const ts: any = timestamp;
 
+      try {
+        if (typeof ts === 'string') {
+          if (ts.includes('T') || ts.includes('-')) {
+            const date = new Date(ts);
+            if (!isNaN(date.getTime())) {
+              hours = date.getHours();
+              minutes = date.getMinutes();
+              seconds = date.getSeconds();
+              valid = true;
+            }
+          } else {
+            const parts = ts.split(':');
+            if (parts.length >= 2) {
+              hours = parseInt(parts[0], 10);
+              minutes = parseInt(parts[1], 10);
+              seconds = parts.length > 2 ? parseInt(parts[2], 10) : 0;
+              valid = true;
+            }
+          }
+        } else if (ts && typeof ts.seconds === 'number') {
+          const date = new Date(ts.seconds * 1000);
+          hours = date.getHours();
+          minutes = date.getMinutes();
+          seconds = date.getSeconds();
+          valid = true;
+        } else if (ts instanceof Date) {
+          hours = ts.getHours();
+          minutes = ts.getMinutes();
+          seconds = ts.getSeconds();
+          valid = true;
+        }
+      } catch (e) {
+        console.error('Error parsing timer timestamp:', e);
+      }
+
+      if (valid) {
         const now = new Date();
         const eventTime = new Date();
         eventTime.setHours(hours, minutes, seconds, 0);
@@ -2491,7 +2527,7 @@ export const UnitTimelineCard: React.FC<UnitTimelineProps> = ({ team, responders
       <div className="flex items-start justify-between font-sans">
         <div>
           <span className="text-[9px] font-mono font-black text-amber-500 bg-amber-950/40 border border-amber-500/20 px-2 py-0.5 rounded uppercase">
-            {team.type}
+            {team.type || 'STRIKE_TEAM'}
           </span>
           <strong className="text-sm text-slate-100 font-mono ml-2 uppercase">
             {team.name}
