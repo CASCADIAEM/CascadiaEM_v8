@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>CascadiaEM Standardized Dispatch</title>
+    <!-- Tailwind CDN for rapid prototyping of the standard -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* ENFORCED DESIGN STANDARDS */
+        body { background-color: #05070a; font-family: Arial, Helvetica, sans-serif !important; }
+        
+        /* APPROVED COMPONENT CLASSES */
+        .glass-card {
+            background: rgba(18, 18, 22, 0.85);
+            border: 1px solid rgba(63, 63, 70, 0.4);
+            border-radius: 12px;
+        }
+        .eoc-header-stripe {
+            width: 100%;
+            text-align: center;
+            padding: 4px 0;
+            font-size: 10px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            background-color: #f59e0b;
+            color: #000;
+        }
+        .text-active { color: #f59e0b; }
+        .text-critical { color: #ef4444; }
+        .text-passive { color: #52525b; }
+    </style>
+</head>
+<body class="p-8">
+
+    <h1 class="text-2xl font-black text-amber-500 uppercase tracking-widest mb-6">Standardized Dispatch Prototype</h1>
+
+    <!-- DASHBOARD CONTAINER -->
+    <div class="glass-card w-[400px] overflow-hidden border">
+        <!-- Header Stripe -->
+        <div class="eoc-header-stripe">⚡ CENTRAL EMERGENCY BROADCAST CONSOLE</div>
+        
+        <!-- Content Area -->
+        <div class="p-4 flex flex-col gap-4">
+            <!-- Header Section -->
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center">
+                    <span class="text-amber-500 font-bold">MED</span>
+                </div>
+                <div>
+                    <div class="text-sm font-black text-white uppercase tracking-wider">INJURY | FALL</div>
+                    <div class="text-[10px] font-bold text-amber-500 uppercase tracking-widest">DIV-A | ALKI WEST</div>
+                </div>
+            </div>
+
+            <!-- Status Tag -->
+            <div class="bg-amber-900/20 text-amber-400 border border-amber-500/20 py-1 px-2 rounded text-center text-[10px] font-black uppercase tracking-widest">
+                MED | MINOR INJURY
+            </div>
+
+            <!-- Input / Action -->
+            <div class="flex gap-2">
+                <input placeholder="Broadcast Message..." class="bg-black border border-zinc-700 p-2 rounded-lg text-white text-xs flex-1 outline-none focus:border-amber-500">
+                <button class="bg-amber-500 text-black font-black text-xs px-4 py-2 rounded-lg hover:bg-amber-400 transition-all">SEND</button>
+            </div>
+        </div>
+    </div>
+
+</body>
+</html>

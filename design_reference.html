@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Design System Reference</title>
+    <!-- Include Tailwind CSS for the component styles -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #05070a;
+            color: #f8fafc;
+            font-family: Arial, Helvetica, sans-serif !important;
+            padding: 40px;
+            margin: 0;
+        }
+        .section {
+            margin-bottom: 40px;
+            border-bottom: 1px solid #1e293b;
+            padding-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1 class="text-4xl font-black text-amber-500 uppercase tracking-widest mb-10">App Design Reference</h1>
+    <!-- TYPOGRAPHY -->
+    <div class="section">
+        <h2 class="text-xl font-bold text-white mb-4">1. Typography Standard</h2>
+        <p class="text-sm text-zinc-400 mb-2">Font Family: <strong>Arial, Helvetica, sans-serif !important</strong></p>
+        <p class="text-lg font-black text-white uppercase tracking-wider">Primary Header Style</p>
+        <p class="text-sm text-zinc-400 mt-2">This is standard body text for operational modules.</p>
+    </div>
+
+    <!-- 2. COMMAND COMPONENT -->
+    <div class="section">
+        <h2 class="text-xl font-bold text-white mb-6">2. Component: Command / Strike Team Card</h2>
+
+        <div class="pt-6 pb-4 px-4 bg-black border border-zinc-800 rounded-[24px] flex flex-col gap-4 transition-all duration-200 font-sans relative overflow-hidden shadow-lg w-[400px]">
+            <div class="absolute top-0 left-0 right-0 h-[6px] rounded-t-[24px] bg-amber-500/80"></div>
+            <button title="Recall to Staging Area" class="absolute top-3 right-3 p-1.5 bg-zinc-950 hover:bg-zinc-900 border border-zinc-900 hover:border-amber-500/40 hover:text-amber-400 text-zinc-600 rounded-lg transition-all active:scale-95 shadow-md z-10">
+                <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-undo stroke-[2.5]" aria-hidden="true"><path d="M3 7v6h6"></path><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path></svg>
+            </button>
+            <div class="flex items-stretch gap-3">
+                <div class="flex flex-col items-center justify-center gap-1.5 pr-0.5 w-14 shrink-0 select-none">
+                    <div class="w-14 h-14 rounded-[16px] bedg-[#080808] border border-zinc-800/80 flex items-center justify-center shadow-inner">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-users text-amber-500 animate-pulse" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><path d="M16 3.128a4 4 0 0 1 0 7.744"></path><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><circle cx="9" cy="7" r="4"></circle></svg>
+                    </div>
+                    <div class="px-2 py-0.5 rounded-full bg-amber-950/40 text-amber-400 border border-amber-500/20 font-mono text-[9px] font-black tracking-widest transition-all select-none">FLD</div>
+                </div>
+                <div class="w-[1px] bg-zinc-800/80 shrink-0 self-stretch my-1"></div>
+                <div class="flex-1 min-w-0 flex flex-col justify-center pl-2">
+                    <div class="text-base md:text-lg font-black text-white tracking-wider uppercase leading-none font-sans">CMND-1 | STRIKE TEAM</div>
+                    <div class="text-xs font-extrabold text-[#ffd000] tracking-wider uppercase mt-1.5 leading-none font-sans truncate">UNKNOWN INCIDENT</div>
+                    <div class="text-[10px] font-mono font-bold text-zinc-500 tracking-wider mt-1.5 leading-none uppercase truncate font-sans">Mission: INCIDENT RESPONSE: SCENE SUPPORT</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. BROADCAST CONSOLE COMPONENT -->
+    <div class="mb-10 pb-10 border-b border-zinc-800">
+        <h2 class="text-xl font-bold text-white mb-6">3. Component: Broadcast Console (Header Option)</h2>
+
+        <div class="glass-card relative overflow-hidden flex flex-col border-2 border-zinc-800 rounded-2xl w-[500px]">
+            <!-- Header Option -->
+            <div class="w-full text-center py-1.5 text-[10px] font-black uppercase tracking-widest border-b select-none shrink-0 bg-amber-500 text-black border-amber-500">
+                ⚡ CENTRAL EMERGENCY BROADCAST CONSOLE
+            </div>
+
+            <div class="p-3.5 flex-1 flex flex-col justify-between">
+                <label class="text-xs font-black uppercase tracking-wider text-zinc-400 block mb-2">Broadcast Message</label>
+                <div class="flex gap-2">
+                    <input placeholder="Alert text to flash on participant screens" class="text-base font-bold bg-black border-2 border-zinc-900 p-3 rounded-xl flex-1 focus:border-amber-500 focus:outline-none text-white placeholder-zinc-700" value="">
+                    <button class="eoc-button bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-sm px-5 rounded-xl transition-all active:scale-95">Send</button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4">
+                    <button class="p-3 bg-zinc-950 hover:bg-zinc-900 border-2 border-zinc-900 hover:border-amber-500 text-zinc-200 font-black text-xs uppercase tracking-wider rounded-xl transition-all">⚡ Lightning Alert</button>
+                    <button class="p-3 bg-zinc-950 hover:bg-zinc-900 border-2 border-zinc-900 hover:border-amber-500 text-zinc-200 font-black text-xs uppercase tracking-wider rounded-xl transition-all">🌊 Rough Seas Alert</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. ICONOGRAPHY LIBRARY -->
+    <div class="mb-10 pb-10 border-b border-zinc-800">
+        <h2 class="text-xl font-bold text-white mb-6">4. Iconography Library (Global Reference)</h2>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <!-- DISPATCH -->
+            <div class="bg-zinc-900/30 p-4 rounded-xl border border-zinc-800">
+                <p class="text-[10px] font-bold text-amber-500 uppercase mb-4 tracking-wider">Dispatch Icons</p>
+                <div class="flex flex-wrap gap-3">
+                    <div class="text-center w-14"><img src="v8_frontend/public/assets/icons/dispatch/ems.svg" class="w-8 h-8 mx-auto invert" alt="ems"><div class="text-[8px] mt-1 text-zinc-500">ems</div></div>
+                    <div class="text-center w-14"><img src="v8_frontend/public/assets/icons/dispatch/fire.svg" class="w-8 h-8 mx-auto invert" alt="fire"><div class="text-[8px] mt-1 text-zinc-500">fire</div></div>
+                    <div class="text-center w-14"><img src="v8_frontend/public/assets/icons/dispatch/le.svg" class="w-8 h-8 mx-auto invert" alt="le"><div class="text-[8px] mt-1 text-zinc-500">le</div></div>
+                </div>
+            </div>
+
+            <!-- WEATHER & HAZARDS (PENDING REPLACEMENT) -->
+            <div class="bg-zinc-900/30 p-4 rounded-xl border border-zinc-800 opacity-60">
+                <p class="text-[10px] font-bold text-amber-500 uppercase mb-4 tracking-wider">Weather & Hazards [REPLACE_SOON]</p>
+                <div class="flex flex-wrap gap-3">
+                    <div class="text-center w-14"><div class="p-2 bg-zinc-950 border border-zinc-700 rounded-lg text-zinc-600 text-[10px]">SVG</div><div class="text-[8px] mt-1 text-zinc-500">mva</div></div>
+                    <div class="text-center w-14"><div class="p-2 bg-zinc-950 border border-zinc-700 rounded-lg text-zinc-600 text-[10px]">SVG</div><div class="text-[8px] mt-1 text-zinc-500">volc</div></div>
+                    <div class="text-center w-14"><div class="p-2 bg-zinc-950 border border-zinc-700 rounded-lg text-white text-[10px]">WILD</div><div class="text-[8px] mt-1 text-zinc-500">wildland</div></div>
+                </div>
+            </div>
+
+            <!-- TEAMS (TABLER PROTOTYPE) -->
+            <div class="bg-zinc-900/30 p-4 rounded-xl border border-zinc-800">
+                <p class="text-[10px] font-bold text-amber-500 uppercase mb-4 tracking-wider">Teams (Local Assets)</p>
+                <div class="flex flex-wrap gap-3">
+                    <div class="text-center w-14">
+                        <img src="v8_frontend/public/assets/icons/global_v2/fire.svg" class="w-8 h-8 mx-auto invert" alt="fire">
+                        <div class="text-[8px] mt-1 text-zinc-500">fire</div>
+                    </div>
+                    <div class="text-center w-14">
+                        <img src="v8_frontend/public/assets/icons/global_v2/medical.svg" class="w-8 h-8 mx-auto invert" alt="medical">
+                        <div class="text-[8px] mt-1 text-zinc-500">medical</div>
+                    </div>
+                    <div class="text-center w-14">
+                        <img src="v8_frontend/public/assets/icons/global_v2/security.svg" class="w-8 h-8 mx-auto invert" alt="security">
+                        <div class="text-[8px] mt-1 text-zinc-500">security</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- LOCATIONS/RESOURCES (PENDING REPLACEMENT) -->
+            <div class="bg-zinc-900/30 p-4 rounded-xl border border-zinc-800 opacity-60">
+                <p class="text-[10px] font-bold text-amber-500 uppercase mb-4 tracking-wider">Loc/Resources [REPLACE_SOON]</p>
+                <div class="flex flex-wrap gap-3">
+                    <div class="text-center w-14"><div class="p-2 bg-zinc-950 border border-zinc-700 rounded-lg text-zinc-600 text-[10px]">SVG</div><div class="text-[8px] mt-1 text-zinc-500">cp</div></div>
+                    <div class="text-center w-14"><div class="p-2 bg-zinc-950 border border-zinc-700 rounded-lg text-zinc-600 text-[10px]">SVG</div><div class="text-[8px] mt-1 text-zinc-500">staging</div></div>
+                    <div class="text-center w-14"><div class="p-2 bg-zinc-950 border border-zinc-700 rounded-lg text-zinc-600 text-[10px]">SVG</div><div class="text-[8px] mt-1 text-zinc-500">aed</div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- 5. ICON STATE REFERENCE -->
+    <div class="mb-10 pb-10 border-b border-zinc-800">
+        <h2 class="text-xl font-bold text-white mb-6">5. Icon State Reference (Active/Passive/Critical)</h2>
+        <p class="text-sm text-zinc-400 mb-6">Use these states consistently across all tactical modules. Use <code>currentColor</code> in SVGs.</p>
+
+        <div class="flex gap-8">
+            <!-- PASSIVE -->
+            <div class="text-center">
+                <div class="p-4 bg-zinc-950 border border-zinc-800 rounded-xl text-zinc-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12c2 -2.96 0 -7 -1 -8c0 3.038 -1.777 4.741 -3 6c-1.226 1.26 -2 3 -2 5a6 6 0 1 0 12 0c0 -1.537 -1.032 -3.539 -3 -5c-2.316 3.322 -4 3.322 -6 0z" /></svg>
+                </div>
+                <p class="text-[10px] mt-2 font-bold uppercase text-zinc-600">Passive</p>
+            </div>
+
+            <!-- ACTIVE (Golden Yellow) -->
+            <div class="text-center">
+                <div class="p-4 bg-zinc-950 border border-amber-500/30 rounded-xl text-amber-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12c2 -2.96 0 -7 -1 -8c0 3.038 -1.777 4.741 -3 6c-1.226 1.26 -2 3 -2 5a6 6 0 1 0 12 0c0 -1.537 -1.032 -3.539 -3 -5c-2.316 3.322 -4 3.322 -6 0z" /></svg>
+                </div>
+                <p class="text-[10px] mt-2 font-bold uppercase text-amber-500">Active</p>
+            </div>
+
+            <!-- CRITICAL -->
+            <div class="text-center">
+                <div class="p-4 bg-zinc-950 border border-red-500/30 rounded-xl text-red-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12c2 -2.96 0 -7 -1 -8c0 3.038 -1.777 4.741 -3 6c-1.226 1.26 -2 3 -2 5a6 6 0 1 0 12 0c0 -1.537 -1.032 -3.539 -3 -5c-2.316 3.322 -4 3.322 -6 0z" /></svg>
+                </div>
+                <p class="text-[10px] mt-2 font-bold uppercase text-red-500">Critical</p>
+            </div>
+        </div>
+    </div>
+
+        <h2 class="text-xl font-bold text-white mb-6">5. Icon State Reference (Active/Passive/Critical)</h2>
+        <p class="text-sm text-zinc-400 mb-6">Use these states consistently across all tactical modules. Use <code>currentColor</code> in SVGs.</p>
+
+        <div class="flex gap-8">
+            <!-- PASSIVE -->
+            <div class="text-center">
+                <div class="p-4 bg-zinc-950 border border-zinc-800 rounded-xl text-zinc-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12c2 -2.96 0 -7 -1 -8c0 3.038 -1.777 4.741 -3 6c-1.226 1.26 -2 3 -2 5a6 6 0 1 0 12 0c0 -1.537 -1.032 -3.539 -3 -5c-2.316 3.322 -4 3.322 -6 0z" /></svg>
+                </div>
+                <p class="text-[10px] mt-2 font-bold uppercase text-zinc-600">Passive</p>
+            </div>
+
+            <!-- ACTIVE (Golden Yellow) -->
+            <div class="text-center">
+                <div class="p-4 bg-zinc-950 border border-amber-500/30 rounded-xl text-amber-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12c2 -2.96 0 -7 -1 -8c0 3.038 -1.777 4.741 -3 6c-1.226 1.26 -2 3 -2 5a6 6 0 1 0 12 0c0 -1.537 -1.032 -3.539 -3 -5c-2.316 3.322 -4 3.322 -6 0z" /></svg>
+                </div>
+                <p class="text-[10px] mt-2 font-bold uppercase text-amber-500">Active</p>
+            </div>
+
+            <!-- CRITICAL -->
+            <div class="text-center">
+                <div class="p-4 bg-zinc-950 border border-red-500/30 rounded-xl text-red-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12c2 -2.96 0 -7 -1 -8c0 3.038 -1.777 4.741 -3 6c-1.226 1.26 -2 3 -2 5a6 6 0 1 0 12 0c0 -1.537 -1.032 -3.539 -3 -5c-2.316 3.322 -4 3.322 -6 0z" /></svg>
+                </div>
+                <p class="text-[10px] mt-2 font-bold uppercase text-red-500">Critical</p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
