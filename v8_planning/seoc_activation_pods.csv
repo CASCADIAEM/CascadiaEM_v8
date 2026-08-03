@@ -1,0 +1,16 @@
+POD_ID,POD_Name,Functional_Scope,Phone_Direct_247,Email_Routing,Location_Facility
+POD-AWC,State Alert & Warning Center (AWC),24/7 Statewide Emergency Alert & Incident Warning,(253) 912-4901 / (800) 258-5990,Dutyofficer@mil.wa.gov,Camp Murray Bldg 20 TA-20
+POD-SUP,EOC Supervisor & Policy Desk,SEOC Supervisor & Executive Policy Room,(253) 512-7040 / (253) 912-4997,seoc.aa@mil.wa.gov / seoc.policy@mil.wa.gov,Camp Murray SEOC Main
+POD-01,POD 1 - Public Information Officer (PIO),ESF-15 External Affairs & Media Relations,(253) 912-4982,seoc.pio@mil.wa.gov,Camp Murray SEOC
+POD-02,POD 2 - Planning Section,Incident Action Planning (IAP) & SITREP Creation,(253) 512-7018,seoc.planning@mil.wa.gov,Camp Murray SEOC
+POD-03,POD 3 - Planning & Finance,Cost Recovery & Disaster Financial Tracking,(253) 512-7025,seoc.finance@mil.wa.gov,Camp Murray SEOC
+POD-04,POD 4 - Health & Agriculture,ESF-8 Public Health & ESF-11 Agriculture/Pets,(253) 512-7026,seoc.esf8@mil.wa.gov,Camp Murray SEOC
+POD-05,POD 5 - Recovery & Human Services,ESF-6 Mass Care / Sheltering / Individual Assistance,(253) 512-7031,seoc.esf6@mil.wa.gov,Camp Murray SEOC
+POD-06,POD 6 - Planning / GIS Mapping,GIS Incident Mapping & Damage Assessment,(253) 512-7035,seoc.gis@mil.wa.gov,Camp Murray SEOC
+POD-08,POD 8 - Command Staff,Incident Commander & Executive Leadership,(253) 912-4997,seoc.command@mil.wa.gov,Camp Murray SEOC
+POD-09,POD 9 - Operations Section (OSC),ESF Operations Chief & Tactical Coordination,(253) 912-4999 / (253) 512-7045,seoc.ops@mil.wa.gov,Camp Murray SEOC
+POD-10,POD 10 - Logistics Section (ESF-7),Resource Request Processing & Supply Chain,(253) 512-7060,seoc.logistics@mil.wa.gov,Camp Murray SEOC
+POD-11,POD 11 - Emergency Services,Firefighting (ESF-4) & Law Enforcement (ESF-13),(253) 512-7057,seoc.esf4@mil.wa.gov,Camp Murray SEOC
+POD-12,POD 12 - Critical Infrastructure & Comms,ESF-2 Communications & Business Re-Entry,(253) 912-4980 / (253) 912-4989,seoc.esf2@mil.wa.gov,Camp Murray SEOC
+JOC-01,WA Guard Joint Operations Center (JOC),WA National Guard JTF Steelhead Operations,(253) 512-8773 / (253) 512-8201,ng.wa.waarng.list.joc@army.mil,Camp Murray Bldg 20
+FEMA-10,FEMA Region 10 Bothell RRCC,Regional Response Coordination Center,(425) 487-4600 / (800) 621-3362,fema-r10-rrcc@fema.dhs.gov,Bothell Regional EOC

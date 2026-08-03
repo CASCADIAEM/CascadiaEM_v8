@@ -125,20 +125,20 @@ const SIDEBAR_TREE_NODES: MenuNode[] = [
             description: 'NIMS 911 dispatch and responder tracking'
           },
           {
-            id: 'tactical-map-node',
-            name: 'TACTICAL MAP',
-            type: 'module',
-            moduleId: 'tactical-map',
-            icon: Map,
-            description: 'Interactive Leaflet GIS Command Center'
-          },
-          {
             id: 'active-incident-node',
             name: 'ACTIVE TRACKER',
             type: 'module',
             moduleId: 'active-incident',
             icon: Shield,
             description: 'Track active EOC missions'
+          },
+          {
+            id: 'resource-center-node',
+            name: 'RESOURCE CENTER',
+            type: 'module',
+            moduleId: 'resource-center',
+            icon: Building2,
+            description: 'SEOC PODs, 24/7 EOC directory, trauma & air assets'
           }
         ]
       },
@@ -194,6 +194,14 @@ const SIDEBAR_TREE_NODES: MenuNode[] = [
             description: 'Operational summary & statistics'
           },
           {
+            id: 'tactical-map-node',
+            name: 'TACTICAL MAP',
+            type: 'module',
+            moduleId: 'tactical-map',
+            icon: Map,
+            description: 'Interactive Leaflet GIS Command Center'
+          },
+          {
             id: 'tactical-matrix-node',
             name: 'COMMAND MATRIX',
             type: 'module',
@@ -235,7 +243,7 @@ const App: React.FC = () => {
   
   // Active/Configured Modules
   const [activeModuleIds, setActiveModuleIds] = useState<string[]>([
-    'mission-builder', 'active-incident', 'dashboard', 'contact-manager', 'logistics-facilities', 'messaging-center', 'tactical-teams', 'tactical-matrix', 'ics-resources', 'canoe-landing', 'weather-hazards', 'tactical-dispatch'
+    'resource-center', 'mission-builder', 'active-incident', 'dashboard', 'contact-manager', 'logistics-facilities', 'messaging-center', 'tactical-teams', 'tactical-matrix', 'ics-resources', 'canoe-landing', 'weather-hazards', 'tactical-dispatch'
   ]);
   const [activeModule, setActiveModule] = useState<ModuleDefinition | null>(null);
   const [systemTime, setSystemTime] = useState<string>('');

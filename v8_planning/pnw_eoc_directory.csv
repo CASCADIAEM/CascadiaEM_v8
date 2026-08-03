@@ -1,0 +1,83 @@
+EOC_ID,Jurisdiction_Category,EOC_Name,State,County_Region,Location_Address,Phone_Primary_247,Duty_Officer_Email_WebEOC
+EOC-WA-CO01,Local_County,Adams County Emergency Management EOC,WA,Adams,210 W Broadway Ave Ritzville WA,(509) 659-3330,em@co.adams.wa.us
+EOC-WA-CO02,Local_County,Asotin County Emergency Management EOC,WA,Asotin,135 S 2nd St Asotin WA,(509) 243-2060,em@co.asotin.wa.us
+EOC-WA-CO03,Local_County,Benton County Emergency Management EOC,WA,Benton,7122 W Okanogan Pl Kennewick WA,(509) 628-2600,bdem@co.benton.wa.us
+EOC-WA-CO04,Local_County,Chelan-Douglas Emergency Management EOC,WA,Chelan / Douglas,400 Douglas St Wenatchee WA,(509) 667-6863,dem@co.chelan.wa.us
+EOC-WA-CO05,Local_County,Clallam County Emergency Management EOC,WA,Clallam,223 E 4th St Port Angeles WA,(360) 417-2483,undispatch@co.clallam.wa.us
+EOC-WA-CO06,Local_County,Clark Regional Emergency Services Agency (CRESA EOC),WA,Clark,710 W 13th St Vancouver WA,(360) 737-1911,cresa@clark.wa.gov
+EOC-WA-CO07,Local_County,Columbia County Emergency Management EOC,WA,Columbia,341 E Main St Dayton WA,(509) 382-4417,em@co.columbia.wa.us
+EOC-WA-CO08,Local_County,Cowlitz County Department of Emergency Management,WA,Cowlitz,1700 Hudson St Longview WA,(360) 577-3057,dem@co.cowlitz.wa.us
+EOC-WA-CO09,Local_County,Douglas County Emergency Management EOC,WA,Douglas,110 2nd St NE East Wenatchee WA,(509) 667-6863,dem@co.chelan.wa.us
+EOC-WA-CO10,Local_County,Ferry County Emergency Management EOC,WA,Ferry,350 E Delaware Ave Republic WA,(509) 775-3132,em@co.ferry.wa.us
+EOC-WA-CO11,Local_County,Franklin County Emergency Management EOC,WA,Franklin,1016 N 4th Ave Pasco WA,(509) 545-3546,fcem@co.franklin.wa.us
+EOC-WA-CO12,Local_County,Garfield County Emergency Management EOC,WA,Garfield,783 Main St Pomeroy WA,(509) 843-3494,em@co.garfield.wa.us
+EOC-WA-CO13,Local_County,Grant County Emergency Management EOC,WA,Grant,3953 Airway Dr NE Ephrata WA,(509) 754-2011,gcem@grantcountywa.gov
+EOC-WA-CO14,Local_County,Grays Harbor County Emergency Management EOC,WA,Grays Harbor,310 W Spruce Ave Montesano WA,(360) 249-3911,ghdem@co.grays-harbor.wa.us
+EOC-WA-CO15,Local_County,Island County Department of Emergency Management,WA,Island,1 NE 7th St Coupeville WA,(360) 679-7370,dem@islandcountywa.gov
+EOC-WA-CO16,Local_County,Jefferson County Department of Emergency Management,WA,Jefferson,81 Elkins Rd Port Hadlock WA,(360) 385-9368,jcdem@co.jefferson.wa.us
+EOC-WA-CO17,Local_County,King County Office of Emergency Management EOC,WA,King,3511 NE 2nd St Renton WA,(206) 296-3830,kcem@kingcounty.gov
+EOC-WA-CO18,Local_County,Kitsap County Department of Emergency Management,WA,Kitsap,911 Carver St Bremerton WA,(360) 307-5871,dem@co.kitsap.wa.us
+EOC-WA-CO19,Local_County,Kittitas County Sheriff Emergency Management EOC,WA,Kittitas,305 W 1st Ave Ellensburg WA,(509) 962-7509,kittitasdem@co.kittitas.wa.us
+EOC-WA-CO20,Local_County,Klickitat County Emergency Management EOC,WA,Klickitat,205 S Columbus Ave Goldendale WA,(509) 773-0582,kcem@co.klickitat.wa.us
+EOC-WA-CO21,Local_County,Lewis County Department of Emergency Management,WA,Lewis,351 NW North St Chehalis WA,(360) 740-1151,dem@lewiscountywa.gov
+EOC-WA-CO22,Local_County,Lincoln County Emergency Management EOC,WA,Lincoln,404 Lexington St Davenport WA,(509) 725-2281,em@co.lincoln.wa.us
+EOC-WA-CO23,Local_County,Mason County Emergency Management EOC,WA,Mason,100 W Public Works Dr Shelton WA,(360) 427-9670,dem@co.mason.wa.us
+EOC-WA-CO24,Local_County,Okanogan County Emergency Management EOC,WA,Okanogan,123 5th Ave N Okanogan WA,(509) 422-7206,em@co.okanogan.wa.us
+EOC-WA-CO25,Local_County,Pacific County Emergency Management EOC,WA,Pacific,300 Memorial Dr South Bend WA,(360) 875-9340,pcema@co.pacific.wa.us
+EOC-WA-CO26,Local_County,Pend Oreille County Emergency Management EOC,WA,Pend Oreille,231 S Garden Ave Newport WA,(509) 447-3731,em@pendoreille.org
+EOC-WA-CO27,Local_County,Pierce County Department of Emergency Management,WA,Pierce,2501 S 35th St Tacoma WA,(253) 798-6595,pcdem@piercecountywa.gov
+EOC-WA-CO28,Local_County,San Juan County Department of Emergency Management,WA,San Juan,350 Court St Friday Harbor WA,(360) 370-7612,dem@sanjuanco.com
+EOC-WA-CO29,Local_County,Skagit County Department of Emergency Management,WA,Skagit,2911 E College Way Mount Vernon WA,(360) 416-1850,dem@co.skagit.wa.us
+EOC-WA-CO30,Local_County,Skamania County Emergency Management EOC,WA,Skamania,200 NW Vancouver Ave Stevenson WA,(509) 427-9490,em@co.skamania.wa.us
+EOC-WA-CO31,Local_County,Snohomish County DEM EOC,WA,Snohomish,720 80th St SW Everett WA,(425) 388-5060,snodem@snoco.org
+EOC-WA-CO32,Local_County,Spokane County Emergency Management EOC,WA,Spokane,1121 W Gardner Ave Spokane WA,(509) 477-3600,spokanedem@spokanecounty.org
+EOC-WA-CO33,Local_County,Stevens County Emergency Management EOC,WA,Stevens,215 S Oak St Colville WA,(509) 684-7563,em@stevenscountywa.gov
+EOC-WA-CO34,Local_County,Thurston County Emergency Management EOC,WA,Thurston,950 Lakeridge Dr SW Olympia WA,(360) 867-2800,tcem@co.thurston.wa.us
+EOC-WA-CO35,Local_County,Wahkiakum County Emergency Management EOC,WA,Wahkiakum,64 Main St Cathlamet WA,(360) 795-3242,em@co.wahkiakum.wa.us
+EOC-WA-CO36,Local_County,Walla Walla County Emergency Management EOC,WA,Walla Walla,27 N 2nd Ave Walla Walla WA,(509) 524-2900,wwcem@co.walla-walla.wa.us
+EOC-WA-CO37,Local_County,Whatcom County Sheriff DEM EOC,WA,Whatcom,311 Grand Ave Bellingham WA,(360) 676-6681,wdem@co.whatcom.wa.us
+EOC-WA-CO38,Local_County,Whitman County Emergency Management EOC,WA,Whitman,410 S Main St Colfax WA,(509) 397-6280,em@co.whitman.wa.us
+EOC-WA-CO39,Local_County,Yakima County Office of Emergency Management EOC,WA,Yakima,2408 Bellevue Loop Yakima WA,(509) 574-1900,yakimadem@co.yakima.wa.us
+EOC-WA-TR01,Tribal_Nation,Muckleshoot Tribal Emergency Operations Center,WA,King / Pierce,39015 172nd Ave SE Auburn WA,(253) 939-3311,em@muckleshoot.nsn.us
+EOC-WA-TR02,Tribal_Nation,Confederated Tribes of Chehalis Reservation EOC,WA,Grays Harbor / Thurston,420 Howanut Rd Oakville WA,(360) 273-5911,em@chehalistribe.org
+EOC-WA-TR03,Tribal_Nation,Confederated Tribes of Colville Reservation EOC,WA,Okanogan / Ferry,21 Colville St Nespelem WA,(509) 634-2105,em@colvilletribes.com
+EOC-WA-TR04,Tribal_Nation,Cowlitz Tribal Public Safety & Emergency Ops,WA,Cowlitz / Clark,1055 9th Ave Longview WA,(360) 577-6962,em@cowlitz.org
+EOC-WA-TR05,Tribal_Nation,Hoh Indian Tribe Emergency Operations Center,WA,Jefferson,2473 Lower Hoh Rd Forks WA,(360) 374-6582,em@hohtribe-nsn.org
+EOC-WA-TR06,Tribal_Nation,Jamestown S'Klallam Tribal Public Safety EOC,WA,Clallam,1033 Old Blyn Hwy Sequim WA,(360) 683-1109,em@jamestowntribe.org
+EOC-WA-TR07,Tribal_Nation,Kalispel Tribal Public Safety EOC,WA,Pend Oreille,1981 N LeClerc Rd Usk WA,(509) 445-1147,em@kalispeltribe.com
+EOC-WA-TR08,Tribal_Nation,Lower Elwha Klallam Tribal EOC,WA,Clallam,2851 Lower Elwha Rd Port Angeles WA,(360) 452-8471,em@elwha.org
+EOC-WA-TR09,Tribal_Nation,Lummi Nation Emergency Management EOC,WA,Whatcom,2665 Kwina Rd Bellingham WA,(360) 312-2000,em@lummi-nsn.gov
+EOC-WA-TR10,Tribal_Nation,Makah Tribal Public Safety & Emergency Ops,WA,Clallam,150 Resort Dr Neah Bay WA,(360) 645-2201,em@makah.com
+EOC-WA-TR11,Tribal_Nation,Nisqually Tribal Emergency Management EOC,WA,Thurston,4820 She-Nah-Num Dr SE Olympia WA,(360) 456-5221,em@nisqually-nsn.gov
+EOC-WA-TR12,Tribal_Nation,Nooksack Tribal Police & Emergency Ops,WA,Whatcom,4975 Deming Rd Deming WA,(360) 592-5186,em@nooksack-nsn.gov
+EOC-WA-TR13,Tribal_Nation,Port Gamble S'Klallam Tribal Public Safety EOC,WA,Kitsap,31912 Little Boston Rd NE Kingston WA,(360) 297-2646,em@pgst.nsn.us
+EOC-WA-TR14,Tribal_Nation,Puyallup Tribal Emergency Operations Center,WA,Pierce,3009 E Portland Ave Tacoma WA,(253) 573-7800,em@puyalluptribe-nsn.gov
+EOC-WA-TR15,Tribal_Nation,Quileute Tribal Public Safety EOC,WA,Clallam,90 Main St La Push WA,(360) 374-6163,em@quileutenation.org
+EOC-WA-TR16,Tribal_Nation,Quinault Indian Nation Emergency Operations,WA,Grays Harbor / Jefferson,1214 Aalis Dr Taholah WA,(360) 276-8211,em@quinault.org
+EOC-WA-TR17,Tribal_Nation,Samish Indian Nation Emergency Management,WA,Skagit,2918 Commercial Ave Anacortes WA,(360) 293-6404,em@samishtribe.nsn.us
+EOC-WA-TR18,Tribal_Nation,Sauk-Suiattle Tribal Public Safety EOC,WA,Skagit / Snohomish,5318 Chief Brown Ln Darrington WA,(360) 436-0131,em@sauk-suiattle.org
+EOC-WA-TR19,Tribal_Nation,Shoalwater Bay Tribal Emergency Ops Center,WA,Pacific,2373 Tokeland Rd Tokeland WA,(360) 267-6766,em@shoalwaterbay-nsn.gov
+EOC-WA-TR20,Tribal_Nation,Skokomish Tribal Public Safety EOC,WA,Mason,N 80 Tribal Center Rd Skokomish WA,(360) 425-2300,em@skokomish.org
+EOC-WA-TR21,Tribal_Nation,Snoqualmie Tribal Emergency Operations Center,WA,King,9571 Ethan Wade Way Snoqualmie WA,(425) 888-6551,em@snoqualmietribe.us
+EOC-WA-TR22,Tribal_Nation,Spokane Tribal Public Safety & Emergency Ops,WA,Spokane,6228 E Spokane Indian Ave Wellpinit WA,(509) 458-6500,em@spokanetribe.com
+EOC-WA-TR23,Tribal_Nation,Squaxin Island Tribal Public Safety EOC,WA,Mason,SE 70 Squaxin Lane Shelton WA,(360) 426-9781,em@squaxin.us
+EOC-WA-TR24,Tribal_Nation,Stillaguamish Tribal Police & Emergency Ops,WA,Snohomish,3310 Smokey Point Dr Arlington WA,(360) 652-7372,em@stillaguamish.com
+EOC-WA-TR25,Tribal_Nation,Suquamish Tribal Police & Emergency Ops,WA,Kitsap,18490 Suquamish Way Suquamish WA,(360) 598-3333,em@suquamish.nsn.us
+EOC-WA-TR26,Tribal_Nation,Swinomish Indian Tribal Community EOC,WA,Skagit,11404 Moorage Way La Conner WA,(360) 466-3163,em@swinomish.nsn.us
+EOC-WA-TR27,Tribal_Nation,Tulalip Tribes Emergency Operations Center,WA,Snohomish,6103 31st Ave NW Tulalip WA,(425) 508-0112,em@tulaliptribes-nsn.gov
+EOC-WA-TR28,Tribal_Nation,Upper Skagit Tribal Police & Emergency Ops,WA,Skagit,25944 Community Plaza Way Sedro-Woolley WA,(360) 854-7090,em@upperskagit.com
+EOC-WA-TR29,Tribal_Nation,Yakama Nation Emergency Management EOC,WA,Yakima / Klickitat,401 Fort Rd Toppenish WA,(509) 865-5121,em@yakama.com
+EOC-ST-01,State_Agency,Washington State EOC (WA EMD / WebEOC),WA,Statewide,Building 20 Camp Murray WA,(800) 258-5990,duty.officer@mil.wa.gov
+EOC-ST-02,State_Agency,WA Interagency Fire Center EOC (WAICC / DNR),WA,Statewide,1111 Washington St SE Olympia WA,(360) 902-1300,waicc@dnr.wa.gov
+EOC-ST-03,WSDOT Statewide Traffic Management Center EOC,WA,Statewide,15700 Dayton Ave N Shoreline WA,(206) 440-4000,wsdot@wsdot.wa.gov
+EOC-OR-01,Neighbor_State,Oregon Emergency Management (OEM State EOC),OR,Statewide,3225 State St Salem OR,(503) 378-2911,oem.dutyofficer@oem.oregon.gov
+EOC-OR-02,Neighbor_State,Multnomah County Emergency Management EOC,OR,Multnomah,501 SE Hawthorne Blvd Portland OR,(503) 988-6552,mcoem@multco.us
+EOC-OR-03,Neighbor_State,Confederated Tribes of Warm Springs EOC,OR,Wasco / Jefferson,1233 Veterans St Warm Springs OR,(541) 553-3342,em@warmsprings-nsn.gov
+EOC-OR-04,Neighbor_State,Confederated Tribes of Umatilla Indian Res. EOC,OR,Umatilla,46411 Timine Way Pendleton OR,(541) 276-3165,em@ctuir.org
+EOC-ID-01,Neighbor_State,Idaho Office of Emergency Management (IOEM State EOC),ID,Statewide,4040 Guard Ave Boise ID,(208) 258-6500,ioem@imd.idaho.gov
+EOC-ID-02,Neighbor_State,Kootenai County Office of Emergency Management,ID,Kootenai,5500 N Government Way Coeur d'Alene ID,(208) 446-1775,kcoem@kcgov.us
+EOC-ID-03,Neighbor_State,Nez Perce Tribal Emergency Management EOC,ID,Nez Perce,100 Agency Rd Lapwai ID,(208) 843-2253,em@nezperce.org
+EOC-ID-04,Neighbor_State,Coeur d'Alene Tribal Emergency Management EOC,ID,Benewah / Kootenai,850 A St Plummer ID,(208) 686-1800,em@cdatribe-nsn.gov
+EOC-FED-01,Federal_Agency,FEMA Region 10 RRCC (Regional Response Coord Center),WA/OR/ID/AK,Regional PNW,130 228th St SW Bothell WA,(425) 487-4600,fema-r10-rrcc@fema.dhs.gov
+EOC-FED-02,Federal_Agency,NIFC (National Interagency Fire Center EOC),US / PNW,Nationwide / Regional,3833 S Development Ave Boise ID,(208) 387-5500,nifc_dispatch@nifc.gov
+EOC-FED-03,Federal_Agency,USCG District 13 Rescue Coordination Center (RCC),WA/OR,Pacific NW Coast,915 2nd Ave Seattle WA,(206) 220-7001,rccseattle@uscg.mil

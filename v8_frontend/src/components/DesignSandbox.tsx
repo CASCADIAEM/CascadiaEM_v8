@@ -917,3 +917,5 @@ export const CanvaDropdownCustomizer: React.FC<CanvaDropdownCustomizerProps> = (
     </div>
   );
 };
+
+export { TacticalUnitButton } from './TacticalUnitButton';

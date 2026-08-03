@@ -1,0 +1,6 @@
+Contact_ID,Full_Name,Agency_Organization,Role_Title,Phone_Primary,Email,Radio_Callsign,Status
+CON-001,Michael Featnehough,Cascadia Emergency Management,EOC Director,(206) 786-5300,mfeatnehough@cascadia-em.com,CMD-1,ACTIVE
+CON-002,Sarah Jenkins,Snohomish County DEM,Logistics Coordinator,(425) 555-0192,sjenkins@snohomishdem.gov,LOG-ALPHA,ACTIVE
+CON-003,David Ross,Seattle Search & Rescue,Medical Officer,(206) 555-0144,dross@seattlesar.org,MED-LEAD,ACTIVE
+CON-004,Elena Torres,Red Cross Regional,Shelter Manager,(206) 555-0188,etorres@redcross.org,SHELTER-1,STANDBY
+CON-005,Marcus Vance,Northwest Safety Services,Event Security Chief,(425) 555-0130,mvance@nwsafety.com,SEC-CHIEF,ACTIVE

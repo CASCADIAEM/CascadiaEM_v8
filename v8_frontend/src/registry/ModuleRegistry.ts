@@ -26,6 +26,22 @@ export interface ModuleDefinition {
 
 export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
   {
+    id: 'resource-center',
+    name: 'Resource Center',
+    icon: Building2,
+    description: 'SEOC Activation PODs, 24/7 EOC Directory, Trauma/Air Assets, and Live SITREP Feeds.',
+    component: React.lazy(() => import('../modules/ResourceCenter').then(m => ({ default: m.ResourceCenter }))),
+    category: 'core'
+  },
+  {
+    id: 'tactical-unit-demo',
+    name: 'Unit Status Demo',
+    icon: Siren,
+    description: 'Tactical Unit Status Button demo with Event Medical mode & 911 override.',
+    component: React.lazy(() => import('../modules/TacticalUnitDemo')),
+    category: 'tactical'
+  },
+  {
     id: 'tactical-dispatch',
     name: 'Dispatch Console',
     icon: Siren,

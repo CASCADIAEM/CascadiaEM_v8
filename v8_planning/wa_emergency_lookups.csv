@@ -1,0 +1,121 @@
+Lookup_Type,Entity_ID,Name,Category_Detail,FEMA_Eligible_Direct,Primary_County,Notes_Contact
+County,CO-01,Adams County,County Government,YES (via State/Direct),Adams,Ritcheville EOC
+County,CO-02,Asotin County,County Government,YES (via State/Direct),Asotin,Asotin EOC
+County,CO-03,Benton County,County Government,YES (via State/Direct),Benton,Benton EOC
+County,CO-04,Chelan County,County Government,YES (via State/Direct),Chelan,Wenatchee EOC
+County,CO-05,Clallam County,County Government,YES (via State/Direct),Clallam,Port Angeles EOC
+County,CO-06,Clark County,County Government,YES (via State/Direct),Clark,CRESA EOC
+County,CO-07,Columbia County,County Government,YES (via State/Direct),Columbia,Dayton EOC
+County,CO-08,Cowlitz County,County Government,YES (via State/Direct),Cowlitz,Kelso EOC
+County,CO-09,Douglas County,County Government,YES (via State/Direct),Douglas,East Wenatchee EOC
+County,CO-10,Ferry County,County Government,YES (via State/Direct),Ferry,Republic EOC
+County,CO-11,Franklin County,County Government,YES (via State/Direct),Franklin,Pasco EOC
+County,CO-12,Garfield County,County Government,YES (via State/Direct),Garfield,Pomeroy EOC
+County,CO-13,Grant County,County Government,YES (via State/Direct),Grant,Ephrata EOC
+County,CO-14,Grays Harbor County,County Government,YES (via State/Direct),Grays Harbor,Montesano EOC
+County,CO-15,Island County,County Government,YES (via State/Direct),Island,Coupeville EOC
+County,CO-16,Jefferson County,County Government,YES (via State/Direct),Jefferson,Port Townsend EOC
+County,CO-17,King County,County Government,YES (via State/Direct),King,Renton EOC
+County,CO-18,Kitsap County,County Government,YES (via State/Direct),Kitsap,Bremerton EOC
+County,CO-19,Kittitas County,County Government,YES (via State/Direct),Kittitas,Ellensburg EOC
+County,CO-20,Klickitat County,County Government,YES (via State/Direct),Klickitat,Goldendale EOC
+County,CO-21,Lewis County,County Government,YES (via State/Direct),Lewis,Chehalis EOC
+County,CO-22,Lincoln County,County Government,YES (via State/Direct),Lincoln,Davenport EOC
+County,CO-23,Mason County,County Government,YES (via State/Direct),Mason,Shelton EOC
+County,CO-24,Okanogan County,County Government,YES (via State/Direct),Okanogan,Okanogan EOC
+County,CO-25,Pacific County,County Government,YES (via State/Direct),Pacific,South Bend EOC
+County,CO-26,Pend Oreille County,County Government,YES (via State/Direct),Pend Oreille,Newport EOC
+County,CO-27,Pierce County,County Government,YES (via State/Direct),Pierce,Tacoma EOC
+County,CO-28,San Juan County,County Government,YES (via State/Direct),San Juan,Friday Harbor EOC
+County,CO-29,Skagit County,County Government,YES (via State/Direct),Skagit,Mount Vernon EOC
+County,CO-30,Skamania County,County Government,YES (via State/Direct),Skamania,Stevenson EOC
+County,CO-31,Snohomish County,County Government,YES (via State/Direct),Snohomish,Snohomish DEM EOC
+County,CO-32,Spokane County,County Government,YES (via State/Direct),Spokane,Spokane DEM EOC
+County,CO-33,Stevens County,County Government,YES (via State/Direct),Stevens,Colville EOC
+County,CO-34,Thurston County,County Government,YES (via State/Direct),Thurston,Olympia EOC
+County,CO-35,Wahkiakum County,County Government,YES (via State/Direct),Wahkiakum,Cathlamet EOC
+County,CO-36,Walla Walla County,County Government,YES (via State/Direct),Walla Walla,Walla Walla EOC
+County,CO-37,Whatcom County,County Government,YES (via State/Direct),Whatcom,Bellingham EOC
+County,CO-38,Whitman County,County Government,YES (via State/Direct),Whitman,Colfax EOC
+County,CO-39,Yakima County,County Government,YES (via State/Direct),Yakima,Yakima EOC
+Tribe_Fed,TR-01,Confederated Tribes of the Chehalis Reservation,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Grays Harbor / Thurston,Chehalis Tribal EOC
+Tribe_Fed,TR-02,Confederated Tribes of the Colville Reservation,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Okanogan / Ferry,Colville Tribal Emergency Management
+Tribe_Fed,TR-03,Cowlitz Indian Tribe,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Cowlitz / Clark,Cowlitz Tribal Public Safety
+Tribe_Fed,TR-04,Hoh Indian Tribe,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Jefferson,Hoh Tribal Public Safety
+Tribe_Fed,TR-05,Jamestown S'Klallam Tribe,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Clallam,Jamestown Public Safety
+Tribe_Fed,TR-06,Kalispel Tribe of Indians,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Pend Oreille,Kalispel Tribal Public Safety
+Tribe_Fed,TR-07,Lower Elwha Klallam Tribe,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Clallam,Lower Elwha Public Safety
+Tribe_Fed,TR-08,Lummi Nation,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Whatcom,Lummi Nation Police & Law Enforcement
+Tribe_Fed,TR-09,Makah Tribe,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Clallam,Makah Public Safety / Emergency Services
+Tribe_Fed,TR-10,Muckleshoot Indian Tribe,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),King / Pierce,Muckleshoot Tribal Police & Emergency Ops
+Tribe_Fed,TR-11,Nisqually Indian Tribe,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Thurston,Nisqually Tribal Emergency Management
+Tribe_Fed,TR-12,Nooksack Indian Tribe,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Whatcom,Nooksack Tribal Police
+Tribe_Fed,TR-13,Port Gamble S'Klallam Tribe,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Kitsap,Port Gamble Public Safety
+Tribe_Fed,TR-14,Puyallup Tribe of Indians,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Pierce,Puyallup Tribal Police / Emergency Ops
+Tribe_Fed,TR-15,Quileute Tribe,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Clallam,Quileute Tribal Police / Public Safety
+Tribe_Fed,TR-16,Quinault Indian Nation,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Grays Harbor / Jefferson,Quinault Nation Emergency Management
+Tribe_Fed,TR-17,Samish Indian Nation,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Skagit,Samish Public Safety
+Tribe_Fed,TR-18,Sauk-Suiattle Indian Tribe,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Skagit / Snohomish,Sauk-Suiattle Public Safety
+Tribe_Fed,TR-19,Shoalwater Bay Indian Tribe,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Pacific,Shoalwater Bay Emergency Ops
+Tribe_Fed,TR-20,Skokomish Indian Tribe,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Mason,Skokomish Tribal Public Safety
+Tribe_Fed,TR-21,Snoqualmie Indian Tribe,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),King,Snoqualmie Public Safety / Emergency Ops
+Tribe_Fed,TR-22,Spokane Tribe of Indians,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Spokane,Spokane Tribal Public Safety / Forestry Wildfire
+Tribe_Fed,TR-23,Squaxin Island Tribe,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Mason,Squaxin Island Public Safety
+Tribe_Fed,TR-24,Stillaguamish Tribe of Indians,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Snohomish,Stillaguamish Tribal Police & Emergency Ops
+Tribe_Fed,TR-25,Suquamish Tribe,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Kitsap,Suquamish Tribal Police
+Tribe_Fed,TR-26,Swinomish Indian Tribal Community,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Skagit,Swinomish Police & Public Safety
+Tribe_Fed,TR-27,Tulalip Tribes,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Snohomish,Tulalip Tribal Police & Emergency Ops
+Tribe_Fed,TR-28,Upper Skagit Indian Tribe,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Skagit,Upper Skagit Tribal Police
+Tribe_Fed,TR-29,Yakama Nation,Federally Recognized Tribe,YES (Stafford Act Sec 401 Direct / State),Yakima / Klickitat,Yakama Nation Emergency Management / Forestry Wildfire
+Tribe_NonFed,TR-30,Chinook Indian Nation,Non-Federally Recognized Tribe,NO (Requires Joint State/County Interlocal),Pacific / Wahkiakum,Chinook Tribal Council HQ
+Tribe_NonFed,TR-31,Duwamish Tribe,Non-Federally Recognized Tribe,NO (Requires Joint State/County Interlocal),King,Duwamish Longhouse / Tribal Council
+Tribe_NonFed,TR-32,Snohomish Tribe,Non-Federally Recognized Tribe,NO (Requires Joint State/County Interlocal),Snohomish,Snohomish Tribal Office
+Tribe_NonFed,TR-33,Steilacoom Tribal Museum & Tribe,Non-Federally Recognized Tribe,NO (Requires Joint State/County Interlocal),Pierce,Steilacoom Tribal Cultural Center
+Tribe_NonFed,TR-34,Wanapum Band of Priest Rapids,Non-Federally Recognized Band,NO (Requires State/Grant/County Partnership),Grant / Benton,Wanapum Heritage Center / Grant PUD Liaison
+Agency_Law,AG-01,County Sheriff Offices (39 Counties),Sheriff Law Enforcement,YES,Statewide,39 County Sheriffs & Dispatch Centers
+Agency_Law,AG-02,Municipal Police Departments,Municipal Law Enforcement,YES,Statewide,City Police Departments across WA
+Agency_Law,AG-03,Washington State Patrol (WSP),State Law Enforcement,YES,Statewide,Statewide Dispatch & CAD Link
+Agency_Fire,AG-04,WA DNR Wildfire Division,State Wildfire Management,YES,Statewide,WA DNR Interagency Wildfire Command
+Agency_Fire,AG-05,Regional Fire Authorities (RFAs),Municipal/Regional Fire,YES,Statewide,Consolidated Regional Fire Authorities
+Agency_Fire,AG-06,Fire Protection Districts (FPDs),District Fire Services,YES,Statewide,Rural & County Fire Protection Districts
+Info_Source,INF-01,WA EMD (Emergency Management Division),State EOC / WebEOC,YES,Statewide,Camp Murray State EOC / WebEOC Alerts
+Info_Source,INF-02,NWS Weather Forecast Offices (SEW/OTX/PQR/PDT),National Weather Service,YES,Statewide,Red Flag Warnings & Fire Weather Watch
+Info_Source,INF-03,WSDOT Traveler Info & Road Closures,State Transportation,YES,Statewide,Highway Closures & Evacuation Routes
+Hospital,HOSP-01,Harborview Medical Center,Level 1 Adult & Pediatric Trauma Center,YES,King,Seattle - Regional Burn & Level 1 Trauma Center
+Hospital,HOSP-02,Providence Sacred Heart Medical Center,Level 1 Trauma Center (Eastern WA),YES,Spokane,Spokane - Regional Level 1 Trauma & Burn Support
+Hospital,HOSP-03,Providence Regional Medical Center Everett,Level 2 Trauma Center (North Sound),YES,Snohomish,Everett - North Sound Regional Medical Hub
+Hospital,HOSP-04,MultiCare Tacoma General Hospital,Level 2 Trauma Center (South Sound),YES,Pierce,Tacoma - South Sound Regional Medical Hub
+Hospital,HOSP-05,Confluence Health Central Washington Hospital,Level 3 Trauma Center,YES,Chelan,Wenatchee - Central WA Regional Wildfire Surge Hospital
+Hospital,HOSP-06,Kadlec Regional Medical Center,Level 3 Trauma Center,YES,Benton,Richland - Tri-Cities Regional Medical Center
+Hospital,HOSP-07,Yakima Valley Memorial Hospital,Level 3 Trauma Center,YES,Yakima,Yakima - Central WA Medical Center
+Hospital,HOSP-08,Tribal Health Clinics / Indian Health Service (IHS),Tribal Healthcare Services,YES,Statewide,29 Tribal Health Clinics & IHS Facilities
+EMS_Private,EMS-01,AMR (American Medical Response),Private EMS & Interfacility Transport,YES,Statewide,911 Backup & Private Interfacility Ambulance
+EMS_Private,EMS-02,Airlift Northwest (UW Medicine),Critical Care Air Ambulance / Medevac,YES,Statewide,Fixed-Wing & Rotary Air Medevac (Bellingham/Seattle/Wenatchee/Yakima)
+EMS_Private,EMS-03,Life Flight Network,Critical Care Air Ambulance / Medevac,YES,Eastern WA,Rotary & Fixed-Wing Air Medevac (Spokane/Moses Lake/Tri-Cities)
+Utility,UTIL-01,Puget Sound Energy (PSE),Electric & Natural Gas Utility,YES,Western WA,Emergency Power Restoration & Substation Status
+Utility,UTIL-02,Snohomish County PUD,Electric Utility,YES,Snohomish,County Power Grid & Outage Command
+Utility,UTIL-03,Avista Utilities,Electric & Natural Gas Utility,YES,Eastern WA,Spokane & Eastern WA Power Restoration
+Utility,UTIL-04,Chelan / Douglas / Grant PUDs,Public Utility Districts,YES,Central WA,Hydroelectric & Central WA Power Grid
+Utility,UTIL-05,Bonneville Power Administration (BPA),Federal Power Transmission,YES,Statewide,Pacific NW High-Voltage Grid & Transmission Lines
+Comms,COMM-01,FirstNet (AT&T Emergency Mobile Cell-on-Wheels),Public Safety Broadband Network,YES,Statewide,Deployable Mobile Cell Towers (COWs / SatColts)
+Comms,COMM-02,Verizon Frontline Crisis Response Team,Public Safety Mobile Comms,YES,Statewide,Deployable Mobile Cell Towers & Satellite Comms
+Comms,COMM-03,ARES / RACES (Amateur Radio Emergency Service),Emergency Backup Communications,YES,Statewide,HF/VHF Tactical Radio Mesh Communications
+Wildfire_Fed,FED-01,US Forest Service (USFS Region 6 - Pacific NW),Federal Wildfire Command,YES,Statewide,USFS Wildfire Suppression & Incident Management Teams
+Wildfire_Fed,FED-02,Bureau of Indian Affairs (BIA Forestry & Wildfire),Federal Tribal Wildfire Services,YES,Statewide,BIA Wildfire Suppression on Tribal Lands
+Ecology,ECO-01,WA Dept of Ecology - Smoke & Air Quality,Environmental Monitoring,YES,Statewide,Real-time PM2.5 Smoke Monitoring & Air Quality Index
+Volunteer_SAR,SAR-VOL-01,WASARVAC (WA State SAR Volunteer Advisory Council),Civilian Volunteer SAR,YES (via County Sheriff),Statewide WA,Statewide Civilian Volunteer SAR Advisory Council
+Volunteer_SAR,SAR-VOL-02,KCSARA (King County Search & Rescue Association),Civilian Volunteer SAR,YES (via Sheriff),King,Volunteer Mountain / K9 / Tracking / 4x4 SAR
+Volunteer_SAR,SAR-VOL-03,SCVSAR (Snohomish County Volunteer SAR Association),Civilian Volunteer SAR,YES (via Sheriff),Snohomish,Volunteer Mountain / Swiftwater / K9 / Swiftwater SAR
+Volunteer_SAR,SAR-VOL-04,Spokane County Volunteer SAR,Civilian Volunteer SAR,YES (via Sheriff),Spokane,Volunteer Eastern WA Ground / Tracking / Mounted SAR
+Volunteer_SAR,SAR-VOL-05,Tribal Community Volunteer SAR Units,Tribal Civilian SAR,YES (via Tribal Public Safety),Statewide Tribal,Tribal Volunteer Search & Ground Search Teams
+State_Natural,NAT-01,WA Department of Fish & Wildlife (WDFW),State Wildlife & Fisheries,YES,Statewide,WDFW Police Law Enforcement / Wildlife & Hatchery Protection
+State_Natural,NAT-02,WA Department of Agriculture (WSDA),State Agriculture & Livestock,YES,Statewide,State Veterinarian / Livestock & Farm Animal Evacuation
+State_Env,ENV-01,WA Department of Ecology (Ecology Spills & Air),Environmental Protection,YES,Statewide,HAZMAT Spills Response / Dam Safety / Smoke Monitoring
+State_Trans,TRANS-01,WSDOT Heavy Equipment & Maintenance,State Infrastructure & Roads,YES,Statewide,Heavy Equipment / Loaders / Road Closure VMS Signs
+Fed_Agency,FED-03,USACE (US Army Corps of Engineers - Seattle),Federal Civil Works & Levees,YES,Statewide PNW,Emergency Dam Operations / Levee Repair / Flood Fighting
+Fed_Agency,FED-04,EPA Region 10 Emergency Response,Federal Environmental Protection,YES,PNW Regional,On-Scene Coordinators / Hazardous Substance Response
+Fed_Agency,FED-05,CBP Air & Marine Operations (AMO - Blaine),Federal Border & Air Patrol,YES,WA Border / Coast,Air Recon / Remote Surveillance Helicopters
+Agri_Evac,EVAC-01,Evergreen State Fairgrounds & County Fairgrounds,Large Animal Sheltering,YES,Snohomish / Statewide,Large Animal & Livestock Disaster Evacuation Staging
+
+
+

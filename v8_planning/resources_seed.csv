@@ -1,0 +1,6 @@
+Resource_ID,Resource_Name,Category,Quantity,Location_Staging,Condition,Assigned_Unit,Status
+RES-101,Mobile Command Post Trailer,Vehicle,1,Snohomish HQ,OPERATIONAL,CMD-Center,AVAILABLE
+RES-102,First Aid Tent Package (50-Cap),Medical,2,Alki Beach Staging,OPERATIONAL,MED-Alpha,ASSIGNED
+RES-103,Portable VHF Repeater Unit,Comms,3,Constellation Park,OPERATIONAL,SEC-Bravo,ASSIGNED
+RES-104,Emergency Generator (10kW),Power,2,Snohomish HQ,OPERATIONAL,UNASSIGNED,AVAILABLE
+RES-105,AED Defibrillator Pack,Medical,5,EOC Staging,OPERATIONAL,MED-Alpha,ASSIGNED

@@ -1,0 +1,6 @@
+Profile_ID,Mesh_Protocol,Frequency_Band,Modem_Preset,Channel_Name,Encryption_Key,App_Interface,Deployment_Role,Hardware_Spec,Power_Source
+MESH-01,Meshtastic,915 MHz (US ISM),LongFast,EMERGENCY-MESH-PRIMARY,AQ== (Default Public),BLE / Cellular App Sync,Field Responder Off-Grid Text & GPS,Heltec V3 / LilyGO T-Beam (LoRa SX1262),Rechargeable 18650 Li-Ion + Solar
+MESH-02,Meshtastic,915 MHz (US ISM),MediumSlow,TRIBAL-TAC-SECURE,Custom AES-256 Key,BLE / Cellular App Sync,Encrypted Tactical Command Mesh,LilyGO T-Echo (E-Ink Display),Battery / Solar Pack
+MESH-03,Meshcore,915 MHz (US ISM),Tactical Mesh,HIGH-NODE-REPEATER-01,Custom AES-256 Key,Standalone Packet Mesh,High-Elevation Solar Repeater,RAK Wireless RAK4631 Solar Mesh Node,50W Solar Panel + LiFePO4 Battery
+MESH-04,Meshtastic,915 MHz (US ISM),LongFast,MEDEVAC-SEARCH-BEACON,AQ== (Default Public),BLE / Cellular App Sync,Emergency SAR GPS Location Beacon,LilyGO T-Beam (GPS + LoRa),Built-in GPS + Li-Ion
+MESH-05,Meshtastic,915 MHz (US ISM),LongFast,EOC-GATEWAY-NODE,Custom AES-256 Key,MQTT / Local Wi-Fi / App,EOC Off-Grid Mesh Gateway,RAK Wireless RAK19007 / Station G,EOC 12V DC Backup Power

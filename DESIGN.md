@@ -1,5 +1,5 @@
 ---
-name: Sentinel Command
+name: Cascadia Incident Command System
 colors:
   surface: '#f9f9f9'
   surface-dim: '#dadada'

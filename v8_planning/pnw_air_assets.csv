@@ -1,0 +1,28 @@
+Asset_Category,Asset_ID,Asset_Name,Operating_Agency,Primary_Capability,Base_Station,Region_Coverage,Deploy_Status
+SAR_Air,AIR-SAR-01,NAS Whidbey Island SAR (MH-60S Knighthawk),US Navy,High-Altitude Mountain Rescue & Hoist,NAS Whidbey Island,PNW Cascades / Olympics,AVAILABLE
+SAR_Air,AIR-SAR-02,SnoHawk 10 (UH-1H Huey Rescue),Snohomish County Sheriff,Wilderness Rescue Hoist & Medevac,Paine Field (Everett),North Sound / Cascades,AVAILABLE
+SAR_Air,AIR-SAR-03,Guardian One / Two (Bell 206 / UH-1H),King County Sheriff,FLIR InfraRed Recon & Rescue Hoist,Boeing Field (Seattle),King County / Puget Sound,AVAILABLE
+SAR_Air,AIR-SAR-04,USCG Air Station Port Angeles (MH-65 Dolphin),US Coast Guard,Coastal & Strait SAR / Medical Evac,Port Angeles,Olympic Coast / Straits,AVAILABLE
+SAR_Air,AIR-SAR-05,USCG Air Station Astoria (MH-60 Jayhawk),US Coast Guard,Offshore & River SAR / Rescue Hoist,Astoria OR,Columbia River / SW WA,AVAILABLE
+SAR_Air,AIR-SAR-06,WA State Patrol Aviation (Cessna 206 FLIR),WA State Patrol,Aerial InfraRed Recon & Traffic Coord,Olympia / Spokane,Statewide WA,AVAILABLE
+Fire_WaterDrop,AIR-FIRE-01,WA DNR Wildfire Aviation (UH-1H Huey Fleet),WA Dept of Natural Resources,Bambi Bucket Water Drop (500 Gal),Olympia / Colville / Wenatchee,Statewide WA Wildfires,AVAILABLE
+Fire_WaterDrop,AIR-FIRE-02,WA DNR Fire Boss Amphibious Air Tankers,WA Dept of Natural Resources,Scooper Water Drop (800 Gal),Deer Park / Moses Lake,Statewide WA Lakes/Rivers,AVAILABLE
+Fire_WaterDrop,AIR-FIRE-03,WA National Guard Aviation (UH-60 & CH-47),WA Army National Guard,Heavy Bambi Bucket Water Drop (2000 Gal),JBLM (Tacoma) / Spokane,Statewide WA Wildfires,AVAILABLE
+Fire_WaterDrop,AIR-FIRE-04,Oregon Army National Guard CH-47 Chinook,OR Army National Guard,Heavy Water Drop (2000 Gal Bucket),Salem OR / Pendleton OR,OR / SW WA Wildfires,AVAILABLE
+Fire_WaterDrop,AIR-FIRE-05,Moses Lake Heavy Tanker Base (LATs/VLATs),USFS / NIFC,Large Retardant Drop (3000-4000 Gal),Moses Lake Airport (MWH),PNW Regional Wildfires,AVAILABLE
+Fire_WaterDrop,AIR-FIRE-06,Spokane Coeur d'Alene Air Tanker Base,USFS / Idaho Dept of Lands,Retardant Drop & Aerial Tactical Command,Spokane / Coeur d'Alene ID,Eastern WA / Northern ID,AVAILABLE
+Medevac_Air,AIR-MED-01,Airlift Northwest Fixed-Wing & Rotary,UW Medicine,Critical Care Flight Paramedic Medevac,Bellingham/Seattle/Wenatchee/Yakima,WA / Regional PNW,AVAILABLE
+Medevac_Air,AIR-MED-02,Life Flight Network Rotary & Fixed-Wing,Life Flight Network,ICU Critical Care Air Transport,Spokane / Tri-Cities / La Grande OR / Boise ID,Eastern WA / OR / ID,AVAILABLE
+Medevac_Air,AIR-MED-03,OHSU / Life Flight Air Medical,OHSU / Life Flight Network,Pediatric & Adult ICU Medevac,Portland OR / Vancouver WA,SW WA / Oregon,AVAILABLE
+Civilian_Air,AIR-CIV-01,WA Wing Civil Air Patrol (CAP / USAF Aux),Civil Air Patrol (WA Wing),Disaster Aerial Recon / Search & Radio Relay,JBLM / Paine Field / Spokane,Statewide WA,AVAILABLE
+Civilian_Air,AIR-CIV-02,OR Wing Civil Air Patrol (CAP / USAF Aux),Civil Air Patrol (OR Wing),Disaster Aerial Recon & Search,Salem OR / Portland OR,Statewide OR,AVAILABLE
+Civilian_Air,AIR-CIV-03,ID Wing Civil Air Patrol (CAP / USAF Aux),Civil Air Patrol (ID Wing),Disaster Aerial Recon & Search,Boise ID / Coeur d'Alene,Statewide ID,AVAILABLE
+Auxiliary_Sea,SEA-AUX-01,USCG Auxiliary District 13 (Puget Sound),USCG Auxiliary D13,Maritime Surface SAR / Radio Watch / Harbor Patrol,Seattle / Everett / Tacoma,Puget Sound / Straits,AVAILABLE
+Auxiliary_Sea,SEA-AUX-02,USCG Auxiliary District 13 (Columbia River),USCG Auxiliary D13,Riverine SAR / Surface Safety Patrols,Vancouver WA / Astoria OR,Columbia & Snake Rivers,AVAILABLE
+FEMA_MERS,MERS-R10,FEMA Region 10 MERS (Mobile Emergency Response),FEMA Region 10,Mobile Satellite Comms / Tactical IT / Command Trucks,Bothell Regional EOC,PNW Region (WA/OR/ID/AK),AVAILABLE
+Guard_Asset,NG-WA-01,WA National Guard JTF Steelhead (JOC Camp Murray),WA Army/Air National Guard,Joint Task Force Command / Disaster Support,Camp Murray (Olympia),Statewide WA,AVAILABLE
+Guard_Asset,NG-WA-02,WA National Guard 10th Civil Support Team (CST),WA National Guard,HAZMAT / Chemical / Bio / Rad / Mobile Lab,Camp Murray (Olympia),Statewide WA,AVAILABLE
+Guard_Asset,NG-WA-03,WA Air National Guard 194th Wing Mobile Comms,WA Air National Guard,Deployable Mobile Comms / IT Strike Teams,Camp Murray (Olympia),Statewide WA,AVAILABLE
+Guard_Asset,NG-OR-01,OR National Guard Joint Operations Center (JOC),OR Army/Air National Guard,State Disaster Support & Aerial Recon,Salem OR,Statewide OR / SW WA,AVAILABLE
+Guard_Asset,NG-ID-01,ID National Guard Joint Operations Center (JOC),ID Army/Air National Guard,State Disaster Support & Heavy Transport,Boise ID,Statewide ID / Eastern WA,AVAILABLE
+

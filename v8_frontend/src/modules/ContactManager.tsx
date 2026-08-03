@@ -730,10 +730,10 @@ const ContactManager: React.FC = () => {
 
                     <td className="py-4">
                       <div className="font-mono text-zinc-300 font-extrabold text-xs">
-                        {contact.phoneWork || contact.phoneMobile || 'NO PHONE'}
+                        {contact.contactInfo?.phoneWork || contact.contactInfo?.phonePersonalCell || 'NO PHONE'}
                       </div>
                       <div className="text-[10px] font-bold text-zinc-500 lowercase mt-0.5 font-mono">
-                        {contact.email || 'no email'}
+                        {contact.contactInfo?.emailWork || 'no email'}
                       </div>
                     </td>
 
@@ -757,7 +757,7 @@ const ContactManager: React.FC = () => {
                         </span>
                       </div>
                       <div className="text-[10px] font-semibold text-zinc-500 mt-0.5 uppercase tracking-wide">
-                        {contact.professionalProfile?.cbaStatus || 'NO CBA CODE'}
+                        {contact.professionalProfile?.cbaUnitClassification || 'NO CBA CODE'}
                       </div>
                     </td>
 

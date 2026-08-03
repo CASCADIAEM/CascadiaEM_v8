@@ -1,0 +1,13 @@
+Agency_ID,Agency_Name,Report_Type,URL_Link_Or_Portal,Access_Level,Notes_Instructions
+SIT-ST-01,WA State Emergency Operations Center (WA SEOC),WebEOC & Public Situational Dashboard,https://experience.arcgis.com/experience/66636c38766c4fb4aca16976d79b0527/page/Home-Page-%2F-Situation-Report,PUBLIC / WEBEOC,Statewide SEOC Level 1 Wildfire Activation & ESF Status Dashboard
+SIT-ST-02,WA DNR Wildfire Division,DNR Wildfire Dashboard & Daily Fire Summary,https://experience.arcgis.com/experience/6cdda73cf6154949a1fae76ccb2900a0,PUBLIC,Daily Large Fire Summaries & Wildfire Danger Levels Dashboard
+SIT-NG-01,WA National Guard Joint Operations Center (JOC / JTF Steelhead),JOC Daily Disaster Situation Report,[REQUIRES_USER_LINK],RESTRICTED_INTERNAL,WA Guard JOC Daily Operations Report (User to provide link/portal)
+SIT-NW-01,Northwest Interagency Coordination Center (NWCC),NWCC Daily Morning Incident SitRep,https://gacc.nifc.gov/nwcc/,PUBLIC,Comprehensive Oregon/Washington Large Fire SitRep
+SIT-WX-01,NWS Weather Forecast Offices (SEW / OTX),Red Flag Warnings & Fire Weather Spot Forecasts,https://www.weather.gov/sew/,PUBLIC,NWS Seattle & Spokane Red Flag Watch & Weather Alerts
+SIT-DOT-01,WSDOT Traffic & Pass Reports,Emergency Highway Closures & Evacuation Routes,https://wsdot.com/travel/real-time/,PUBLIC,Real-time Mountain Pass & Road Closure Status
+SIT-ECO-01,WA Smoke Information & AirNow Smoke Map,Real-Time Air Quality Index & PM2.5 Smoke Monitoring,https://fire.airnow.gov/#7.6/47.823/-119.727,PUBLIC,Interagency AirNow Wildfire Smoke & PM2.5 Air Quality Sensor Feed
+SIT-CAD-01,PulsePoint Web 911 Incident Dispatch,Real-Time Fire & EMS CAD Incident Stream,https://web.pulsepoint.org/,PUBLIC,Real-time 911 Fire & Emergency Medical Dispatch Live Stream
+SIT-WD-01,Watch Duty Wildfire & Evacuation Tracking,Real-Time Wildfire & Evacuation Notification Map,https://app.watchduty.org/,PUBLIC,Real-Time Wildfire Perimeter Evacuation & Radio Recon Stream
+SIT-TR-01,Muckleshoot & Inter-Tribal EOC Portal,Tribal Incident Action Plan & SitRep,[REQUIRES_USER_LINK],RESTRICTED_TRIBAL,Inter-Tribal Mutual Aid SitRep Portal (User to provide link/portal)
+
+

@@ -1,0 +1,8 @@
+Lifeline_ID,Lifeline_Name,Default_Status,Status_Badge_Color,Activated_ESFs,Sub_Components,Lucide_Icon_Simulated
+LIFE-01,Safety and Security,SIGNIFICANT_IMPACT,Red (#ba1a1a),"ESF-4, ESF-9, ESF-13",Law Enforcement / Fire Service / Search & Rescue / Govt Ops,ShieldAlert
+LIFE-02,Food Hydration Shelter,MODERATE_IMPACT,Amber (#fed65b),"ESF-6, ESF-11",Evacuation / Sheltering / Food & Water Distribution / Agriculture,Utensils
+LIFE-03,Health and Medical,MODERATE_IMPACT,Amber (#fed65b),ESF-8,Trauma Hospitals / EMS / Air Medevac / Public Health / Medical Surge,Stethoscope
+LIFE-04,Energy (Power & Fuel),SIGNIFICANT_IMPACT,Red (#ba1a1a),ESF-12,Power Grid / Substation Status / Fuel Supply Lines / Generator Logistics,Zap
+LIFE-05,Communications,MODERATE_IMPACT,Amber (#fed65b),ESF-2,911 Dispatch / PSERN Radio / FirstNet / Off-Grid Meshcore / SHARES HF,Radio
+LIFE-06,Transportation,SIGNIFICANT_IMPACT,Red (#ba1a1a),ESF-1,WSDOT Highways / Mountain Passes / Bridges / Air Tanker Bases,Truck
+LIFE-07,Hazardous Material,STABLE_MONITORING,Green (#1a8b32),ESF-10,PM2.5 Smoke Monitoring / Ecology HAZMAT / Air Quality Advisories,AlertTriangle

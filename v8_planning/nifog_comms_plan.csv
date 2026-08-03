@@ -1,0 +1,17 @@
+Channel_ID,Channel_Name,Band_Type,Frequency_Rx_MHz,Frequency_Tx_MHz,Tone_Rx_Hz,Tone_Tx_Hz,Primary_Use_Assignment,NIFOG_Standard,Agency_User_Scope
+VHF-01,VCALL10,VHF High,155.1600,155.1600,CSQ,156.7,National VHF Mutual Aid Calling,NIFOG 2.0,All Agencies / SAR / Inter-Tribal
+VHF-02,VTAC11,VHF High,151.1375,151.1375,CSQ,156.7,Tactical Command & Operations,NIFOG 2.0,All Agencies / SAR / Wildfire
+VHF-03,VTAC12,VHF High,154.4525,154.4525,CSQ,156.7,Tactical Operations / Ground Fire,NIFOG 2.0,Fire / EMS / SAR
+VHF-04,VTAC13,VHF High,158.7375,158.7375,CSQ,156.7,Tactical Operations / Staging,NIFOG 2.0,All Agencies / Logistics
+VHF-05,VTAC14,VHF High,159.4725,159.4725,CSQ,156.7,Tactical Operations / Evacuation,NIFOG 2.0,Sheriff / Tribal Police / WSP
+FIRE-01,VFIRE21,VHF High,154.2800,154.2800,CSQ,156.7,Fire Mutual Aid Command,NIFOG 2.0,WA DNR / Fire Districts / Tribal Fire
+FIRE-02,VFIRE22,VHF High,154.2650,154.2650,CSQ,156.7,Fire Ground Tactical,NIFOG 2.0,Fire / EMS / Tribal Wildfire Teams
+AIR-01,VAG1,VHF AM,122.9250,122.9250,CSQ,CSQ,Air-to-Ground Fire Water Drops,NIFOG 2.0,WA DNR Air / USFS / Water Buckets
+AIR-02,AIR-GUARD,VHF FM,168.6250,168.6250,CSQ,110.9,National Interagency Air Guard,NIFOG 2.0,Wildfire Aviation / Aviation SAR
+UHF-01,UCALL40,UHF,453.2125,458.2125,CSQ,156.7,UHF Calling & Repeater,NIFOG 2.0,Public Safety / Urban SAR
+UHF-02,UTAC41,UHF,453.4625,458.4625,CSQ,156.7,UHF Tactical Command,NIFOG 2.0,Sheriff / Tribal Police / Medevac
+700-01,7CALL50,700 MHz,769.24375,799.24375,NAC 293,NAC 293,700 MHz Trunked Calling,NIFOG 2.0,PSERN / WA SERS / Tribal Public Safety
+800-01,8CALL90,800 MHz,851.0125,806.0125,156.7,156.7,800 MHz Trunked Calling,NIFOG 2.0,Puget Sound Public Safety (PSERN)
+HF-01,SHARES-NCS1,HF SSB,5.2110,5.2110,USB,USB,SHARES Emergency HF Voice/Data,CISA SHARES,DHS CISA / WA EMD / Tribal EOC
+HF-02,SHARES-NCS2,HF SSB,7.3020,7.3020,USB,USB,SHARES Emergency HF Winlink Mail,CISA SHARES,DHS CISA / WA EMD / Winlink Pactor
+HF-03,WA-EMD-HF1,HF SSB,14.3470,14.3470,USB,USB,WA State EOC HF Emergency Net,WA EMD,WA State EOC / County & Tribal EOCs
