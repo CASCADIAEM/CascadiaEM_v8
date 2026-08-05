@@ -978,7 +978,7 @@ export const ResourceCenter: React.FC = () => {
               const showGroupHeader = index === 0 || filteredChannels[index - 1].serviceCategory !== channel.serviceCategory;
               const nifogPdfUrl = isCemLicensed 
                 ? 'https://wireless2.fcc.gov/UlsApp/UlsSearch/license.jsp?licKey=3953453&__newWindow=false'
-                : 'https://www.cisa.gov/sites/default/files/publications/NIFOG_v2.0_508.pdf';
+                : 'https://www.cisa.gov/sites/default/files/2024-12/NIFOG%202.02_508%20FINAL%20VERSION%2012%2003%202024.pdf';
 
               const getGroupTitle = (cat: string) => {
                 switch (cat) {
