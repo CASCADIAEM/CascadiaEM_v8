@@ -33,6 +33,9 @@ import {
   CanvaGlassPanel, 
   CanvaButton 
 } from './components/DesignSandbox';
+import { LoginScreen } from './components/LoginScreen';
+import { LogoutScreen } from './components/LogoutScreen';
+import { LogOut } from 'lucide-react';
 
 // ---------------------------------------------------------
 // TYPES & INTERFACES FOR SEQUENTIAL NAVIGATION
@@ -239,6 +242,36 @@ const App: React.FC = () => {
   const [onboarded, setOnboarded] = useState(false);
   const [deviceProfile, setDeviceProfile] = useState<'PHONE' | 'TABLET' | 'DESKTOP' | 'EOC'>('DESKTOP');
   const [isCanoePortalOnly, setIsCanoePortalOnly] = useState(false);
+  
+  // Security Authentication States
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => {
+    return localStorage.getItem('cascadia_session_active') === 'true';
+  });
+  const [showLogoutScreen, setShowLogoutScreen] = useState<boolean>(false);
+
+  const handleLogout = async () => {
+    try {
+      const { auth } = await import('./services/Firebase');
+      await auth.signOut();
+    } catch (err) {
+      console.error('Firebase Auth sign out failed:', err);
+    }
+    
+    // Purge local state
+    localStorage.removeItem('cascadia_session_active');
+    localStorage.removeItem('cascadia_user_email');
+    localStorage.removeItem('cascadia_admin_mode');
+    localStorage.removeItem('cascadia_admin_shelf_open');
+    localStorage.removeItem('cascadia_active_module');
+
+    setIsLoggedIn(false);
+    setShowLogoutScreen(true);
+  };
+
+  const handleReturnToLogin = () => {
+    setShowLogoutScreen(false);
+    window.location.reload();
+  };
   
   // Active/Configured Modules
   const [activeModuleIds, setActiveModuleIds] = useState<string[]>([
@@ -555,6 +588,14 @@ const App: React.FC = () => {
 
   const activeRegistry = EOC_MODULE_REGISTRY.filter(m => activeModuleIds.includes(m.id));
 
+  if (showLogoutScreen) {
+    return <LogoutScreen onReset={handleReturnToLogin} />;
+  }
+
+  if (!isLoggedIn) {
+    return <LoginScreen onLoginSuccess={() => setIsLoggedIn(true)} />;
+  }
+
   if (isCanoePortalOnly) {
     return (
       <Suspense fallback={<div className="min-h-screen bg-black flex items-center justify-center text-zinc-400 font-mono font-black uppercase text-sm tracking-wider">Initializing Safety Portal...</div>}>
@@ -704,9 +745,16 @@ const App: React.FC = () => {
                 </button>
                 <button 
                   onClick={() => setOnboarded(false)}
-                  className="px-2.5 py-1.5 hover:bg-red-500/10 hover:text-red-500 text-zinc-500 rounded-lg text-[10px] font-mono font-black uppercase transition-all active:scale-95 cursor-pointer"
+                  className="px-2.5 py-1.5 hover:bg-zinc-500/10 hover:text-zinc-300 text-zinc-500 rounded-lg text-[10px] font-mono font-black uppercase transition-all active:scale-95 cursor-pointer"
                 >
-                  Shut Down
+                  Reset Core
+                </button>
+                <button 
+                  onClick={handleLogout}
+                  className="px-2.5 py-1.5 bg-[#8b0000] hover:bg-red-700 text-white rounded-lg text-[10px] font-mono font-black uppercase transition-all active:scale-95 cursor-pointer flex items-center gap-1 shadow-[1px_1px_0px_#000000]"
+                >
+                  <LogOut size={12} className="text-[#d4af37]" />
+                  Log Out
                 </button>
               </div>
             </div>

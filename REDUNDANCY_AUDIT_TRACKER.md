@@ -8,27 +8,27 @@
 
 ## 1. Initial Redundancy & Outdated File Assessment
 
-### A. Debug Logs & Stale Artifacts (Pending Removal)
-- [ ] `firebase-debug.log` (~325 KB) - Stale Firebase emulator log
-- [ ] `firestore-debug.log` (~114 KB) - Stale Firestore emulator log
+### A. Debug Logs & Stale Artifacts (Completed)
+- [x] `firebase-debug.log` (~325 KB) - Stale Firebase emulator log
+- [x] `firestore-debug.log` (~114 KB) - Stale Firestore emulator log
 - **Strategy:** Delete log files and verify `*.log` coverage in `.gitignore`.
 
-### B. Duplicate Scripts (Pending Consolidation)
-- [ ] `v8_frontend/dashboard.py` (15.6 KB) - Duplicate of root `dashboard.py` (18.7 KB)
+### B. Duplicate Scripts (Completed)
+- [x] `v8_frontend/dashboard.py` (15.6 KB) - Duplicate of root `dashboard.py` (18.7 KB)
 - **Strategy:** Verify non-usage in `v8_frontend` and remove duplicate script.
 
-### C. Orphaned Directories (Pending Removal)
-- [ ] `src/` (Root directory) - Empty/stale root component folder prior to `v8_frontend` migration
+### C. Orphaned Directories (Completed)
+- [x] `src/` (Root directory) - Empty/stale root component folder prior to `v8_frontend` migration
 - **Strategy:** Delete root `/src` directory to prevent import ambiguity.
 
-### D. Standalone HTML & Reference Scripts (Pending Migration)
-- [ ] `design_reference.html` (15.1 KB)
-- [ ] `standardized_dispatch.html` (2.8 KB)
-- [ ] `google_one_account.js` (476 B)
+### D. Standalone HTML & Reference Scripts (Completed)
+- [x] `design_reference.html` (15.1 KB)
+- [x] `standardized_dispatch.html` (2.8 KB)
+- [x] `google_one_account.js` (476 B)
 - **Strategy:** Relocate reference HTML files to `v8_planning/reference/`.
 
-### E. Standalone Rules Snippets (Pending Review)
-- [ ] `rules/gemini-code-1783957369352.txt` (1.8 KB)
+### E. Standalone Rules Snippets (Completed)
+- [x] `rules/gemini-code-1783957369352.txt` (1.8 KB)
 - **Strategy:** Verify contents against `ANTIGRAVITY.md` and remove.
 
 ---
@@ -84,6 +84,7 @@
 | 2026-08-01 21:45 | Create | `v8_planning/annex_w3_intertribal_plan.csv` & `SYSTEM_SPEC.md` | Extracted & created Annex W-3 Inter-Tribal 3-Tier Operational Plan dataset & locked in Section 12 Directive (Muckleshoot / Puget Sound West-to-East Push, Strict No-Tent Housing Doctrine, 2-Stage Logistics Push, & 36-person 24/7 Staffing Cadence) (Version 1.0.11) |
 | 2026-08-01 21:48 | Create | `implementation_plan.md` | Created Implementation Plan for standalone Emergency Resource Center & Annex W-3 Activation Module (`ResourceCenter.tsx`) |
 | 2026-08-03 12:35 | Create | `v8_planning/seoc_activation_pods.csv`, `ResourceCenter.tsx` | Extracted official WA EMD SEOC Activation POD lines from `contacts_directory_seoc` PDFs, created standalone `ResourceCenter.tsx` module (WA SEOC PODs, 24/7 EOC Directory, Trauma/Air Assets, Comms & SITREP links; Annex W-3 plan deferred as requested), registered in `ModuleRegistry.ts`, and verified build compilation |
+| 2026-08-05 11:00 | Cleanup | Workspace Root & v8_frontend | Completed initial redundancy cleanup: deleted stale logs, duplicate dashboard, empty root src directory, and temporary rules file. Relocated html/js reference assets to `v8_planning/reference/`. |
 
 ---
 
@@ -91,7 +92,7 @@
 
 *(To be evaluated following dev updates: comparing planned consolidations against actual accessed/changed files).*
 
-- **Files Accessed & Confirmed Active:** *Pending*
-- **Files Modified / Updated:** *Pending*
-- **Discovered Missing / Required Context:** *Pending*
-- **Final Deletions Completed:** *Pending*
+- **Files Accessed & Confirmed Active:** `v8_frontend/dashboard.py` (duplicate checked, removed), `design_reference.html`, `standardized_dispatch.html`, `google_one_account.js` (relocated), `rules/gemini-code-1783957369352.txt` (checked contents, deleted), `firebase-debug.log`, `firestore-debug.log` (deleted)
+- **Files Modified / Updated:** `.gitignore` (appended `*.log` ignore rule), `REDUNDANCY_AUDIT_TRACKER.md` (updated status and log)
+- **Discovered Missing / Required Context:** None
+- **Final Deletions Completed:** `v8_frontend/dashboard.py`, `rules/gemini-code-1783957369352.txt`, `firebase-debug.log`, `firestore-debug.log`, `src/` (root)
