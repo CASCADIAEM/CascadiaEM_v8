@@ -202,9 +202,9 @@ export const ResponderPortal: React.FC<ResponderPortalProps> = ({
               onChange={(e) => updateMyBranchAndStatus(e.target.value as any, me.resourceStatus)}
               className="bg-black border-2 border-zinc-900 focus:border-amber-500 text-zinc-100 rounded-lg p-3 text-xs md:text-sm font-bold w-full focus:outline-none transition-colors"
             >
-              <option value="Branch I (Alki Beach)">📍 Branch I (Alki Beach Landing)</option>
-              <option value="Branch II (Reservation)">📍 Branch II (Muckleshoot Reservation)</option>
-              <option value="Transit">🚢 In-Transit</option>
+              <option value="Branch I (Alki Beach)">Branch I (Alki Beach Landing)</option>
+              <option value="Branch II (Reservation)">Branch II (Muckleshoot Reservation)</option>
+              <option value="Transit">In-Transit</option>
             </select>
           </div>
           <div>

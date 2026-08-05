@@ -315,6 +315,18 @@ const App: React.FC = () => {
       const isIC = params.get('ic') === 'true';
       const isCanoe = params.get('module') === 'canoe-landing';
 
+      const requestedModuleId = params.get('module');
+      if (requestedModuleId) {
+        const match = EOC_MODULE_REGISTRY.find(m => m.id === requestedModuleId);
+        if (match) {
+          if (!activeModuleIds.includes(match.id)) {
+            setActiveModuleIds(prev => [...prev, match.id]);
+          }
+          setActiveModule(match);
+          return;
+        }
+      }
+
       if (isIC || isCanoe) {
         const canoe = activeRegistry.find(m => m.id === 'canoe-landing');
         if (canoe) {
