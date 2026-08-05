@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { dataBus, type BusPacket } from '../services/DataBus';
 import { Activity, ShieldAlert, CheckCircle, BookOpen } from 'lucide-react';
-import { CANOE_STORAGE_KEYS, fetchStoredState, type ResponderUnit } from './CanoeLanding/CanoeDataBus';
+import { CANOE_STORAGE_KEYS, fetchStoredState, type ResponderUnit } from './ParticipantPortal/PortalDataBus';
 
 const Dashboard: React.FC = () => {
   const [logs, setLedger] = useState<BusPacket[]>(() => {

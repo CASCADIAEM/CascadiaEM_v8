@@ -8,7 +8,7 @@ import {
   type ResponderUnit, 
   type Incident,
   type GlobalAlert 
-} from './CanoeDataBus';
+} from './PortalDataBus';
 import { Shield, Activity, Bell, FileText, CheckCircle, AlertTriangle } from 'lucide-react';
 
 interface ResponderPortalProps {

@@ -5,7 +5,7 @@ import {
   CANOE_STORAGE_KEYS, 
   fetchStoredState, 
   type GlobalAlert 
-} from './CanoeDataBus';
+} from './PortalDataBus';
 import { ShieldAlert, CloudLightning, ShieldCheck, Activity } from 'lucide-react';
 
 interface ParticipantPortalProps {
@@ -21,8 +21,8 @@ export const ParticipantPortal: React.FC<ParticipantPortalProps> = ({ name, phon
   });
 
   const [bulletins, setBulletins] = useState<string[]>([
-    'Welcome to the CascadiaEM safety safety system.',
-    'Keep your phone browser open during the landing ceremony.'
+    'Welcome to the CascadiaEM event safety system.',
+    'Keep your phone browser open during active operations.'
   ]);
 
   // Handle live storage-event sync across browser tabs/devices

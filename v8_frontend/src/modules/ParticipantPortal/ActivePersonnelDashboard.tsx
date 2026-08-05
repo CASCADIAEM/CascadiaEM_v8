@@ -8,7 +8,7 @@ import {
   type ResponderUnit, 
   type Incident, 
   type GlobalAlert 
-} from './CanoeDataBus';
+} from './PortalDataBus';
 import { Shield, Plus, Trash2, Users } from 'lucide-react';
 
 export const ICCommandDashboard: React.FC = () => {

@@ -5,10 +5,10 @@ import {
   MessageSquare,
   ClipboardCheck,
   ShieldAlert,
+  Shield,
   Users,
   Kanban,
   CloudLightning,
-  Anchor,
   Map,
   Siren,
   type LucideIcon
@@ -138,11 +138,11 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
     category: 'core'
   },
   {
-    id: 'canoe-landing',
-    name: 'Team Alerts',
-    icon: Anchor,
-    description: 'Auxiliary responder portals, real-time field safety alerts, active unit assignments, and multi-branch communication matrix.',
-    component: React.lazy(() => import('../modules/CanoeLanding/CanoeLandingContainer')),
+    id: 'participant-portal',
+    name: 'Safety Portal',
+    icon: Shield,
+    description: 'Auxiliary participant and responder portals, real-time safety alerts, active unit assignments, and branch communications.',
+    component: React.lazy(() => import('../modules/ParticipantPortal/ParticipantPortalContainer')),
     category: 'tactical'
   }
 ];

@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { CanvaGlassPanel, CanvaButton } from '../../components/DesignSandbox';
-import { playTacticalAlert } from './CanoeDataBus';
+import { playTacticalAlert } from './PortalDataBus';
 
 interface LegalGatekeeperProps {
   onAccept: (
-    tier: 'tier_1' | 'tier_2',
+    tier: 'tier_1' | 'tier_2_vol' | 'tier_2_resp',
     name: string,
     phone: string,
     roleType: string,
@@ -14,12 +14,24 @@ interface LegalGatekeeperProps {
 
 export const LegalGatekeeper: React.FC<LegalGatekeeperProps> = ({ onAccept }) => {
   const [accepted, setAccepted] = useState(false);
-  const [tier, setTier] = useState<'tier_1' | 'tier_2'>('tier_1');
+  const [role, setRole] = useState<'participant' | 'volunteer' | 'responder'>('participant');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [roleType, setRoleType] = useState('medical'); // medical, security, rescue_boat, general
   const [branch, setBranch] = useState<'Branch I (Alki Beach)' | 'Branch II (Reservation)' | 'Transit'>('Branch I (Alki Beach)');
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const urlRole = params.get('role');
+    if (urlRole === 'responder') {
+      setRole('responder');
+    } else if (urlRole === 'volunteer') {
+      setRole('volunteer');
+    } else {
+      setRole('participant');
+    }
+  }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,12 +46,20 @@ export const LegalGatekeeper: React.FC<LegalGatekeeperProps> = ({ onAccept }) =>
 
     // Play alert sound to confirm Web Audio permissions on interaction
     playTacticalAlert('single_beep');
-    onAccept(tier, name.trim(), phone.trim(), tier === 'tier_2' ? roleType : 'general', branch);
+
+    let tier: 'tier_1' | 'tier_2_vol' | 'tier_2_resp' = 'tier_1';
+    if (role === 'volunteer') {
+      tier = 'tier_2_vol';
+    } else if (role === 'responder') {
+      tier = 'tier_2_resp';
+    }
+
+    onAccept(tier, name.trim(), phone.trim(), role === 'responder' ? roleType : 'general', branch);
   };
 
   return (
     <div className="fixed inset-0 z-50 bg-black flex items-center justify-center p-3 overflow-y-auto">
-      <CanvaGlassPanel className="w-full max-w-lg border border-zinc-800 bg-zinc-950 shadow-2xl p-4 md:p-5 rounded-xl flex flex-col gap-3.5 my-auto">
+      <CanvaGlassPanel className="w-full max-w-lg border border-zinc-800 bg-zinc-950 shadow-2xl p-4 md:p-5 rounded-xl flex flex-col gap-3.5 my-auto text-zinc-100">
         {/* Branding header */}
         <div className="text-center">
           <h1 className="text-amber-500 font-extrabold tracking-widest text-lg md:text-xl uppercase">
@@ -86,47 +106,16 @@ export const LegalGatekeeper: React.FC<LegalGatekeeperProps> = ({ onAccept }) =>
             </span>
           </label>
 
-          {/* Tier Selection */}
-          <div className="flex flex-col gap-1.5">
-            <span className="text-zinc-400 text-[11px] font-bold uppercase tracking-wider">
-              Select Operational Tier
-            </span>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setTier('tier_1')}
-                className={`py-2 px-3 rounded-lg font-bold text-xs uppercase tracking-wider border transition-all active:scale-95 ${
-                  tier === 'tier_1'
-                    ? 'bg-zinc-900 border-amber-500 text-amber-400 shadow-sm'
-                    : 'bg-black border-zinc-850 text-zinc-500 hover:text-zinc-300'
-                }`}
-              >
-                Tier I: Participant
-              </button>
-              <button
-                type="button"
-                onClick={() => setTier('tier_2')}
-                className={`py-2 px-3 rounded-lg font-bold text-xs uppercase tracking-wider border transition-all active:scale-95 ${
-                  tier === 'tier_2'
-                    ? 'bg-zinc-900 border-amber-500 text-amber-400 shadow-sm'
-                    : 'bg-black border-zinc-850 text-zinc-500 hover:text-zinc-300'
-                }`}
-              >
-                Tier II: Responder
-              </button>
-            </div>
-          </div>
-
           {/* Conditional Tier Fields */}
           <div className="flex flex-col gap-2.5">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               <div>
                 <label className="text-zinc-400 text-[10px] font-bold uppercase tracking-wider block mb-1">
-                  {tier === 'tier_2' ? 'Responder Name / Call Sign' : 'Canoe Name / ID'}
+                  {role === 'responder' ? 'Responder Name / Call Sign' : role === 'volunteer' ? 'Volunteer Name' : 'Participant Name / ID'}
                 </label>
                 <input
                   type="text"
-                  placeholder={tier === 'tier_2' ? 'Medical 1' : 'Canoe Raven'}
+                  placeholder={role === 'responder' ? 'Medical 1' : role === 'volunteer' ? 'Support Staff' : 'Participant 102'}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="w-full text-xs font-bold p-2.5 bg-black border border-zinc-850 focus:border-amber-500 focus:outline-none rounded-lg text-white"
@@ -146,7 +135,7 @@ export const LegalGatekeeper: React.FC<LegalGatekeeperProps> = ({ onAccept }) =>
               </div>
             </div>
 
-            {tier === 'tier_2' && (
+            {role === 'responder' && (
               <div>
                 <label className="text-zinc-400 text-[10px] font-bold uppercase tracking-wider block mb-1">
                   Responder Specialty

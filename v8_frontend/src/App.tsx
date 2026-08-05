@@ -24,7 +24,6 @@ import {
   MessageSquare,
   Users,
   Kanban,
-  Anchor,
   CloudLightning,
   Map,
   Siren
@@ -156,12 +155,12 @@ const SIDEBAR_TREE_NODES: MenuNode[] = [
             description: 'Ad-hoc SMS & emergency pager'
           },
           {
-            id: 'canoe-landing-node',
-            name: 'TEAM ALERTS',
+            id: 'participant-portal-node',
+            name: 'SAFETY PORTAL',
             type: 'module',
-            moduleId: 'canoe-landing',
-            icon: Anchor,
-            description: 'Auxiliary field safety and communication portal'
+            moduleId: 'participant-portal',
+            icon: Shield,
+            description: 'Auxiliary participant and responder portals'
           }
         ]
       },
@@ -229,7 +228,7 @@ const SIDEBAR_TREE_NODES: MenuNode[] = [
   }
 ];
 
-import CanoeLandingContainer from './modules/CanoeLanding/CanoeLandingContainer';
+const ParticipantPortalContainer = React.lazy(() => import('./modules/ParticipantPortal/ParticipantPortalContainer'));
 
 // ---------------------------------------------------------
 // APP COMPONENT
@@ -243,7 +242,7 @@ const App: React.FC = () => {
   
   // Active/Configured Modules
   const [activeModuleIds, setActiveModuleIds] = useState<string[]>([
-    'resource-center', 'mission-builder', 'active-incident', 'dashboard', 'contact-manager', 'logistics-facilities', 'messaging-center', 'tactical-teams', 'tactical-matrix', 'ics-resources', 'canoe-landing', 'weather-hazards', 'tactical-dispatch'
+    'resource-center', 'mission-builder', 'active-incident', 'dashboard', 'contact-manager', 'logistics-facilities', 'messaging-center', 'tactical-teams', 'tactical-matrix', 'ics-resources', 'participant-portal', 'weather-hazards', 'tactical-dispatch'
   ]);
   const [activeModule, setActiveModule] = useState<ModuleDefinition | null>(null);
   const [systemTime, setSystemTime] = useState<string>('');
@@ -251,24 +250,24 @@ const App: React.FC = () => {
   useEffect(() => {
     // 1. Direct safety portal bypass check
     const params = new URLSearchParams(window.location.search);
-    const isCanoeQuery = params.get('module') === 'canoe-landing';
-    const isCanoeRoleQuery = params.get('role') === 'participant' || params.get('role') === 'responder';
+    const isPortalQuery = params.get('module') === 'participant-portal';
+    const isPortalRoleQuery = params.get('role') === 'participant' || params.get('role') === 'responder' || params.get('role') === 'volunteer';
     const isEocOverride = params.get('eoc') === 'true' || params.get('ic') === 'true';
-    const savedProfileRaw = localStorage.getItem('cem_canoe_user_profile');
+    const savedProfileRaw = localStorage.getItem('cem_safety_user_profile');
     
-    let isSavedCanoePortal = false;
+    let isSavedPortal = false;
     if (savedProfileRaw && !isEocOverride) {
       try {
         const parsed = JSON.parse(savedProfileRaw);
-        // Only Participant (tier_1) and Responder (tier_2) bypass the main EOC app.
-        // Command/IC (tier_3) stays in the main Command Cockpit/EOC system.
-        if (parsed.tier === 'tier_1' || parsed.tier === 'tier_2') {
-          isSavedCanoePortal = true;
+        // Only Participant (tier_1), Volunteer (tier_2_vol), and Responder (tier_2_resp) bypass the main EOC app.
+        // Admin/IC (tier_3) stays in the main Command Console/EOC system.
+        if (parsed.tier === 'tier_1' || parsed.tier === 'tier_2_vol' || parsed.tier === 'tier_2_resp') {
+          isSavedPortal = true;
         }
       } catch {}
     }
 
-    if ((isCanoeQuery || isCanoeRoleQuery || isSavedCanoePortal) && !isEocOverride) {
+    if ((isPortalQuery || isPortalRoleQuery || isSavedPortal) && !isEocOverride) {
       setIsCanoePortalOnly(true);
     }
 
@@ -313,7 +312,7 @@ const App: React.FC = () => {
     if (activeRegistry.length > 0) {
       const params = new URLSearchParams(window.location.search);
       const isIC = params.get('ic') === 'true';
-      const isCanoe = params.get('module') === 'canoe-landing';
+      const isCanoe = params.get('module') === 'participant-portal';
 
       const requestedModuleId = params.get('module');
       if (requestedModuleId) {
@@ -328,7 +327,7 @@ const App: React.FC = () => {
       }
 
       if (isIC || isCanoe) {
-        const canoe = activeRegistry.find(m => m.id === 'canoe-landing');
+        const canoe = activeRegistry.find(m => m.id === 'participant-portal');
         if (canoe) {
           setActiveModule(canoe);
           return;
@@ -559,7 +558,7 @@ const App: React.FC = () => {
   if (isCanoePortalOnly) {
     return (
       <Suspense fallback={<div className="min-h-screen bg-black flex items-center justify-center text-zinc-400 font-mono font-black uppercase text-sm tracking-wider">Initializing Safety Portal...</div>}>
-        <CanoeLandingContainer />
+        <ParticipantPortalContainer />
       </Suspense>
     );
   }
