@@ -20,12 +20,10 @@ export const ParticipantPortalContainer: React.FC = () => {
 
   // Load acceptance state on mount
   useEffect(() => {
-    // Check if the URL has an IC bypass query (e.g., ?ic=true) or if Command is saved
+    // Check if the URL has an IC bypass query (e.g., ?ic=true) or mobile testing parameters
     const params = new URLSearchParams(window.location.search);
     const isICQuery = params.get('ic') === 'true';
-
-    const savedUla = localStorage.getItem('cem_safety_ula_accepted');
-    const savedProfile = localStorage.getItem('cem_safety_user_profile');
+    const mobileParam = params.get('mobile') || params.get('role');
 
     if (isICQuery) {
       setUlaAccepted(true);
@@ -38,6 +36,54 @@ export const ParticipantPortalContainer: React.FC = () => {
       });
       return;
     }
+
+    if (mobileParam) {
+      setUlaAccepted(true);
+      if (mobileParam === 'volunteer') {
+        setUserProfile({
+          tier: 'tier_2_vol',
+          name: 'Support Volunteer Staff',
+          phone: '206-555-0199',
+          roleType: 'volunteer',
+          timestamp: Date.now(),
+          currentBranch: 'Branch I (Alki Beach)',
+          resourceStatus: 'ASSIGNED'
+        });
+      } else if (mobileParam === 'responder') {
+        setUserProfile({
+          tier: 'tier_2_resp',
+          name: 'Event Responder Unit',
+          phone: '206-555-0199',
+          roleType: 'medical',
+          timestamp: Date.now(),
+          currentBranch: 'Branch I (Alki Beach)',
+          resourceStatus: 'STAGING'
+        });
+      } else if (mobileParam === 'first-responder') {
+        setUserProfile({
+          tier: 'tier_2_resp',
+          name: 'First Responder Command Unit',
+          phone: '911-TACTICAL',
+          roleType: 'first_responder',
+          timestamp: Date.now(),
+          currentBranch: 'Branch I (Alki Beach)',
+          resourceStatus: 'STAGING'
+        });
+      } else {
+        setUserProfile({
+          tier: 'tier_1',
+          name: 'Participant 101',
+          phone: '206-555-0122',
+          roleType: 'participant',
+          timestamp: Date.now(),
+          currentBranch: 'Branch I (Alki Beach)'
+        });
+      }
+      return;
+    }
+
+    const savedUla = localStorage.getItem('cem_safety_ula_accepted');
+    const savedProfile = localStorage.getItem('cem_safety_user_profile');
 
     if (savedUla === 'true' && savedProfile) {
       try {

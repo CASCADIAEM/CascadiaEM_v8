@@ -50,16 +50,19 @@ export const ParticipantPortal: React.FC<ParticipantPortalProps> = ({ name, phon
       }
 
       if (key === CANOE_STORAGE_KEYS.ALERT && data) {
+        if (data.targetGroup && data.targetGroup !== 'all' && data.targetGroup !== 'participant') {
+          return;
+        }
         setGlobalAlert(data);
-        // Play distinct alarms based on severity to attract user attention
+        const cleanMsg = (data.message || '').replace(/^\[[^\]]+\]\s*/, '');
         if (data.severity === 'red') {
           playTacticalAlert('dual_siren');
-          setBulletins(prev => [`🚨 RED EMERGENCY ALERT: ${data.message}`, ...prev]);
+          setBulletins(prev => [`🚨 RED EMERGENCY ALERT: ${cleanMsg}`, ...prev]);
         } else if (data.severity === 'yellow') {
           playTacticalAlert('single_beep');
-          setBulletins(prev => [`⚠️ ADVISORY ALERT: ${data.message}`, ...prev]);
+          setBulletins(prev => [`⚠️ ADVISORY ALERT: ${cleanMsg}`, ...prev]);
         } else {
-          setBulletins(prev => [`ℹ️ UPDATE: ${data.message}`, ...prev]);
+          setBulletins(prev => [`ℹ️ UPDATE: ${cleanMsg}`, ...prev]);
         }
       }
     };
@@ -74,18 +77,21 @@ export const ParticipantPortal: React.FC<ParticipantPortalProps> = ({ name, phon
 
   // UI styling based on current alarm state
   let cardHighlight: 'none' | 'yellow' | 'red' | 'amber-heavy' | 'red-heavy' = 'none';
-  let bannerText = 'STATUS: STANDBY';
+  let bannerText = '🟢 SYSTEM STEADY STATE';
+  let headingTitle = 'GREEN BROADCAST (STEADY STATE)';
   let Icon = ShieldCheck;
-  let statusColor = 'text-emerald-500';
+  let statusColor = 'text-emerald-400';
 
   if (globalAlert.severity === 'yellow') {
     cardHighlight = 'amber-heavy';
     bannerText = '⚠️ ACTIVE FIELD ADVISORY';
+    headingTitle = 'YELLOW ADVISORY BROADCAST';
     Icon = CloudLightning;
     statusColor = 'text-amber-500';
   } else if (globalAlert.severity === 'red') {
     cardHighlight = 'red-heavy';
     bannerText = '🚨 IMMEDIATE CRITICAL EMERGENCY';
+    headingTitle = 'RED CRITICAL EMERGENCY BROADCAST';
     Icon = ShieldAlert;
     statusColor = 'text-red-500 animate-pulse';
   }
@@ -120,10 +126,10 @@ export const ParticipantPortal: React.FC<ParticipantPortalProps> = ({ name, phon
         <Icon className={`h-24 w-24 md:h-32 md:w-32 ${statusColor}`} />
         <div className="w-full">
           <h2 className={`text-xl md:text-3xl font-black uppercase tracking-widest ${statusColor} mb-2`}>
-            {globalAlert.severity === 'none' ? 'NORMAL ENVIRONMENT' : globalAlert.severity.toUpperCase() + ' BROADCAST'}
+            {headingTitle}
           </h2>
           <p className="text-white text-base md:text-2xl font-black font-mono leading-relaxed bg-black border-2 border-zinc-900 p-5 rounded-xl max-w-xl mx-auto shadow-md">
-            {globalAlert.message}
+            {globalAlert.message.replace(/^\[[^\]]+\]\s*/, '')}
           </p>
         </div>
       </CanvaGlassPanel>

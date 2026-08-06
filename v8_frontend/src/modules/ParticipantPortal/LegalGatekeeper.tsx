@@ -23,8 +23,8 @@ export const LegalGatekeeper: React.FC<LegalGatekeeperProps> = ({ onAccept }) =>
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const urlRole = params.get('role');
-    if (urlRole === 'responder') {
+    const urlRole = params.get('role') || params.get('mobile');
+    if (urlRole === 'responder' || urlRole === 'first-responder') {
       setRole('responder');
     } else if (urlRole === 'volunteer') {
       setRole('volunteer');

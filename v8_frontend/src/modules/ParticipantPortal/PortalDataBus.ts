@@ -32,8 +32,9 @@ export interface Incident {
 
 export interface GlobalAlert {
   message: string;
-  severity: 'none' | 'yellow' | 'red';
+  severity: 'none' | 'green' | 'yellow' | 'red';
   timestamp: number;
+  targetGroup?: 'all' | 'participant' | 'volunteer' | 'responder' | 'first-responder';
 }
 
 // ==========================================

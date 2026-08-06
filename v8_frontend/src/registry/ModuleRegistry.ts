@@ -138,11 +138,19 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
     category: 'core'
   },
   {
+    id: 'team-alerts',
+    name: 'Team Alerts',
+    icon: Siren,
+    description: 'Single-page field team messaging console with 4 group sections (Participants, Volunteers, Responders, First Responders) & Linked vs Decoupled app broadcasting.',
+    component: React.lazy(() => import('../modules/TeamAlertsManager')),
+    category: 'comms'
+  },
+  {
     id: 'participant-portal',
-    name: 'Safety Portal',
+    name: 'Field Mobile Gateways',
     icon: Shield,
-    description: 'Auxiliary participant and responder portals, real-time safety alerts, active unit assignments, and branch communications.',
+    description: 'URL-driven mobile access testing portals (?mobile=participant, ?mobile=volunteer, ?mobile=responder, ?mobile=first-responder).',
     component: React.lazy(() => import('../modules/ParticipantPortal/ParticipantPortalContainer')),
-    category: 'tactical'
+    category: 'comms'
   }
 ];

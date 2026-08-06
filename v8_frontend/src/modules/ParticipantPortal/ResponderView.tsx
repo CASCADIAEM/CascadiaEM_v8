@@ -97,6 +97,10 @@ export const ResponderPortal: React.FC<ResponderPortalProps> = ({
         }
       } else if (key === CANOE_STORAGE_KEYS.ALERT) {
         const latest = fetchStoredState<GlobalAlert>(CANOE_STORAGE_KEYS.ALERT, { message: '', severity: 'none', timestamp: 0 });
+        const myGroup = roleType === 'first_responder' ? 'first-responder' : 'responder';
+        if (latest.targetGroup && latest.targetGroup !== 'all' && latest.targetGroup !== myGroup) {
+          return;
+        }
         setGlobalAlert(latest);
         if (latest.severity !== 'none') {
           playTacticalAlert(latest.severity === 'red' ? 'dual_siren' : 'single_beep');
@@ -110,7 +114,7 @@ export const ResponderPortal: React.FC<ResponderPortalProps> = ({
       window.removeEventListener('storage', syncState);
       window.removeEventListener('cem_state_sync' as any, syncState);
     };
-  }, [me.activeIncidentId]);
+  }, [me.activeIncidentId, roleType]);
 
   // Update our state and broadcast back to the IC
   const updateMyStatus = (newStatus: ResponderUnit['status'], optionalNotes = '') => {
@@ -173,11 +177,11 @@ export const ResponderPortal: React.FC<ResponderPortalProps> = ({
           <div className="flex items-center gap-2">
             <Activity className="h-5 w-5 text-amber-500 animate-pulse" />
             <span className="text-xs md:text-sm font-black uppercase tracking-widest text-zinc-300">
-              RESPONDER PORTAL - TIER II
+              {roleType === 'first_responder' ? 'FIRST RESPONDER COMMAND PORTAL' : 'RESPONDER PORTAL - TIER II'}
             </span>
           </div>
           <span className="text-xs font-black text-zinc-400 uppercase tracking-widest border border-zinc-800 px-2 py-0.5 rounded bg-zinc-900">
-            {me.role.toUpperCase()} SUPPORT
+            {roleType === 'first_responder' ? 'FIRST RESPONDER COMMAND UNIT' : `${me.role.toUpperCase()} SUPPORT`}
           </span>
         </div>
         {/* At-a-glance Registration display */}
@@ -209,37 +213,39 @@ export const ResponderPortal: React.FC<ResponderPortalProps> = ({
           </div>
           <div>
             <label className="text-zinc-500 text-[10px] font-black uppercase tracking-wider block mb-1">
-              Operational Status (NIMS)
+              Resource Operational Status
             </label>
             <select
               value={me.resourceStatus || 'STAGING'}
               onChange={(e) => updateMyBranchAndStatus(me.currentBranch, e.target.value as any)}
               className="bg-black border-2 border-zinc-900 focus:border-amber-500 text-zinc-100 rounded-lg p-3 text-xs md:text-sm font-bold w-full focus:outline-none transition-colors"
             >
-              <option value="STAGING">🟢 STAGING (Ready / On Standby)</option>
-              <option value="IN_TRANSIT">🟡 IN_TRANSIT (Mobilizing / En Route)</option>
-              <option value="ASSIGNED">🔵 ASSIGNED (Engaged in Mission / Tasked)</option>
+              <option value="STAGING">STAGING (Ready in Field)</option>
+              <option value="IN_TRANSIT">IN TRANSIT (En Route)</option>
+              <option value="ASSIGNED">ASSIGNED (On Mission)</option>
             </select>
           </div>
         </div>
       </div>
 
-      {/* Global Command Broadcast Alert Banner - MAX LEGIBILITY FOR TABLET */}
-      {globalAlert.severity !== 'none' && (
-        <div className={`p-5 md:p-8 rounded-2xl border-4 flex items-start gap-4 shadow-xl ${
+      {/* Global Command Broadcast Alert Banner */}
+      {globalAlert.message && (
+        <div className={`p-4 border-2 rounded-2xl flex items-center gap-4 ${
           globalAlert.severity === 'red' 
-            ? 'bg-red-950/60 border-red-500 text-red-100 animate-pulse shadow-[0_0_30px_rgba(239,68,68,0.25)]' 
-            : 'bg-amber-950/50 border-amber-500 text-amber-100'
+            ? 'bg-red-950/80 border-red-500 text-red-100' 
+            : globalAlert.severity === 'yellow'
+            ? 'bg-amber-950/80 border-amber-500 text-amber-100'
+            : 'bg-emerald-950/40 border-emerald-500/50 text-emerald-100'
         }`}>
-          <div className="flex-shrink-0 mt-1">
-            <AlertTriangle className={`h-8 w-8 md:h-12 md:w-12 ${globalAlert.severity === 'red' ? 'text-red-400' : 'text-amber-400 animate-bounce'}`} />
-          </div>
-          <div className="flex-1 leading-relaxed">
-            <span className="font-black uppercase tracking-widest block text-xs md:text-base opacity-90 mb-1.5">
-              {globalAlert.severity === 'red' ? '🚨 CRITICAL COMMAND BROADCAST' : '⚠️ COMMAND FIELD ADVISORY'}
+          <AlertTriangle className={`h-8 w-8 shrink-0 ${
+            globalAlert.severity === 'red' ? 'text-red-400 animate-pulse' : globalAlert.severity === 'yellow' ? 'text-amber-400' : 'text-emerald-400'
+          }`} />
+          <div className="flex-1">
+            <span className="text-[10px] font-black uppercase tracking-widest block opacity-80 mb-0.5">
+              {globalAlert.severity === 'red' ? 'RED CRITICAL EMERGENCY' : globalAlert.severity === 'yellow' ? 'YELLOW FIELD ADVISORY' : 'GREEN STEADY STATE BROADCAST'}
             </span>
             <span className="text-base md:text-2xl font-black font-mono block">
-              {globalAlert.message}
+              {globalAlert.message.replace(/^\[[^\]]+\]\s*/, '')}
             </span>
           </div>
         </div>

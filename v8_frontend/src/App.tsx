@@ -150,6 +150,14 @@ const SIDEBAR_TREE_NODES: MenuNode[] = [
         type: 'folder',
         children: [
           {
+            id: 'team-alerts-node',
+            name: 'TEAM ALERTS',
+            type: 'module',
+            moduleId: 'team-alerts',
+            icon: Siren,
+            description: 'Single-page 4-group field messaging & broadcast console'
+          },
+          {
             id: 'messaging-center-node',
             name: 'MESSAGE CENTER',
             type: 'module',
@@ -159,11 +167,11 @@ const SIDEBAR_TREE_NODES: MenuNode[] = [
           },
           {
             id: 'participant-portal-node',
-            name: 'SAFETY PORTAL',
+            name: 'FIELD ACCESS TESTING',
             type: 'module',
             moduleId: 'participant-portal',
             icon: Shield,
-            description: 'Auxiliary participant and responder portals'
+            description: 'Mobile URL testing access points'
           }
         ]
       },
@@ -275,7 +283,7 @@ const App: React.FC = () => {
   
   // Active/Configured Modules
   const [activeModuleIds, setActiveModuleIds] = useState<string[]>([
-    'resource-center', 'mission-builder', 'active-incident', 'dashboard', 'contact-manager', 'logistics-facilities', 'messaging-center', 'tactical-teams', 'tactical-matrix', 'ics-resources', 'participant-portal', 'weather-hazards', 'tactical-dispatch'
+    'resource-center', 'mission-builder', 'active-incident', 'dashboard', 'contact-manager', 'logistics-facilities', 'messaging-center', 'team-alerts', 'tactical-teams', 'tactical-matrix', 'ics-resources', 'participant-portal', 'weather-hazards', 'tactical-dispatch'
   ]);
   const [activeModule, setActiveModule] = useState<ModuleDefinition | null>(null);
   const [systemTime, setSystemTime] = useState<string>('');
@@ -283,8 +291,9 @@ const App: React.FC = () => {
   useEffect(() => {
     // 1. Direct safety portal bypass check
     const params = new URLSearchParams(window.location.search);
-    const isPortalQuery = params.get('module') === 'participant-portal';
+    const isPortalQuery = params.get('module') === 'participant-portal' || params.get('module') === 'team-alerts';
     const isPortalRoleQuery = params.get('role') === 'participant' || params.get('role') === 'responder' || params.get('role') === 'volunteer';
+    const isMobileQuery = params.get('mobile') === 'participant' || params.get('mobile') === 'volunteer' || params.get('mobile') === 'responder' || params.get('mobile') === 'first-responder';
     const isEocOverride = params.get('eoc') === 'true' || params.get('ic') === 'true';
     const savedProfileRaw = localStorage.getItem('cem_safety_user_profile');
     
@@ -300,7 +309,7 @@ const App: React.FC = () => {
       } catch {}
     }
 
-    if ((isPortalQuery || isPortalRoleQuery || isSavedPortal) && !isEocOverride) {
+    if ((isPortalQuery || isPortalRoleQuery || isMobileQuery || isSavedPortal) && !isEocOverride) {
       setIsCanoePortalOnly(true);
     }
 
