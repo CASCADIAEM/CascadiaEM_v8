@@ -146,6 +146,22 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
     category: 'core'
   },
   {
+    id: 'emergency-alert-pwa',
+    name: 'Alert PWA Receiver',
+    icon: Siren,
+    description: 'Standalone PWA Emergency Alert receiver with ISO 22322 structure, audio alarms, and Web Push notifications.',
+    component: React.lazy(() => import('../modules/AlertModule/AlertPwaReceiver').then(m => ({ default: m.AlertPwaReceiver }))),
+    category: 'comms'
+  },
+  {
+    id: 'alert-commander-console',
+    name: 'Alert Command Console',
+    icon: Siren,
+    description: 'Watch Commander Emergency Alert drafting, approval, ISO 22322 validation, and HSEEP exercise broadcaster.',
+    component: React.lazy(() => import('../modules/AlertModule/AlertCommanderConsole').then(m => ({ default: m.AlertCommanderConsole }))),
+    category: 'comms'
+  },
+  {
     id: 'team-alerts',
     name: 'Team Alerts',
     icon: Siren,

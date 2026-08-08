@@ -150,6 +150,22 @@ const SIDEBAR_TREE_NODES: MenuNode[] = [
         type: 'folder',
         children: [
           {
+            id: 'alert-commander-console-node',
+            name: 'ALERT COMMAND CONSOLE',
+            type: 'module',
+            moduleId: 'alert-commander-console',
+            icon: Siren,
+            description: 'Watch Commander ISO 22322 approval & exercise broadcaster'
+          },
+          {
+            id: 'emergency-alert-pwa-node',
+            name: 'PUBLIC ALERT PWA',
+            type: 'module',
+            moduleId: 'emergency-alert-pwa',
+            icon: Siren,
+            description: 'Standalone PWA Public Alert receiver'
+          },
+          {
             id: 'team-alerts-node',
             name: 'TEAM ALERTS',
             type: 'module',
