@@ -866,6 +866,21 @@ const IncidentMap: React.FC = () => {
 
         {/* Tactical Actions bar */}
         <div className="flex items-center gap-3 flex-wrap md:flex-nowrap">
+          <button
+            onClick={() => {
+              synthService.playDropletSound();
+              dataBus.broadcast({
+                type: 'SYSTEM',
+                origin: 'TACTICAL_MAP',
+                severity: 'low',
+                payload: { moduleId: 'gis-cop-suite', message: 'User launched GIS COP Suite' }
+              });
+            }}
+            className="px-3.5 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-cyan-950/80 border border-cyan-700/80 text-cyan-400 hover:bg-cyan-900 hover:text-white transition-all shadow-lg flex items-center gap-2"
+          >
+            <Compass className="w-4 h-4 text-cyan-400 animate-pulse" /> Launch GIS COP Suite
+          </button>
+
           {/* Column Visibility Toggles */}
           <div className="flex items-center gap-2 border border-zinc-800 bg-zinc-950/40 p-1 rounded-xl">
             <button

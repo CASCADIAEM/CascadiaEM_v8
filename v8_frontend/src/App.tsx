@@ -212,6 +212,14 @@ const SIDEBAR_TREE_NODES: MenuNode[] = [
             description: 'Interactive Leaflet GIS Command Center'
           },
           {
+            id: 'gis-cop-suite-node',
+            name: 'GIS COP SUITE',
+            type: 'module',
+            moduleId: 'gis-cop-suite',
+            icon: Map,
+            description: 'Master Canvas GIS suite with KML, Pacific wrapping & ICS-201 export'
+          },
+          {
             id: 'tactical-matrix-node',
             name: 'COMMAND MATRIX',
             type: 'module',

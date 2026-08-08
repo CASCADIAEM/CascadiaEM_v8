@@ -58,6 +58,14 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
     category: 'tactical'
   },
   {
+    id: 'gis-cop-suite',
+    name: 'GIS COP Suite',
+    icon: Map,
+    description: 'Standalone GIS & Master Canvas suite with Pacific wrapping, KML overlays, vector drawing, address search, and ICS-201 map snapshotting.',
+    component: React.lazy(() => import('../modules/GisModule/GisModule').then(m => ({ default: m.GisModule }))),
+    category: 'tactical'
+  },
+  {
     id: 'tactical-teams',
     name: 'Teams Manager',
     icon: Users,
