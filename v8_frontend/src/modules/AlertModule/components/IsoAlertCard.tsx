@@ -10,7 +10,7 @@ export interface IsoAlertData {
   id: string;
   authority: string;
   hazardTitle: string;
-  category: 'WILDFIRE' | 'TSUNAMI' | 'EARTHQUAKE' | 'FLOOD' | 'HAZMAT' | 'WEATHER' | 'GENERAL';
+  category: 'ADVISORY_ONLY' | 'WILDFIRE' | 'TSUNAMI' | 'EARTHQUAKE' | 'FLOOD' | 'HAZMAT' | 'WEATHER' | 'GENERAL';
   affectedZone: string;
   protectiveAction: string;
   nextUpdate: string;
@@ -47,6 +47,8 @@ export const IsoAlertCard: React.FC<IsoAlertCardProps> = ({ alert, clientLogo = 
 
   const getCategoryIcon = () => {
     switch (alert.category) {
+      case 'ADVISORY_ONLY':
+        return <Info className="w-5 h-5 text-blue-400 animate-pulse" />;
       case 'WILDFIRE':
         return <Flame className="w-5 h-5 text-amber-500" />;
       case 'TSUNAMI':

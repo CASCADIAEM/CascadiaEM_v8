@@ -844,6 +844,45 @@ const MessagingCenter: React.FC = () => {
                 </div>
               )}
 
+              {/* Ready / Set / Go Evacuation Level Controls */}
+              <div className="space-y-1 bg-zinc-900/60 p-2.5 rounded-xl border border-zinc-800">
+                <span className="text-[9px] font-extrabold uppercase text-amber-400 tracking-wider block">
+                  EVACUATION LEVEL CONTROLS (READY / SET / GO)
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const prefix = '🟢 EVACUATION LEVEL 1 - READY: PREPARE GO-KIT & STAY INFORMED. ';
+                      setBody(body.startsWith(prefix) ? body : prefix + body);
+                    }}
+                    className="bg-emerald-950/80 border border-emerald-700 hover:bg-emerald-900 text-emerald-300 text-[9px] font-black px-2.5 py-1 rounded-lg flex items-center gap-1 transition"
+                  >
+                    🟢 Level 1 (Ready)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const prefix = '🟠 EVACUATION LEVEL 2 - SET: BE READY TO LEAVE IMMEDIATELY. ';
+                      setBody(body.startsWith(prefix) ? body : prefix + body);
+                    }}
+                    className="bg-amber-950/80 border border-amber-700 hover:bg-amber-900 text-amber-300 text-[9px] font-black px-2.5 py-1 rounded-lg flex items-center gap-1 transition"
+                  >
+                    🟠 Level 2 (Set)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const prefix = '🔴 EVACUATION LEVEL 3 - GO NOW: MANDATORY IMMEDIATE EVACUATION. ';
+                      setBody(body.startsWith(prefix) ? body : prefix + body);
+                    }}
+                    className="bg-red-950/80 border border-red-700 hover:bg-red-900 text-red-300 text-[9px] font-black px-2.5 py-1 rounded-lg flex items-center gap-1 transition"
+                  >
+                    🔴 Level 3 (Go Now)
+                  </button>
+                </div>
+              </div>
+
               {/* Message Body */}
               <div className="space-y-1">
                 <div className="flex items-center justify-between">

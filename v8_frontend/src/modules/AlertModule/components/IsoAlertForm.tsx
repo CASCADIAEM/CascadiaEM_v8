@@ -3,8 +3,9 @@
 // -------------------------------------------------------------
 
 import React, { useState } from 'react';
-import { Send, FileText, AlertTriangle, Shield, Flame, Radio, Droplets, ChevronDown, ChevronUp, Lock } from 'lucide-react';
+import { Send, FileText, Lock } from 'lucide-react';
 import { formatAlertTimestamp, type IsoAlertData } from './IsoAlertCard';
+import { DrillTemplatesAccordion } from './DrillTemplatesAccordion';
 
 interface IsoAlertFormProps {
   onSubmitDraft: (alert: IsoAlertData) => void;
@@ -13,7 +14,7 @@ interface IsoAlertFormProps {
 
 export const IsoAlertForm: React.FC<IsoAlertFormProps> = ({ onSubmitDraft, isSimulation }) => {
   // Steady State Safe Defaults (TEST MESSAGE by default)
-  const [authority, setAuthority] = useState('CASCADIA EMERGENCY MANAGEMENT (STEADY STATE)');
+  const [authority, setAuthority] = useState('CASCADIA EMERGENCY MANAGEMENT');
   const [hazardTitle, setHazardTitle] = useState('TEST MESSAGE');
   const [category, setCategory] = useState<IsoAlertData['category']>('GENERAL');
   const [affectedZone, setAffectedZone] = useState('LOCAL TEST ZONE');
@@ -22,8 +23,41 @@ export const IsoAlertForm: React.FC<IsoAlertFormProps> = ({ onSubmitDraft, isSim
   const [severity, setSeverity] = useState<IsoAlertData['severity']>('ADVISORY');
   const [evacuationLevel, setEvacuationLevel] = useState<IsoAlertData['evacuationLevel']>(null);
 
-  // Training & Drill Templates collapsed by default
-  const [showDrillTemplates, setShowDrillTemplates] = useState(false);
+  // Dynamic category change handler
+  const handleCategoryChange = (newCat: IsoAlertData['category']) => {
+    setCategory(newCat);
+    if (newCat === 'ADVISORY_ONLY') {
+      setHazardTitle('PUBLIC INFORMATIONAL ADVISORY');
+      setProtectiveAction('INFORMATION ONLY. NO PROTECTIVE ACTION IS REQUIRED AT THIS TIME.');
+      setNextUpdate('AS CONDITIONS WARRANT');
+      setSeverity('ADVISORY');
+      setEvacuationLevel(null);
+    } else if (newCat === 'WILDFIRE') {
+      if (hazardTitle === 'TEST MESSAGE') setHazardTitle('WILDLAND FIRE EVACUATION WARNING');
+      if (nextUpdate === 'ROUTINE TEST ONLY') setNextUpdate('15 MINUTES OR AS CONDITIONS WARRANT');
+      if (severity === 'ADVISORY') setSeverity('SEVERE');
+      if (evacuationLevel === null) setEvacuationLevel('LEVEL_2_SET');
+    } else if (newCat === 'FLOOD') {
+      if (hazardTitle === 'TEST MESSAGE') setHazardTitle('RIVERINE FLASH FLOOD WARNING');
+      if (nextUpdate === 'ROUTINE TEST ONLY') setNextUpdate('1 HOUR');
+      if (severity === 'ADVISORY') setSeverity('SEVERE');
+      if (evacuationLevel === null) setEvacuationLevel('LEVEL_2_SET');
+    } else if (newCat === 'EARTHQUAKE') {
+      if (hazardTitle === 'TEST MESSAGE') setHazardTitle('EARTHQUAKE WARNING');
+      if (nextUpdate === 'ROUTINE TEST ONLY') setNextUpdate('30 MINUTES');
+      if (severity === 'ADVISORY') setSeverity('EXTREME');
+    } else if (newCat === 'TSUNAMI') {
+      if (hazardTitle === 'TEST MESSAGE') setHazardTitle('TSUNAMI WARNING');
+      if (nextUpdate === 'ROUTINE TEST ONLY') setNextUpdate('20 MINUTES');
+      if (severity === 'ADVISORY') setSeverity('EXTREME');
+      if (evacuationLevel === null) setEvacuationLevel('LEVEL_3_GO');
+    } else if (newCat === 'GENERAL') {
+      setHazardTitle('TEST MESSAGE');
+      setNextUpdate('ROUTINE TEST ONLY');
+      setSeverity('ADVISORY');
+      setEvacuationLevel(null);
+    }
+  };
 
   // Drill & Exercise Template Switcher
   const applyTemplate = (templateType: 'TEST' | 'WILDFIRE_GO' | 'EARTHQUAKE' | 'TSUNAMI' | 'FLOOD' | 'HAZMAT') => {
@@ -89,14 +123,15 @@ export const IsoAlertForm: React.FC<IsoAlertFormProps> = ({ onSubmitDraft, isSim
     e.preventDefault();
     if (!hazardTitle || !affectedZone || !protectiveAction) return;
 
+    // Clean user inputs without hardcoded prefixing
     const draftAlert: IsoAlertData = {
       id: `alert_draft_${Date.now()}`,
       authority,
-      hazardTitle: isSimulation ? `[EXERCISE] ${hazardTitle}` : hazardTitle,
+      hazardTitle: hazardTitle.trim(),
       category,
-      affectedZone,
-      protectiveAction: isSimulation ? `*** EXERCISE *** ${protectiveAction}` : protectiveAction,
-      nextUpdate,
+      affectedZone: affectedZone.trim(),
+      protectiveAction: protectiveAction.trim(),
+      nextUpdate: nextUpdate.trim(),
       severity,
       timestamp: formatAlertTimestamp(new Date()),
       isSimulation,
@@ -117,64 +152,8 @@ export const IsoAlertForm: React.FC<IsoAlertFormProps> = ({ onSubmitDraft, isSim
         </span>
       </div>
 
-      {/* Hidden Training & Drill Templates Accordion */}
-      <div className="space-y-1.5 bg-black/30 rounded-xl border border-slate-800 overflow-hidden">
-        <button
-          type="button"
-          onClick={() => setShowDrillTemplates(!showDrillTemplates)}
-          className="w-full p-2.5 flex justify-between items-center text-[9px] font-mono font-bold text-slate-400 hover:text-white uppercase tracking-widest bg-slate-900/60 transition"
-        >
-          <span>🧪 Training & Drill Simulation Templates (Hidden by Default)</span>
-          {showDrillTemplates ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-        </button>
-
-        {showDrillTemplates && (
-          <div className="p-3 pt-1 border-t border-slate-800 flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => applyTemplate('TEST')}
-              className="bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-200 text-[9px] font-black px-2.5 py-1 rounded"
-            >
-              Reset to TEST MESSAGE
-            </button>
-            <button
-              type="button"
-              onClick={() => applyTemplate('WILDFIRE_GO')}
-              className="bg-amber-950/80 border border-amber-700 hover:bg-amber-900 text-amber-300 text-[9px] font-black px-2.5 py-1 rounded flex items-center gap-1"
-            >
-              <Flame className="w-3 h-3 text-amber-400" /> Wildfire (Ready/Set/Go)
-            </button>
-            <button
-              type="button"
-              onClick={() => applyTemplate('TSUNAMI')}
-              className="bg-sky-950/80 border border-sky-700 hover:bg-sky-900 text-sky-300 text-[9px] font-black px-2.5 py-1 rounded flex items-center gap-1"
-            >
-              <Radio className="w-3 h-3 text-sky-400" /> Tsunami Evacuation
-            </button>
-            <button
-              type="button"
-              onClick={() => applyTemplate('FLOOD')}
-              className="bg-cyan-950/80 border border-cyan-700 hover:bg-cyan-900 text-cyan-300 text-[9px] font-black px-2.5 py-1 rounded flex items-center gap-1"
-            >
-              <Droplets className="w-3 h-3 text-cyan-400" /> Riverine Flooding
-            </button>
-            <button
-              type="button"
-              onClick={() => applyTemplate('EARTHQUAKE')}
-              className="bg-purple-950/80 border border-purple-700 hover:bg-purple-900 text-purple-300 text-[9px] font-black px-2.5 py-1 rounded flex items-center gap-1"
-            >
-              <AlertTriangle className="w-3 h-3 text-purple-400" /> Cascadia M8.0 Quake
-            </button>
-            <button
-              type="button"
-              onClick={() => applyTemplate('HAZMAT')}
-              className="bg-red-950/80 border border-red-700 hover:bg-red-900 text-red-300 text-[9px] font-black px-2.5 py-1 rounded flex items-center gap-1"
-            >
-              <Shield className="w-3 h-3 text-red-400" /> HazMat Isolation
-            </button>
-          </div>
-        )}
-      </div>
+      {/* Training & Drill Simulation Accordion */}
+      <DrillTemplatesAccordion onApplyTemplate={applyTemplate} />
 
       {/* Authority & Category */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -196,10 +175,11 @@ export const IsoAlertForm: React.FC<IsoAlertFormProps> = ({ onSubmitDraft, isSim
           </label>
           <select
             value={category}
-            onChange={(e) => setCategory(e.target.value as any)}
+            onChange={(e) => handleCategoryChange(e.target.value as any)}
             className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white font-bold"
           >
             <option value="GENERAL">GENERAL / ROUTINE TEST</option>
+            <option value="ADVISORY_ONLY">ℹ️ ADVISORY ONLY (INFORMATION ONLY / NO ACTION REQUIRED)</option>
             <option value="WILDFIRE">WILDFIRE</option>
             <option value="TSUNAMI">TSUNAMI</option>
             <option value="FLOOD">FLOOD</option>
@@ -210,11 +190,11 @@ export const IsoAlertForm: React.FC<IsoAlertFormProps> = ({ onSubmitDraft, isSim
         </div>
       </div>
 
-      {/* Hazard Title (TEST MESSAGE by default) */}
+      {/* Hazard Title & Severity */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
         <div>
           <label className="text-[9px] font-bold text-slate-400 uppercase block mb-1">
-            2. Hazard Title (Default: TEST MESSAGE)
+            2. Hazard Title
           </label>
           <input
             type="text"
@@ -242,17 +222,50 @@ export const IsoAlertForm: React.FC<IsoAlertFormProps> = ({ onSubmitDraft, isSim
         </div>
       </div>
 
-      {/* Affected Zone */}
+      {/* Evacuation Level Control (Ready / Set / Go) */}
       <div className="text-xs">
-        <label className="text-[9px] font-bold text-slate-400 uppercase block mb-1">
-          3. Affected Zone / Area
+        <label className="text-[9px] font-bold text-amber-400 uppercase block mb-1">
+          Evacuation Level Control (Ready / Set / Go)
         </label>
-        <input
-          type="text"
-          value={affectedZone}
-          onChange={(e) => setAffectedZone(e.target.value)}
-          className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white font-bold"
-        />
+        <select
+          value={evacuationLevel || ''}
+          onChange={(e) => setEvacuationLevel((e.target.value as any) || null)}
+          className="w-full bg-slate-900 border border-amber-500/50 rounded-lg p-2 text-white font-bold"
+        >
+          <option value="">NONE (STANDARD ADVISORY / WARNING)</option>
+          <option value="LEVEL_1_READY">🟢 LEVEL 1 - READY (PREPARE YOUR GO-KIT & STAY INFORMED)</option>
+          <option value="LEVEL_2_SET">🟠 LEVEL 2 - SET (BE READY TO LEAVE IMMEDIATELY)</option>
+          <option value="LEVEL_3_GO">🔴 LEVEL 3 - GO NOW! (MANDATORY IMMEDIATE EVACUATION)</option>
+        </select>
+      </div>
+
+      {/* Affected Zone & Next Update Schedule */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div>
+          <label className="text-[9px] font-bold text-slate-400 uppercase block mb-1">
+            3. Affected Zone / Area
+          </label>
+          <input
+            type="text"
+            value={affectedZone}
+            onChange={(e) => setAffectedZone(e.target.value)}
+            placeholder="LOCAL TEST ZONE"
+            className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white font-bold"
+          />
+        </div>
+
+        <div>
+          <label className="text-[9px] font-bold text-slate-400 uppercase block mb-1">
+            5. Next Update Schedule
+          </label>
+          <input
+            type="text"
+            value={nextUpdate}
+            onChange={(e) => setNextUpdate(e.target.value)}
+            placeholder="ROUTINE TEST ONLY"
+            className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white font-bold"
+          />
+        </div>
       </div>
 
       {/* Protective Action */}
