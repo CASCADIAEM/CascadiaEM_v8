@@ -3685,17 +3685,77 @@ export const ResourceCenter: React.FC = () => {
             NIMS SEOC PODs, Hospital Trauma Depts, Cascadia EM FCC License (WQZX896), NIFOG & Volunteer Radio Frequencies
           </p>
         </div>
-        <div className="relative w-full md:w-72">
+        <div className="relative w-full md:w-80">
           <Search className="w-4 h-4 absolute left-3 top-3 text-neutral-400" />
           <input
             type="text"
-            placeholder="Search frequencies, WQZX896, NIFOG, EDs..."
+            placeholder="Search across ALL tabs: agencies, cities, counties, frequencies..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 text-sm bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
+            className="w-full pl-9 pr-10 py-2 text-sm bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none transition-colors"
+            onFocus={e => (e.target.style.borderColor = 'var(--cem-gold)')}
+            onBlur={e => (e.target.style.borderColor = '')}
           />
+          {searchTerm && (
+            <button
+              onClick={() => setSearchTerm('')}
+              className="absolute right-3 top-2.5 text-neutral-400 hover:text-neutral-100 text-sm font-black leading-none cursor-pointer"
+              title="Clear search"
+            >✕</button>
+          )}
         </div>
       </div>
+
+      {/* ── CROSS-TAB SEARCH SUMMARY (visible only when searching) ── */}
+      {searchTerm.trim() && (() => {
+        const q = searchTerm.toLowerCase();
+        const seocCount = seocPods.filter(p => p.name.toLowerCase().includes(q) || p.role.toLowerCase().includes(q) || p.phone.includes(searchTerm)).length;
+        const hospCount = hospitalAssets.filter(a => a.name.toLowerCase().includes(q) || a.location.toLowerCase().includes(q) || a.county.toLowerCase().includes(q)).length;
+        const aviCount = aviationAssets.filter(a => a.name.toLowerCase().includes(q) || a.location.toLowerCase().includes(q) || a.county.toLowerCase().includes(q)).length;
+        const fireCount = fireAssets.filter(a => a.name.toLowerCase().includes(q) || a.city.toLowerCase().includes(q) || a.county.toLowerCase().includes(q) || a.category.toLowerCase().includes(q)).length;
+        const policeCount = policeAssets.filter(a => a.name.toLowerCase().includes(q) || a.city.toLowerCase().includes(q) || a.county.toLowerCase().includes(q) || a.category.toLowerCase().includes(q)).length;
+        const eocCount = eocAssets.filter(a => a.name.toLowerCase().includes(q) || a.jurisdiction.toLowerCase().includes(q) || a.county.toLowerCase().includes(q)).length;
+        const commsCount = radioChannels.filter(c => c.channelName.toLowerCase().includes(q) || c.frequency.toLowerCase().includes(q) || c.primaryUsers.toLowerCase().includes(q) || c.callSignHeader.toLowerCase().includes(q)).length;
+        const totalCount = seocCount + hospCount + aviCount + fireCount + policeCount + eocCount + commsCount;
+        const tabs: Array<{ key: typeof activeTab; label: string; count: number }> = [
+          { key: 'seoc', label: 'SEOC', count: seocCount },
+          { key: 'hospitals', label: 'Hospitals', count: hospCount },
+          { key: 'aviation', label: 'Aviation', count: aviCount },
+          { key: 'fire', label: 'Fire/EMS', count: fireCount },
+          { key: 'police', label: 'Law Enf.', count: policeCount },
+          { key: 'eoc', label: 'EOCs', count: eocCount },
+          { key: 'comms', label: 'Comms', count: commsCount },
+        ];
+        return (
+          <div className="rounded-xl border p-3 flex flex-col sm:flex-row sm:items-center gap-3" style={{ background: 'var(--cem-gold-subtle)', borderColor: 'rgba(224,169,5,0.3)' }}>
+            <div className="flex items-center gap-2 shrink-0">
+              <Search className="w-4 h-4" style={{ color: 'var(--cem-gold)' }} />
+              <span className="text-xs font-mono font-black uppercase tracking-widest" style={{ color: 'var(--cem-gold)' }}>
+                {totalCount} result{totalCount !== 1 ? 's' : ''} across all directories
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {tabs.map(t => (
+                <button
+                  key={t.key}
+                  onClick={() => setActiveTab(t.key)}
+                  disabled={t.count === 0}
+                  className={`px-2 py-1 rounded text-[10px] font-mono font-black uppercase tracking-wide border transition-all cursor-pointer ${
+                    t.count === 0
+                      ? 'bg-neutral-900 border-neutral-800 text-neutral-600 cursor-not-allowed'
+                      : activeTab === t.key
+                        ? 'border-[#e0a905] text-black' 
+                        : 'bg-neutral-900 border-neutral-700 text-neutral-300 hover:border-[#e0a905]/60'
+                  }`}
+                  style={t.count > 0 && activeTab === t.key ? { background: 'var(--cem-gold)' } : {}}
+                >
+                  {t.label} {t.count > 0 ? `(${t.count})` : '—'}
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Tabs */}
       <div className="flex border-b border-neutral-300 dark:border-neutral-700 space-x-2 overflow-x-auto pb-1">

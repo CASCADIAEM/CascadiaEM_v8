@@ -1,0 +1,23 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "write_to_file|replace_file_content|multi_replace_file_content|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .agents/scripts/guardrail-check.mjs",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "npm run typecheck --if-present",
+        "timeout": 30
+      }
+    ]
+  }
+}

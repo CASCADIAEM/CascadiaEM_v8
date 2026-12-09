@@ -8,7 +8,7 @@ interface LogoutScreenProps {
 
 export const LogoutScreen: React.FC<LogoutScreenProps> = ({ onReset }) => {
   return (
-    <div className="min-h-screen bg-[#050505] text-[#f4f4f5] flex flex-col items-center justify-center p-4 sm:p-8 font-sans selection:bg-[#d4af37]/30 selection:text-white">
+    <div className="min-h-screen bg-[#050505] text-[#f4f4f5] flex flex-col items-center justify-center p-4 sm:p-8 font-sans">
       <motion.div 
         initial={{ opacity: 0, scale: 0.98 }}
         animate={{ opacity: 1, scale: 1 }}
@@ -53,19 +53,19 @@ export const LogoutScreen: React.FC<LogoutScreenProps> = ({ onReset }) => {
           <div className="border-t border-zinc-800 pt-2.5 space-y-2 text-[10px] font-extrabold uppercase text-zinc-400 tracking-wide">
             {/* Phone */}
             <div className="flex items-center gap-2">
-              <Phone size={12} className="text-[#d4af37]" />
+              <Phone size={12} style={{ color: 'var(--cem-gold)' }} />
               <span>Support Line: (206) 786-5300</span>
             </div>
             
             {/* Web */}
             <div className="flex items-center gap-2">
-              <Globe size={12} className="text-[#d4af37]" />
+              <Globe size={12} style={{ color: 'var(--cem-gold)' }} />
               <span>Official Web: www.cascadia-em.com</span>
             </div>
             
             {/* Email */}
             <div className="flex items-center gap-2">
-              <Mail size={12} className="text-[#d4af37]" />
+              <Mail size={12} style={{ color: 'var(--cem-gold)' }} />
               <span>EOC Inquiries: cascadiaem@gmail.com</span>
             </div>
           </div>
@@ -74,9 +74,9 @@ export const LogoutScreen: React.FC<LogoutScreenProps> = ({ onReset }) => {
         {/* Action Button */}
         <button
           onClick={onReset}
-          className="w-full py-3.5 bg-black hover:bg-zinc-900 text-zinc-100 font-black text-xs uppercase tracking-widest rounded border-2 border-[#d4af37] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-[2px_2px_0px_#d4af37] active:translate-y-0.5"
+          className="w-full py-3.5 bg-black hover:bg-zinc-900 text-zinc-100 font-black text-xs uppercase tracking-widest rounded border-2 transition-all flex items-center justify-center gap-2 cursor-pointer active:translate-y-0.5" style={{ borderColor: 'var(--cem-gold)', boxShadow: '2px 2px 0px var(--cem-gold)' }}  
         >
-          <LogIn size={14} className="text-[#d4af37]" />
+          <LogIn size={14} style={{ color: 'var(--cem-gold)' }} />
           Return to Login Screen
         </button>
       </motion.div>

@@ -1,175 +1,275 @@
 ---
-name: Cascadia Incident Command System
-colors:
-  surface: '#f9f9f9'
-  surface-dim: '#dadada'
-  surface-bright: '#f9f9f9'
-  surface-container-lowest: '#ffffff'
-  surface-container-low: '#f3f3f3'
-  surface-container: '#eeeeee'
-  surface-container-high: '#e8e8e8'
-  surface-container-highest: '#e2e2e2'
-  on-surface: '#1a1c1c'
-  on-surface-variant: '#4c4546'
-  inverse-surface: '#2f3131'
-  inverse-on-surface: '#f1f1f1'
-  outline: '#7e7576'
-  outline-variant: '#cfc4c5'
-  surface-tint: '#5e5e5e'
-  primary: '#000000'
-  on-primary: '#ffffff'
-  primary-container: '#1b1b1b'
-  on-primary-container: '#848484'
-  inverse-primary: '#c6c6c6'
-  secondary: '#735c00'
-  on-secondary: '#ffffff'
-  secondary-container: '#fed65b'
-  on-secondary-container: '#745c00'
-  tertiary: '#000000'
-  on-tertiary: '#ffffff'
-  tertiary-container: '#410000'
-  on-tertiary-container: '#ea4c3a'
-  error: '#ba1a1a'
-  on-error: '#ffffff'
-  error-container: '#ffdad6'
-  on-error-container: '#93000a'
-  primary-fixed: '#e2e2e2'
-  primary-fixed-dim: '#c6c6c6'
-  on-primary-fixed: '#1b1b1b'
-  on-primary-fixed-variant: '#474747'
-  secondary-fixed: '#ffe088'
-  secondary-fixed-dim: '#e9c349'
-  on-secondary-fixed: '#241a00'
-  on-secondary-fixed-variant: '#574500'
-  tertiary-fixed: '#ffdad4'
-  tertiary-fixed-dim: '#ffb4a8'
-  on-tertiary-fixed: '#410000'
-  on-tertiary-fixed-variant: '#920703'
-  background: '#f9f9f9'
-  on-background: '#1a1c1c'
-  surface-variant: '#e2e2e2'
-typography:
-  headline-xl:
-    fontFamily: Atkinson Hyperlegible Next
-    fontSize: 40px
-    fontWeight: '800'
-    lineHeight: 48px
-    letterSpacing: -0.02em
-  headline-lg:
-    fontFamily: Atkinson Hyperlegible Next
-    fontSize: 32px
-    fontWeight: '700'
-    lineHeight: 40px
-    letterSpacing: -0.01em
-  headline-lg-mobile:
-    fontFamily: Atkinson Hyperlegible Next
-    fontSize: 24px
-    fontWeight: '700'
-    lineHeight: 32px
-  headline-md:
-    fontFamily: Atkinson Hyperlegible Next
-    fontSize: 24px
-    fontWeight: '600'
-    lineHeight: 32px
-  body-lg:
-    fontFamily: Hanken Grotesk
-    fontSize: 18px
-    fontWeight: '400'
-    lineHeight: 28px
-  body-md:
-    fontFamily: Hanken Grotesk
-    fontSize: 16px
-    fontWeight: '400'
-    lineHeight: 24px
-  label-bold:
-    fontFamily: Public Sans
-    fontSize: 14px
-    fontWeight: '700'
-    lineHeight: 20px
-    letterSpacing: 0.05em
-  label-sm:
-    fontFamily: Public Sans
-    fontSize: 12px
-    fontWeight: '500'
-    lineHeight: 16px
-rounded:
-  sm: 0.25rem
-  DEFAULT: 0.5rem
-  md: 0.75rem
-  lg: 1rem
-  xl: 1.5rem
-  full: 9999px
-spacing:
-  base: 8px
-  container-margin: 24px
-  gutter: 16px
-  stack-sm: 4px
-  stack-md: 12px
-  stack-lg: 24px
+name: CascadiaEM Watch Center Suite — Design System
+version: 2.0.0
+canonical_mode: dark
+effective_date: 2026-08-12
+status: OFFICIAL — This document supersedes all prior versions. The implementation is the canonical reference.
 ---
 
-## Brand & Style
+# CascadiaEM v8 — Design System Specification
 
-This design system is built for mission-critical reliability and institutional authority. Inspired by emergency response visual language, the brand personality is **dependable, vigilant, and structured**. It prioritizes clarity and immediate information retrieval over decorative trends.
+## Brand Identity
 
-The design style is **Corporate / Modern** with a focus on high-contrast utility. It utilizes heavy strokes, clear containment, and a rigorous grid to evoke the feeling of a physical command center or a professional uniform. The aesthetic is "functional-first," ensuring that users feel a sense of stability and order during high-stress scenarios.
+This design system is built for **mission-critical reliability and institutional authority** in emergency operations environments. It is used by emergency managers, first responders, incident commanders, and field personnel during active incidents, exercises, and planned events.
 
-**Key Brand Pillars:**
-- **Authority:** High-contrast color play and bold type scales.
-- **Precision:** Perfect alignment and structured spacing.
-- **Urgency:** Strategic use of red for status and critical actions.
+**Core Brand Pillars:**
+- **Vigilance** — Dark, high-contrast UI that reads clearly under any lighting condition including outdoor daylight and dim EOC environments.
+- **Authority** — Bold, uppercase typography and structured layouts that convey command and control.
+- **Precision** — Strict grid alignment, monospace data elements, and unambiguous status indicators.
+- **Urgency** — Strategic use of color reserved for operational meaning, never decoration.
 
-## Colors
+---
 
-The palette is derived directly from the Cascadia Emergency Management emblem, focusing on high-visibility and symbolic gravitas.
+## Mode & Color System
 
-- **Primary (Obsidian):** `#000000`. Used for typography, headers, and primary containment to ground the UI in authority.
-- **Secondary (Gold):** `#d4af37`. Used for accents, borders, and highlighting active states. This color signifies expertise and institutional value.
-- **Tertiary (Response Red):** `#8b0000`. A deep, serious red reserved for emergency alerts, high-priority data, and critical status indicators.
-- **Neutrals:** A range of cool grays (anchored by `#f4f4f4`) are used to soften the high-contrast transitions and provide hierarchy for secondary information.
+### Canonical Mode: DARK
 
-The default mode is **Light**, utilizing a stark white background with heavy black borders to maximize legibility in various lighting conditions.
+CascadiaEM operates exclusively in dark mode. This is a deliberate operational decision — dark mode reduces eye strain during extended watch shifts, provides better visibility in low-light EOC environments, and is industry-standard for tactical and command-center software.
+
+**Do not introduce light-mode variants.** All new components must be built for the dark theme only.
+
+### Color Palette
+
+| Token | Value | Usage |
+|---|---|---|
+| `--command-bg` | `#09090b` | Application background (zinc-950 equivalent) |
+| `--card-bg` | `rgba(18, 18, 22, 0.85)` | Glass-card surface background |
+| `--border-color` | `rgba(63, 63, 70, 0.4)` | Default card/container border |
+| `--text-primary` | `#f4f4f5` | Primary body text (zinc-100) |
+| `--text-secondary` | `#a1a1aa` | Secondary/description text (zinc-400) |
+| `--text-muted` | `#52525b` | Muted labels, placeholders (zinc-600) |
+
+### Brand Gold (Canonical — Single Source of Truth)
+
+> [!IMPORTANT]
+> **The brand gold is `#e0a905` — used everywhere.** Do NOT use `#ffd000`, `#d4af37`, `amber-500`, or any other gold variant. Reference `var(--cem-gold)` in CSS or `style={{ color: 'var(--cem-gold)' }}` in React. The Tailwind `amber-500` class may only be used for warning/caution status states — never as brand gold.
+
+| Token | Value | Usage |
+|---|---|---|
+| `--cem-gold` | `#e0a905` | Brand accent — active states, logo text, key labels, primary CTA borders |
+| `--cem-gold-dim` | `#b98a04` | Hover/pressed state of gold elements |
+| `--cem-gold-glow` | `rgba(224, 169, 5, 0.15)` | Glow shadow behind gold-accented containers |
+| `--cem-gold-subtle` | `rgba(224, 169, 5, 0.08)` | Very light gold tint for active/selected backgrounds |
+
+### Semantic Status Colors
+
+These colors carry operational meaning and must never be repurposed decoratively.
+
+| Color | Usage |
+|---|---|
+| `#00a82d` (Green) | ACTIVE / DISPATCHED / ONLINE / SAFE |
+| `#e0a905` (Gold) | RELEASED / STANDBY / STAGING |
+| `#d90000` (Red) | ON SCENE / CRITICAL / EMERGENCY / ALERT |
+| `#555555` (Gray) | UNKNOWN / OFF-DUTY / INACTIVE |
+| `#0ea5e9` (Cyan) | IN TRANSIT / MOVING / LIVE DATA |
+| `#8b0000` (Dark Red) | LOG OUT button, destructive actions |
+
+### Neutral Scale (Tailwind Zinc)
+
+| Zinc Class | Value | Usage |
+|---|---|---|
+| `zinc-950` | `#09090b` | App background, deepest surface |
+| `zinc-900` | `#18181b` | Cards, elevated surfaces |
+| `zinc-800` | `#27272a` | Borders, dividers |
+| `zinc-700` | `#3f3f46` | Scrollbar thumbs |
+| `zinc-600` | `#52525b` | Muted text |
+| `zinc-400` | `#a1a1aa` | Secondary labels |
+| `zinc-100` | `#f4f4f5` | Primary text |
+
+---
 
 ## Typography
 
-The system prioritizes maximum legibility and scan-speed. **Atkinson Hyperlegible Next** is used for headlines to ensure character differentiation in high-stress environments. **Hanken Grotesk** provides a clean, contemporary feel for body text, while **Public Sans** is utilized for technical UI labels.
+### Font Stack
 
-- **Headlines:** Set in heavy weights of Atkinson Hyperlegible Next with tight tracking to mimic the bold, impactful text found on emergency vehicles and uniforms.
-- **Labels:** Set in Public Sans with uppercase treatment for primary labels to increase visibility and command attention.
-- **Hierarchy:** Use strong weight contrasts (e.g., Bold vs. Regular) rather than large size differences to maintain a compact, information-dense layout.
+Three fonts compose the professional typography system. All are loaded via Google Fonts in `index.html`.
+
+| Font | CSS Variable | Usage |
+|---|---|---|
+| **Atkinson Hyperlegible Next** | `--font-headline` | `h1`, `h2`, `h3`, `h4` — headlines, module titles, critical section labels. Designed for maximum character differentiation in high-stress environments. |
+| **Inter** | `--font-sans` | Body text, buttons, form fields, navigation labels, descriptions — the primary UI font. |
+| **IBM Plex Mono** | `--font-mono` | Timestamps, incident IDs, log entries, radio designations, coordinates, code. Apply via `font-mono` Tailwind class or `code`/`time`/`kbd` elements. |
+
+> [!WARNING]
+> **Do not use `font-family: Arial !important`** or any other `!important` font override. This was removed in v8.2 and must not return. Fonts cascade naturally through the CSS variables.
+
+### Type Scale
+
+| Role | Font | Size | Weight | Class |
+|---|---|---|---|---|
+| Module Title | Atkinson Hyperlegible Next | `text-3xl` | `font-black` | `h1` |
+| Section Header | Atkinson Hyperlegible Next | `text-lg` | `font-black uppercase` | `h2` |
+| Sub-header | Inter | `text-sm` | `font-bold uppercase tracking-widest` | — |
+| Body Text | Inter | `text-sm` | `font-medium` | — |
+| Status Label | Inter | `text-xs` | `font-extrabold uppercase tracking-widest` | — |
+| Tiny Label | Inter | `text-[10px]` | `font-black uppercase tracking-widest` | — |
+| Timestamps / IDs | IBM Plex Mono | `text-[10px]–text-xs` | `font-bold` | `font-mono` |
+| Stat Numbers | IBM Plex Mono | `text-4xl` | `font-black` | `font-mono` |
+
+---
 
 ## Layout & Spacing
 
-This design system uses a **Fixed Grid** philosophy to ensure predictability. On desktop, content is contained within a 1280px max-width 12-column grid.
+- **Base unit:** `8px` — all spacing is a multiple of 8.
+- **App Shell:** Full-viewport flex layout (`flex h-screen overflow-hidden`).
+- **Sidebar:** 330px expanded / 70px collapsed, `bg-[#08080a] border-r border-zinc-900`.
+- **Content Area:** Flex-1, overflow-hidden, padded internally by each module.
+- **Module Content Padding:** `p-6` or `p-8` on glass-card containers.
+- **Grid:** 12-column responsive. Stat tiles use `grid-cols-1 sm:grid-cols-2 xl:grid-cols-4`.
 
-- **Rhythm:** An 8px base unit drives all spacing. 
-- **Density:** High density is preferred for data-heavy dashboards, while instructional content uses more generous vertical stacking (`stack-lg`).
-- **Responsive Behavior:** 
-    - **Desktop:** 12 columns, 24px margins.
-    - **Tablet:** 8 columns, 16px margins.
-    - **Mobile:** 4 columns, 16px margins; headlines scale down to ensure no text wrapping in critical alerts.
+---
 
-## Elevation & Depth
+## Component Library
 
-Elevation is primarily communicated through **Bold Borders** and **Tonal Layers** rather than soft shadows. This creates a "flat but layered" look that feels more like a physical dashboard.
+### `.glass-card`
 
-- **Borders:** Use 2px solid primary (black) or secondary (gold) borders to define surface boundaries.
-- **Tonal Layers:** High-priority containers use a light gray background (`#f4f4f4`) with a gold left-border accent.
-- **Interactions:** Buttons and active cards do not float; they "press" into the surface. Shadows, if used, are hard-edged and offset by 2px/4px to mimic a physical cut-out or relief.
+The primary surface container used throughout all modules.
 
-## Shapes
+```css
+background: rgba(18, 18, 22, 0.85);
+border: 1px solid rgba(63, 63, 70, 0.4);
+border-radius: 12px;
+box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+```
 
-The shape language is **Rounded (Level 2)**. This iteration moves away from subtle edges toward more distinct, approachable containers that help soften the high-contrast "Command Center" aesthetic.
+**Variant: `.glass-card-glow`** — Use sparingly for high-priority alerts or active state cards.
+```css
+border: 1px solid var(--cem-gold);
+box-shadow: 0 0 15px var(--cem-gold-glow);
+```
 
-- **Standard Elements:** 8px (0.5rem) radius (Buttons, Inputs, Cards) provides a contemporary, systematic look.
-- **Large Elements:** Components like large cards or modals utilize a 16px (1rem) radius.
-- **Circular Elements:** Reserved specifically for status indicators, avatars, and icons to create a visual link back to the brand emblem.
+### `.eoc-button` (Secondary)
 
-## Components
+Standard action button — zinc background, zinc border.
+```css
+px-4 py-2 | bg-zinc-900 border border-zinc-700 | text-zinc-100 rounded-lg
+font-bold uppercase tracking-wide | hover:border-zinc-500 hover:bg-zinc-800
+active:scale-95 transition-all
+```
 
-- **Buttons:** Primary buttons are solid black with white text and a 2px gold bottom border. Secondary buttons use a gold outline with black text. All follow the 8px corner radius.
-- **Input Fields:** 2px solid black borders with 8px rounding. On focus, the border transitions to gold. Labels are always positioned above the input in `label-bold` style.
-- **Status Chips:** Highly saturated backgrounds (Red for Danger, Gold for Warning, Black for Neutral) with high-contrast text.
-- **Cards:** Cards use a 1px gray border and 8px rounding, with a 4px gold top-accent bar for "Institutional" content or a 4px red top-accent bar for "Emergency" content.
-- **Data Tables:** Rigid structure with 1px gray dividers. Header rows are solid black with white `label-bold` text.
-- **Alert Banners:** Full-width containers using the Response Red (`#8b0000`) background with centered white headline text for maximum impact.
+### `.eoc-button-primary` (Primary CTA)
+
+Primary call-to-action — uses brand gold as background.
+```css
+px-4 py-2 | background: var(--cem-gold) | text-black
+font-extrabold uppercase tracking-wide | rounded-lg
+hover: background: var(--cem-gold-dim) | active:scale-95 transition-all
+```
+
+### `.eoc-input` (Form Input)
+
+Standard text input for all forms.
+```css
+bg-zinc-950 border border-zinc-800 | text-zinc-100 rounded-lg p-3
+font-mono (IBM Plex Mono) | focus: border-color: var(--cem-gold)
+placeholder: text-zinc-600
+```
+
+### Stat Tiles (Dashboard)
+
+4-column grid. Each tile:
+- `glass-card p-5` container
+- `text-[10px] text-zinc-400 font-extrabold uppercase tracking-widest` label
+- `text-4xl font-black font-mono` number in semantic color
+- `w-12 h-12 rounded-xl` icon container with tinted background
+
+### Status Chips
+
+```
+ACTIVE: bg-green-950 text-green-400 border border-green-800
+STANDBY: bg-[rgba(224,169,5,0.1)] text-[#e0a905] border border-[rgba(224,169,5,0.3)]
+CRITICAL: bg-red-950 text-red-400 border border-red-800
+```
+
+### Login & Logout Screens
+
+- Background: `bg-[#050505]`
+- Card: `bg-[#0c0c0e] border-2 border-zinc-800 rounded-lg`
+- Input focus: `border-color: var(--cem-gold)` (via inline onFocus/onBlur)
+- CTA button: `border-2 style={{ borderColor: var(--cem-gold), boxShadow: '2px 2px 0px var(--cem-gold)' }}`
+- Icon accents: `style={{ color: 'var(--cem-gold)' }}`
+
+---
+
+## Navigation Shell
+
+### Sidebar (File Tree)
+
+- **Width:** 330px expanded, 70px collapsed icon rail
+- **Background:** `bg-[#08080a] border-r border-zinc-900`
+- **Active module indicator:** Gold right border + gold text
+  ```
+  bg-[rgba(224,169,5,0.08)] text-[#e0a905]
+  border-r-[2px] border-[#e0a905]/60
+  ```
+- **Folder icons:** `text-amber-500/60` inactive → `text-amber-500` hover
+- **Tree connectors:** `bg-zinc-700/40` (subtle, 1px vertical/horizontal lines)
+
+### Top Header Bar
+
+- Background: `bg-[#0c0c0e] border-b border-zinc-900`
+- Branding label: `font-mono font-black tracking-widest` + `color: var(--cem-gold)`
+- System clock: `text-amber-500 font-black` (warning amber — operational urgency)
+- Log Out button: `bg-[#8b0000]` (dark red — destructive action)
+
+---
+
+## Scrollbars
+
+All scrollable containers should use the `.custom-scroll` class:
+
+```css
+scrollbar width: 6px
+thumb: #3f3f46 → hover: #52525b
+track: transparent
+```
+
+---
+
+## Animations & Transitions
+
+| Element | Animation | Class/Style |
+|---|---|---|
+| Module transitions | Fade + slide | `framer-motion: opacity 0→1, y 15→0` |
+| Waypoint markers | Slow rotation | `.waypoint-rotate` (12s linear infinite) |
+| Active waypoint drop | Scale + glow | `.waypoint-drop-active` |
+| Status dot (live) | Pulse | `animate-pulse bg-green-500` |
+| Settings gear | Slow spin | Only when admin mode is active |
+| Button press | Scale down | `active:scale-95` |
+
+---
+
+## Elevation System
+
+Depth is communicated through **borders and tonal background layers**, not soft box shadows.
+
+| Level | Treatment |
+|---|---|
+| App background | `#09090b` — deepest surface |
+| Card / Panel | `rgba(18,18,22,0.85)` + `1px zinc-800/40 border` |
+| Elevated modal / drawer | `#0c0c0e` + `2px zinc-800 border` |
+| Active/Selected | `rgba(224,169,5,0.08)` background tint + gold border |
+| Critical Alert | `rgba(220,38,38,0.1)` background + red border |
+
+---
+
+## Accessibility Requirements
+
+- All interactive elements must have meaningful `aria-label` attributes.
+- Color-only status indicators must include a text or icon companion.
+- Minimum font size: `text-[9px]` (used for tiny labels only) — avoid at body text sizes.
+- Focus states: all inputs and buttons must have visible focus rings using `focus:outline-none` paired with `focus:border-color: var(--cem-gold)` (not removing focus visibility entirely).
+
+---
+
+## Do / Don't Reference
+
+| ✅ DO | ❌ DON'T |
+|---|---|
+| Use `var(--cem-gold)` for all brand gold | Use `#ffd000`, `#d4af37`, `amber-500` as brand gold |
+| Use Atkinson Hyperlegible for h1–h4 | Use Arial or override fonts globally with `!important` |
+| Use IBM Plex Mono for all timestamps and IDs | Use `font-sans` for machine-readable data |
+| Default stat counters to `0` | Default stats to fabricated numbers (3, 12, etc.) |
+| Use `var(--cem-gold)` for active sidebar indicator | Use `text-[#ffd000]` inline |
+| Build new modules in dark mode | Introduce light-mode components or white backgrounds |
+| Keep component files under 250 lines | Build monolithic 1000+ line modules |

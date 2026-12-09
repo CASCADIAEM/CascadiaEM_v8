@@ -259,7 +259,7 @@ export const CanvaUnitBadge: React.FC<CanvaUnitBadgeProps> = ({
 
   const normStatus = status.trim().toUpperCase();
   if (normStatus === 'RELEASED' || normStatus === 'STANDBY' || normStatus === 'STAGE' || normStatus === 'STG') {
-    statusHex = '#ffd000'; // Yellow
+    statusHex = '#e0a905'; // Gold (RELEASED/STANDBY)
     statusLabel = 'RELEASED';
   } else if (normStatus === 'ON SCENE' || normStatus === 'ON_SCENE' || normStatus === 'CRITICAL') {
     statusHex = '#d90000'; // Red
@@ -423,7 +423,7 @@ export const CanvaIncidentCard: React.FC<CanvaIncidentCardProps> = ({
       </div>
 
       <div className="flex-1 min-w-0 flex flex-col justify-center pl-3.5 pr-3.5">
-        <div className="text-lg font-black text-[#ffd000] tracking-wide uppercase leading-tight font-sans truncate" title={`${title} | ${incidentType}`}>
+        <div className="text-lg font-black tracking-wide uppercase leading-tight font-sans truncate" style={{ color: 'var(--cem-gold)' }} title={`${title} | ${incidentType}`}>
           {cleanTitleAndType(title, incidentType)}
         </div>
 

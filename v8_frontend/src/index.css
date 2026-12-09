@@ -1,31 +1,64 @@
 @import "tailwindcss";
 
+/* ============================================================
+   CASCADIA EM — CANONICAL DESIGN TOKEN SYSTEM
+   Professional dark-mode command center aesthetic.
+   All brand colors, fonts, and component classes are defined
+   here and nowhere else. Do not hardcode colors in components.
+   ============================================================ */
+
 @theme {
-  --font-sans: 'Arial', 'Helvetica', sans-serif;
+  /* --- Typography --- */
+  --font-sans: 'Inter', 'Arial', sans-serif;
+  --font-headline: 'Atkinson Hyperlegible Next', 'Inter', sans-serif;
+  --font-mono: 'IBM Plex Mono', 'Courier New', monospace;
+
+  /* --- Brand Gold (canonical — single source of truth) --- */
+  --color-cem-gold: #e0a905;
+  --color-cem-gold-dim: #b98a04;
+  --color-cem-gold-glow: rgba(224, 169, 5, 0.15);
+  --color-cem-gold-subtle: rgba(224, 169, 5, 0.08);
 }
 
 @layer base {
   :root {
-    --font-sans: 'Arial', 'Helvetica', sans-serif;
+    /* Typography */
+    --font-sans: 'Inter', 'Arial', sans-serif;
+    --font-headline: 'Atkinson Hyperlegible Next', 'Inter', sans-serif;
+    --font-mono: 'IBM Plex Mono', 'Courier New', monospace;
+
+    /* UI Scale */
     --ui-scale: 1.22;
-    
-    /* Premium Slate Dark Theme */
+
+    /* Surface Colors */
     --command-bg: #09090b;
     --card-bg: rgba(18, 18, 22, 0.85);
     --border-color: rgba(63, 63, 70, 0.4);
+
+    /* Brand Gold — canonical single value */
+    --cem-gold: #e0a905;
+    --cem-gold-dim: #b98a04;
+    --cem-gold-glow: rgba(224, 169, 5, 0.15);
+    --cem-gold-subtle: rgba(224, 169, 5, 0.08);
+
+    /* Legacy alias — kept for any existing references during migration */
     --neon-amber: #e0a905;
     --neon-amber-glow: rgba(224, 169, 5, 0.15);
+
+    /* Text Scale */
     --text-primary: #f4f4f5;
     --text-secondary: #a1a1aa;
     --text-muted: #52525b;
   }
 
-  /* Force global Arial/Helvetica typography across all HTML elements */
-  *, html, body, #root, .font-sans, .font-mono, .font-mono *, code, pre, input, select, textarea, button {
-    font-family: 'Arial', 'Helvetica', sans-serif !important;
-  }
-
+  /* --------------------------------------------------------
+     BASE TYPOGRAPHY — NO !important OVERRIDES
+     Fonts cascade naturally. Headline font applied to h1-h4.
+     Mono font applied to code/pre/time elements.
+     Body/UI text uses Inter (--font-sans).
+     -------------------------------------------------------- */
   html {
+    font-family: var(--font-sans);
     font-size: calc(18px * var(--ui-scale));
     background-color: var(--command-bg);
     color: var(--text-primary);
@@ -35,10 +68,26 @@
 
   body {
     @apply min-h-screen overflow-x-hidden;
+    font-family: var(--font-sans);
     background-color: var(--command-bg);
   }
 
-  /* Custom high-contrast outline buttons and cards */
+  /* Headline elements use Atkinson Hyperlegible for maximum legibility */
+  h1, h2, h3, h4 {
+    font-family: var(--font-headline);
+  }
+
+  /* Monospace elements: timestamps, IDs, log entries, codes */
+  code, pre, kbd, samp, time,
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+
+  /* --------------------------------------------------------
+     COMPONENT UTILITY CLASSES
+     -------------------------------------------------------- */
+
+  /* Glass card — primary surface container */
   .glass-card {
     background: var(--card-bg);
     border: 1px solid var(--border-color);
@@ -46,22 +95,41 @@
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
   }
 
+  /* Glass card with brand gold glow accent */
   .glass-card-glow {
-    border: 1px solid var(--neon-amber);
-    box-shadow: 0 0 15px var(--neon-amber-glow);
+    border: 1px solid var(--cem-gold);
+    box-shadow: 0 0 15px var(--cem-gold-glow);
   }
 
+  /* Standard secondary button */
   .eoc-button {
     @apply px-4 py-2 bg-zinc-900 border border-zinc-700 hover:border-zinc-500 hover:bg-zinc-800 text-zinc-100 rounded-lg font-bold transition-all active:scale-95 text-sm uppercase tracking-wide cursor-pointer flex items-center justify-center gap-2;
+    font-family: var(--font-sans);
   }
 
+  /* Primary action button — brand gold accent */
   .eoc-button-primary {
-    @apply px-4 py-2 bg-amber-500 hover:bg-amber-600 border border-amber-400 text-black font-extrabold rounded-lg transition-all active:scale-95 text-sm uppercase tracking-wide cursor-pointer flex items-center justify-center gap-2;
+    @apply px-4 py-2 border text-black font-extrabold rounded-lg transition-all active:scale-95 text-sm uppercase tracking-wide cursor-pointer flex items-center justify-center gap-2;
+    background-color: var(--cem-gold);
+    border-color: var(--cem-gold-dim);
+    font-family: var(--font-sans);
+  }
+  .eoc-button-primary:hover {
+    background-color: var(--cem-gold-dim);
   }
 
+  /* Standard form input */
   .eoc-input {
-    @apply bg-zinc-950 border border-zinc-800 focus:border-amber-500 text-zinc-100 rounded-lg p-3 text-sm focus:outline-none placeholder-zinc-600 w-full;
+    @apply bg-zinc-950 border border-zinc-800 text-zinc-100 rounded-lg p-3 text-sm focus:outline-none placeholder-zinc-600 w-full transition-colors;
+    font-family: var(--font-mono);
   }
+  .eoc-input:focus {
+    border-color: var(--cem-gold);
+  }
+
+  /* --------------------------------------------------------
+     FORM / BROWSER CHROME
+     -------------------------------------------------------- */
 
   /* Invert native date/time picker browser icons for dark mode */
   ::-webkit-calendar-picker-indicator {
@@ -74,7 +142,9 @@
     filter: invert(100%) sepia(100%) saturate(10000%) hue-rotate(0deg) opacity(1);
   }
 
-  /* Custom scrollbars for professional look */
+  /* --------------------------------------------------------
+     CUSTOM SCROLLBARS
+     -------------------------------------------------------- */
   .custom-scroll::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -90,7 +160,9 @@
     background: #52525b;
   }
 
-  /* Tactical GIS Map custom hover, glowing, and rotational animations */
+  /* --------------------------------------------------------
+     TACTICAL GIS / LEAFLET OVERRIDES
+     -------------------------------------------------------- */
   .leaflet-popup-close-button:hover {
     color: #ffffff !important;
     background: transparent !important;
@@ -103,7 +175,7 @@
 
   .waypoint-drop-active {
     transform: scale(1.25);
-    filter: drop-shadow(0 0 15px var(--neon-amber)) !important;
+    filter: drop-shadow(0 0 15px var(--cem-gold)) !important;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
@@ -117,8 +189,16 @@
   }
 }
 
+/* --------------------------------------------------------
+   PRINT STYLES
+   Use Inter as print-safe fallback with Arial as system backup.
+   -------------------------------------------------------- */
 @media print {
-  *, html, body, #root, div, span, table, tr, th, td, p, h1, h2, h3, h4, h5, h6, input, select, textarea, button {
-    font-family: 'Arial', 'Helvetica', sans-serif !important;
+  *, html, body, #root, div, span, table, tr, th, td,
+  p, h1, h2, h3, h4, h5, h6, input, select, textarea, button {
+    font-family: 'Inter', 'Arial', sans-serif;
+  }
+  code, pre, kbd, samp, time, .font-mono {
+    font-family: 'IBM Plex Mono', 'Courier New', monospace;
   }
 }

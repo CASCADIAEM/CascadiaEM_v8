@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { dataBus, type BusPacket } from '../services/DataBus';
-import { Activity, ShieldAlert, CheckCircle, BookOpen } from 'lucide-react';
+import { Activity, ShieldAlert, CheckCircle, BookOpen, DollarSign } from 'lucide-react';
 import { CANOE_STORAGE_KEYS, fetchStoredState, type ResponderUnit } from './ParticipantPortal/PortalDataBus';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { db } from '../services/Firebase';
 
 const Dashboard: React.FC = () => {
   const [logs, setLedger] = useState<BusPacket[]>(() => {
@@ -11,15 +13,32 @@ const Dashboard: React.FC = () => {
     activeMissions: number;
     activeShelters: number;
     activeStaff: number;
+    costAccrued: number; // Future: sum of logged cost entries (USD)
   }
 
   const [stats, setStats] = useState<DashboardStats>(() => {
+    // Start at honest zeros — never show fabricated numbers on load
     return dataBus.getCache<DashboardStats>('dashboard_stats') || {
-      activeMissions: 3,
+      activeMissions: 0,
       activeShelters: 0,
-      activeStaff: 12
+      activeStaff: 0,
+      costAccrued: 0
     };
   });
+
+  // Live Firestore mission count (tactical_locations collection)
+  const [liveMissionCount, setLiveMissionCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    // Subscribe to active tactical locations as live mission count
+    const q = query(collection(db, 'tactical_locations'), where('tenant_id', '==', 'cascadia_em'));
+    const unsub = onSnapshot(
+      q,
+      (snap) => setLiveMissionCount(snap.size),
+      (err) => console.error('🚨 [DASHBOARD]: Firestore mission count failed', err)
+    );
+    return () => unsub();
+  }, []);
 
   const [responders, setResponders] = useState<ResponderUnit[]>([]);
 
@@ -137,50 +156,78 @@ const Dashboard: React.FC = () => {
   };
 
   const totalRespondersCount = responders.length > 0 ? responders.length : stats.activeStaff;
+  // Use live Firestore mission count if available, fall back to stats cache
+  const displayMissionCount = liveMissionCount !== null ? liveMissionCount : stats.activeMissions;
 
   return (
     <div className="space-y-6">
       <div className="border-b border-zinc-800 pb-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <h1 className="text-3xl font-black uppercase text-zinc-100 tracking-wider flex items-center gap-3">
-            <Activity className="text-yellow-500" />
+            <Activity style={{ color: 'var(--cem-gold)' }} />
             EOC Command Dashboard
           </h1>
           <p className="text-sm text-zinc-500 font-medium">Real-time situational intelligence and active mission oversight.</p>
         </div>
+        <div className="flex items-center gap-2">
+          <div className={`h-2 w-2 rounded-full ${liveMissionCount !== null ? 'bg-green-500 animate-pulse' : 'bg-zinc-600'}`} />
+          <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-zinc-500">
+            {liveMissionCount !== null ? 'LIVE SYNC ACTIVE' : 'CONNECTING...'}
+          </span>
+        </div>
       </div>
 
-      {/* Highlights Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="glass-card p-6 flex items-center justify-between">
+      {/* Highlights Grid — 4 tiles */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+
+        {/* Active Missions — live Firestore count */}
+        <div className="glass-card p-5 flex items-center justify-between">
           <div>
-            <span className="text-xs text-zinc-400 font-extrabold uppercase tracking-widest block mb-2">ACTIVE MISSIONS</span>
-            <span className="text-4xl font-black text-amber-500 font-mono">{stats.activeMissions}</span>
+            <span className="text-[10px] text-zinc-400 font-extrabold uppercase tracking-widest block mb-2">ACTIVE MISSIONS</span>
+            <span className="text-4xl font-black font-mono" style={{ color: 'var(--cem-gold)' }}>{displayMissionCount}</span>
+            {liveMissionCount !== null && (
+              <span className="text-[9px] font-mono text-zinc-600 block mt-1 uppercase tracking-wider">FIRESTORE LIVE</span>
+            )}
           </div>
-          <div className="w-14 h-14 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
-            <ShieldAlert size={28} className="text-amber-500" />
+          <div className="w-12 h-12 rounded-xl flex items-center justify-center" style={{ background: 'var(--cem-gold-subtle)', border: '1px solid rgba(224,169,5,0.2)' }}>
+            <ShieldAlert size={24} style={{ color: 'var(--cem-gold)' }} />
           </div>
         </div>
 
-        <div className="glass-card p-6 flex items-center justify-between">
+        {/* Active Facilities */}
+        <div className="glass-card p-5 flex items-center justify-between">
           <div>
-            <span className="text-xs text-zinc-400 font-extrabold uppercase tracking-widest block mb-2">ACTIVE FACILITIES</span>
+            <span className="text-[10px] text-zinc-400 font-extrabold uppercase tracking-widest block mb-2">ACTIVE FACILITIES</span>
             <span className="text-4xl font-black text-green-500 font-mono">{stats.activeShelters}</span>
           </div>
-          <div className="w-14 h-14 rounded-xl bg-green-500/10 border border-green-500/20 flex items-center justify-center">
-            <CheckCircle size={28} className="text-green-500" />
+          <div className="w-12 h-12 rounded-xl bg-green-500/10 border border-green-500/20 flex items-center justify-center">
+            <CheckCircle size={24} className="text-green-500" />
           </div>
         </div>
 
-        <div className="glass-card p-6 flex items-center justify-between">
+        {/* Responders Deployed */}
+        <div className="glass-card p-5 flex items-center justify-between">
           <div>
-            <span className="text-xs text-zinc-400 font-extrabold uppercase tracking-widest block mb-2">RESPONDERS DEPLOYED</span>
+            <span className="text-[10px] text-zinc-400 font-extrabold uppercase tracking-widest block mb-2">RESPONDERS DEPLOYED</span>
             <span className="text-4xl font-black text-cyan-500 font-mono">{totalRespondersCount}</span>
           </div>
-          <div className="w-14 h-14 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center">
-            <Activity size={28} className="text-cyan-500" />
+          <div className="w-12 h-12 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center">
+            <Activity size={24} className="text-cyan-500" />
           </div>
         </div>
+
+        {/* Cost Accrued — placeholder for Cost Monitoring module */}
+        <div className="glass-card p-5 flex items-center justify-between opacity-60 relative overflow-hidden">
+          <div>
+            <span className="text-[10px] text-zinc-400 font-extrabold uppercase tracking-widest block mb-2">COST ACCRUED</span>
+            <span className="text-4xl font-black text-zinc-500 font-mono">$0</span>
+            <span className="text-[9px] font-mono text-zinc-600 block mt-1 uppercase tracking-wider">MODULE PENDING</span>
+          </div>
+          <div className="w-12 h-12 rounded-xl bg-zinc-800/50 border border-zinc-700/30 flex items-center justify-center">
+            <DollarSign size={24} className="text-zinc-600" />
+          </div>
+        </div>
+
       </div>
 
       {/* Multi-Mission Tactical Resources (NIMS Dashboard Panel) */}

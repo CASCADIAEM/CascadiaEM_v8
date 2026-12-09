@@ -1033,7 +1033,7 @@ const MessagingCenter: React.FC = () => {
                                 (e.target as HTMLElement).style.display = 'none';
                               }}
                             />
-                            <span className="text-[10px] font-extrabold tracking-widest text-[#ffd000] uppercase font-sans">
+                            <span className="text-[10px] font-extrabold tracking-widest uppercase font-sans" style={{color:'var(--cem-gold)'}}>
                               {agencyName.toUpperCase()}
                             </span>
                           </div>
@@ -1048,7 +1048,7 @@ const MessagingCenter: React.FC = () => {
 
                             {body ? (
                               <div className="text-zinc-300 space-y-4 leading-relaxed font-sans">
-                                <p className="font-extrabold text-[#ffd000]">OPERATIONAL DIRECTIVE:</p>
+                                <p className="font-extrabold" style={{color:'var(--cem-gold)'}}>OPERATIONAL DIRECTIVE:</p>
                                 <p className="font-medium">{body}</p>
                                 <div className="border-t border-zinc-900 pt-3 text-[9px] text-zinc-500 space-y-1 font-bold">
                                   <div>{agencyName.toUpperCase()}</div>
@@ -1191,7 +1191,7 @@ const MessagingCenter: React.FC = () => {
                 </div>
                 <div className="bg-zinc-950 p-4 border border-zinc-900 rounded-xl space-y-1 text-left">
                   <span className="text-[10px] text-zinc-500 font-extrabold uppercase block leading-none">CONFIRMED (TTS)</span>
-                  <span className="text-lg font-black text-[#ffd000] font-mono">{deliveryStatus.confirmed}</span>
+                  <span className="text-lg font-black font-mono" style={{color:'var(--cem-gold)'}}>{deliveryStatus.confirmed}</span>
                 </div>
               </div>
 
@@ -1639,7 +1639,7 @@ const MessagingCenter: React.FC = () => {
                         <div className="w-full max-w-xl border border-zinc-900 rounded-xl overflow-hidden flex flex-col bg-zinc-950 shadow-2xl text-left font-sans text-xs">
                           <div className="bg-zinc-950 p-3.5 border-b border-zinc-900 flex items-center gap-2 select-none">
                             <img src={agencyLogo || "/assets/logo/cem_logo.png"} alt="Agency Logo" className="h-4 w-auto object-contain opacity-80" onError={e => (e.target as any).style.display = 'none'} />
-                            <span className="text-[9px] font-extrabold tracking-widest text-[#ffd000] uppercase">{agencyName.toUpperCase()}</span>
+                            <span className="text-[9px] font-extrabold tracking-widest uppercase" style={{color:'var(--cem-gold)'}}>{agencyName.toUpperCase()}</span>
                           </div>
                           
                           <div className="p-4 space-y-3 bg-[#0c0c10] flex-1">
@@ -1648,7 +1648,7 @@ const MessagingCenter: React.FC = () => {
                               <div className="text-zinc-200 font-extrabold uppercase leading-snug">{subject || 'NO SUBJECT LINE PROVIDED'}</div>
                             </div>
                             <div className="text-zinc-300 space-y-4 leading-relaxed font-sans pt-2">
-                              <p className="font-extrabold text-[#ffd000]">OPERATIONAL ALERT REPORT:</p>
+                              <p className="font-extrabold" style={{color:'var(--cem-gold)'}}>OPERATIONAL ALERT REPORT:</p>
                               <p className="font-medium whitespace-pre-wrap">{body || 'NO MESSAGE DRAFTED...'}</p>
                               <div className="border-t border-zinc-900 pt-3 text-[9px] text-zinc-500 space-y-0.5 font-bold">
                                 <div>{agencyName.toUpperCase()}</div>
@@ -1762,7 +1762,7 @@ const MessagingCenter: React.FC = () => {
                             </td>
                           </tr>
                           <tr className="border-t-[2px] border-zinc-900">
-                            <td className="py-3 text-[#ffd000] font-black uppercase tracking-wider">TOTAL ESTIMATED METRICS</td>
+                            <td className="py-3 font-black uppercase tracking-wider" style={{color:'var(--cem-gold)'}}>TOTAL ESTIMATED METRICS</td>
                             <td className="py-3 text-amber-500 font-mono font-black text-right">${estimatedCost.toFixed(4)}</td>
                           </tr>
                         </tbody>

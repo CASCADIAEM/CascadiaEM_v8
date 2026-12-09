@@ -444,10 +444,10 @@ const IncidentMap: React.FC = () => {
 
           marker.bindPopup(`
             <div style="color:#ffffff; font-family:sans-serif; min-width:180px;">
-              <b style="font-size:14px; color:#ffd000; tracking-wide; display:block; margin-bottom:2px;">${unit.name.toUpperCase()}</b>
+              <b style="font-size:14px; color:#e0a905; tracking-wide; display:block; margin-bottom:2px;">${unit.name.toUpperCase()}</b>
               <span style="font-size:11px; color:#a1a1aa;">Channel: ${unit.comm_channel || 'N/A'}</span>
               <hr style="border:0; border-top:1px solid rgba(255,255,255,0.15); margin:8px 0;">
-              <b style="font-size:11px; color:#ffd000; tracking-wider;">MANIFEST:</b>
+              <b style="font-size:11px; color:#e0a905; tracking-wider;">MANIFEST:</b>
               <ul style="font-size:11px; margin:4px 0; padding-left:16px; color:#e4e4e7; list-style-type:disc;">${manifestList}</ul>
               <button onclick="window.requestParFromMap('${unit.id}')" style="width:100%; background:${parColor}; color:#000; border:none; padding:6px; border-radius:4px; font-weight:700; margin-top:8px; cursor:pointer;">UPDATE PAR</button>
               <div style="display:grid; grid-template-columns: 1fr 1fr; gap:5px; margin-top:5px;">
@@ -486,7 +486,7 @@ const IncidentMap: React.FC = () => {
 
           marker.bindPopup(`
             <div style="color:#ffffff; font-family:sans-serif; min-width:150px;">
-              <b style="font-size:13px; color:#ffd000; display:block; margin-bottom:2px;">${p.full_name.toUpperCase()}</b>
+              <b style="font-size:13px; color:#e0a905; display:block; margin-bottom:2px;">${p.full_name.toUpperCase()}</b>
               <span style="font-size:11px; color:#a1a1aa;">Single Resource | ${p.role}</span>
               <hr style="border:0; border-top:1px solid rgba(255,255,255,0.15); margin:8px 0;">
               <div style="display:grid; grid-template-columns: 1fr 1fr; gap:5px;">

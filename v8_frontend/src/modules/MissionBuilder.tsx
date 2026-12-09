@@ -558,14 +558,23 @@ const MissionBuilder: React.FC = () => {
   const [operationsId, setOperationsId] = useState<string>(() => {
     return dataBus.getCache<string>('mission_builder_operations_id') || '2';
   });
+  const [planningId, setPlanningId] = useState<string>(() => {
+    return dataBus.getCache<string>('mission_builder_planning_id') || '2';
+  });
   const [logisticsId, setLogisticsId] = useState<string>(() => {
     return dataBus.getCache<string>('mission_builder_logistics_id') || '3';
+  });
+  const [financeId, setFinanceId] = useState<string>(() => {
+    return dataBus.getCache<string>('mission_builder_finance_id') || '3';
   });
   const [safetyId, setSafetyId] = useState<string>(() => {
     return dataBus.getCache<string>('mission_builder_safety_id') || '1';
   });
   const [pioId, setPIOId] = useState<string>(() => {
     return dataBus.getCache<string>('mission_builder_pio_id') || '2';
+  });
+  const [liaisonId, setLiaisonId] = useState<string>(() => {
+    return dataBus.getCache<string>('mission_builder_liaison_id') || '1';
   });
 
   // STEP 4: Where States (Facility Assignments)
@@ -635,9 +644,12 @@ const MissionBuilder: React.FC = () => {
     }
     dataBus.setCache('mission_builder_commander_id', commanderId);
     dataBus.setCache('mission_builder_operations_id', operationsId);
+    dataBus.setCache('mission_builder_planning_id', planningId);
     dataBus.setCache('mission_builder_logistics_id', logisticsId);
+    dataBus.setCache('mission_builder_finance_id', financeId);
     dataBus.setCache('mission_builder_safety_id', safetyId);
     dataBus.setCache('mission_builder_pio_id', pioId);
+    dataBus.setCache('mission_builder_liaison_id', liaisonId);
     dataBus.setCache('mission_builder_assigned_facility_ids', assignedFacilityIds);
     dataBus.setCache('mission_builder_facility_initial_states', facilityInitialStates);
     dataBus.setCache('mission_builder_objectives', objectives);
@@ -648,7 +660,7 @@ const MissionBuilder: React.FC = () => {
     classification, classCategory, opPeriodCode, eventStartDate, eventStartTime,
     eventEndDate, eventEndTime, address, city, county, state, zipCode,
     weatherForecast, safetyMessage, missionForecast, missionAlerts, weatherCoords,
-    commanderId, operationsId, logisticsId, safetyId, pioId,
+    commanderId, operationsId, planningId, logisticsId, financeId, safetyId, pioId, liaisonId,
     assignedFacilityIds, facilityInitialStates, objectives, agencyName, agencyLogo
   ]);
 
@@ -1030,12 +1042,18 @@ const MissionBuilder: React.FC = () => {
                   setCommanderId={setCommanderId}
                   operationsId={operationsId}
                   setOperationsId={setOperationsId}
+                  planningId={planningId}
+                  setPlanningId={setPlanningId}
                   logisticsId={logisticsId}
                   setLogisticsId={setLogisticsId}
+                  financeId={financeId}
+                  setFinanceId={setFinanceId}
                   safetyId={safetyId}
                   setSafetyId={setSafetyId}
                   pioId={pioId}
                   setPIOId={setPIOId}
+                  liaisonId={liaisonId}
+                  setLiaisonId={setLiaisonId}
                   contacts={contactsList}
                 />
               )}
@@ -1082,7 +1100,12 @@ const MissionBuilder: React.FC = () => {
                   safetyMessage={safetyMessage}
                   commanderId={commanderId}
                   operationsId={operationsId}
+                  planningId={planningId}
                   logisticsId={logisticsId}
+                  financeId={financeId}
+                  safetyId={safetyId}
+                  pioId={pioId}
+                  liaisonId={liaisonId}
                   assignedFacilityIds={assignedFacilityIds}
                   facilityInitialStates={facilityInitialStates}
                   objectives={objectives}
@@ -1275,56 +1298,86 @@ const MissionBuilder: React.FC = () => {
           <div className="bg-zinc-100 px-3 py-1 font-black text-[9px] border-b-2 border-black uppercase tracking-wider">
             SECTION 2: NIMS COMMAND STRUCTURE (ICS)
           </div>
-          <div className="grid grid-cols-3 divide-x divide-black text-left text-[9px] font-bold border-b border-black">
-            <div className="p-2">
-              <div className="text-[8px] font-black text-zinc-500 uppercase">INCIDENT COMMANDER (IC)</div>
-              <div className="font-extrabold text-[10px] mt-0.5 text-zinc-900">
+          <div className="grid grid-cols-4 divide-x divide-black text-left text-[9px] font-bold border-b border-black">
+            <div className="p-2 bg-amber-500/10">
+              <div className="text-[8px] font-black text-amber-700 uppercase">INCIDENT COMMANDER (IC)</div>
+              <div className="font-extrabold text-[10px] mt-0.5 text-zinc-900 truncate">
                 {(() => {
                   const c = contactsList.find(x => x.id === commanderId);
                   const p = getContactPhone(c);
-                  return c ? `${c.name} | ${p}${p && !p.toLowerCase().includes('cell') ? ' Cell' : ''}` : 'Unassigned';
+                  return c ? `${c.name} | ${p}` : 'Unassigned';
                 })()}
               </div>
             </div>
             <div className="p-2">
-              <div className="text-[8px] font-black text-zinc-500 uppercase">OPERATIONS SECTION CHIEF</div>
-              <div className="font-extrabold text-[10px] mt-0.5 text-zinc-900">
+              <div className="text-[8px] font-black text-zinc-500 uppercase">SAFETY OFFICER (SOF)</div>
+              <div className="font-extrabold text-[10px] mt-0.5 text-zinc-900 truncate">
                 {(() => {
-                  const c = contactsList.find(x => x.id === operationsId);
+                  const c = contactsList.find(x => x.id === safetyId);
                   const p = getContactPhone(c);
-                  return c ? `${c.name} | ${p}${p && !p.toLowerCase().includes('cell') ? ' Cell' : ''}` : 'Unassigned';
+                  return c ? `${c.name} | ${p}` : 'Unassigned';
                 })()}
               </div>
             </div>
             <div className="p-2">
-              <div className="text-[8px] font-black text-zinc-500 uppercase">LOGISTICS SECTION CHIEF</div>
-              <div className="font-extrabold text-[10px] mt-0.5 text-zinc-900">
+              <div className="text-[8px] font-black text-zinc-500 uppercase">PUBLIC INFO OFFICER (PIO)</div>
+              <div className="font-extrabold text-[10px] mt-0.5 text-zinc-900 truncate">
                 {(() => {
-                  const c = contactsList.find(x => x.id === logisticsId);
+                  const c = contactsList.find(x => x.id === pioId);
                   const p = getContactPhone(c);
-                  return c ? `${c.name} | ${p}${p && !p.toLowerCase().includes('cell') ? ' Cell' : ''}` : 'Unassigned';
+                  return c ? `${c.name} | ${p}` : 'Unassigned';
+                })()}
+              </div>
+            </div>
+            <div className="p-2">
+              <div className="text-[8px] font-black text-zinc-500 uppercase">LIAISON OFFICER (LNO)</div>
+              <div className="font-extrabold text-[10px] mt-0.5 text-zinc-900 truncate">
+                {(() => {
+                  const c = contactsList.find(x => x.id === liaisonId);
+                  const p = getContactPhone(c);
+                  return c ? `${c.name} | ${p}` : 'Unassigned';
                 })()}
               </div>
             </div>
           </div>
-          <div className="grid grid-cols-2 divide-x divide-black text-left text-[9px] font-bold">
+          <div className="grid grid-cols-4 divide-x divide-black text-left text-[9px] font-bold">
             <div className="p-2">
-              <div className="text-[8px] font-black text-zinc-500 uppercase">INCIDENT SAFETY OFFICER</div>
-              <div className="font-extrabold text-[10px] mt-0.5 text-zinc-900">
+              <div className="text-[8px] font-black text-zinc-500 uppercase">OPERATIONS CHIEF (OPS)</div>
+              <div className="font-extrabold text-[10px] mt-0.5 text-zinc-900 truncate">
                 {(() => {
-                  const c = contactsList.find(x => x.id === safetyId);
+                  const c = contactsList.find(x => x.id === operationsId);
                   const p = getContactPhone(c);
-                  return c ? `${c.name} | ${p}${p && !p.toLowerCase().includes('cell') ? ' Cell' : ''}` : 'Unassigned';
+                  return c ? `${c.name} | ${p}` : 'Unassigned';
                 })()}
               </div>
             </div>
             <div className="p-2">
-              <div className="text-[8px] font-black text-zinc-500 uppercase">PUBLIC INFORMATION OFFICER (PIO)</div>
-              <div className="font-extrabold text-[10px] mt-0.5 text-zinc-900">
+              <div className="text-[8px] font-black text-zinc-500 uppercase">PLANNING CHIEF (PLAN)</div>
+              <div className="font-extrabold text-[10px] mt-0.5 text-zinc-900 truncate">
                 {(() => {
-                  const c = contactsList.find(x => x.id === pioId);
+                  const c = contactsList.find(x => x.id === planningId);
                   const p = getContactPhone(c);
-                  return c ? `${c.name} | ${p}${p && !p.toLowerCase().includes('cell') ? ' Cell' : ''}` : 'Unassigned';
+                  return c ? `${c.name} | ${p}` : 'Unassigned';
+                })()}
+              </div>
+            </div>
+            <div className="p-2">
+              <div className="text-[8px] font-black text-zinc-500 uppercase">LOGISTICS CHIEF (LOG)</div>
+              <div className="font-extrabold text-[10px] mt-0.5 text-zinc-900 truncate">
+                {(() => {
+                  const c = contactsList.find(x => x.id === logisticsId);
+                  const p = getContactPhone(c);
+                  return c ? `${c.name} | ${p}` : 'Unassigned';
+                })()}
+              </div>
+            </div>
+            <div className="p-2">
+              <div className="text-[8px] font-black text-zinc-500 uppercase">FINANCE CHIEF (FIN)</div>
+              <div className="font-extrabold text-[10px] mt-0.5 text-zinc-900 truncate">
+                {(() => {
+                  const c = contactsList.find(x => x.id === financeId);
+                  const p = getContactPhone(c);
+                  return c ? `${c.name} | ${p}` : 'Unassigned';
                 })()}
               </div>
             </div>

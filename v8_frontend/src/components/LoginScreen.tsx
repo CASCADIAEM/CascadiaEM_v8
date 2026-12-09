@@ -70,7 +70,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   };
 
   return (
-    <div className="min-h-screen bg-[#050505] text-[#f4f4f5] flex flex-col items-center justify-center p-4 sm:p-8 font-sans selection:bg-[#d4af37]/30 selection:text-white">
+    <div className="min-h-screen bg-[#050505] text-[#f4f4f5] flex flex-col items-center justify-center p-4 sm:p-8 font-sans" style={{ '--tw-selection-color': 'var(--cem-gold)' } as React.CSSProperties}>
       <motion.div 
         initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
@@ -91,7 +91,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           <h1 className="text-base sm:text-lg md:text-xl font-black uppercase text-zinc-100 tracking-tight whitespace-nowrap font-sans">
             Cascadia Emergency Management
           </h1>
-          <p className="text-xs font-bold text-[#d4af37] tracking-widest uppercase mt-1.5">
+          <p className="text-xs font-bold tracking-widest uppercase mt-1.5" style={{ color: 'var(--cem-gold)' }}>
             User Login Portal
           </p>
         </div>
@@ -113,7 +113,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="operator@cascadia-em.com"
-                className="w-full pl-10 pr-3 py-2.5 bg-[#121215] border-2 border-zinc-800 rounded text-sm text-zinc-100 focus:outline-none focus:border-[#d4af37] transition-all font-mono placeholder:text-zinc-600"
+                className="w-full pl-10 pr-3 py-2.5 bg-[#121215] border-2 border-zinc-800 rounded text-sm text-zinc-100 focus:outline-none transition-all font-mono placeholder:text-zinc-600" style={{ '--focus-border': 'var(--cem-gold)' } as any} onFocus={e => (e.target.style.borderColor = 'var(--cem-gold)')} onBlur={e => (e.target.style.borderColor = '')}  
               />
             </div>
           </div>
@@ -132,7 +132,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••••••"
-                className="w-full pl-10 pr-10 py-2.5 bg-[#121215] border-2 border-zinc-800 rounded text-sm text-zinc-100 focus:outline-none focus:border-[#d4af37] transition-all font-mono placeholder:text-zinc-600"
+                className="w-full pl-10 pr-10 py-2.5 bg-[#121215] border-2 border-zinc-800 rounded text-sm text-zinc-100 focus:outline-none transition-all font-mono placeholder:text-zinc-600" onFocus={e => (e.target.style.borderColor = 'var(--cem-gold)')} onBlur={e => (e.target.style.borderColor = '')}
               />
               <button
                 type="button"
@@ -150,7 +150,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               User License Agreement (ULA)
             </label>
             <div className="h-32 overflow-y-auto p-3 bg-[#121215] border-2 border-zinc-800 rounded text-[11px] leading-relaxed text-zinc-400 font-mono space-y-2 scrollbar-thin scrollbar-thumb-zinc-700">
-              <div className="font-extrabold text-[#d4af37] mb-1 border-b border-zinc-800 pb-1 uppercase">
+              <div className="font-extrabold mb-1 border-b border-zinc-800 pb-1 uppercase" style={{ color: 'var(--cem-gold)' }}>
                 Cascadia Emergency Management, LLC — Master User Agreement & Terms of Service
               </div>
               <p className="text-[10px] text-zinc-400 font-bold uppercase">
@@ -220,7 +220,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 type="checkbox"
                 checked={agreeUla}
                 onChange={(e) => setAgreeUla(e.target.checked)}
-                className="mt-0.5 h-4.5 w-4.5 accent-[#d4af37] border-2 border-zinc-700 bg-[#121215] rounded cursor-pointer"
+                className="mt-0.5 h-4.5 w-4.5 border-2 border-zinc-700 bg-[#121215] rounded cursor-pointer"
               />
               <span className="text-[11px] font-bold text-zinc-300 uppercase tracking-tight leading-tight">
                 I accept all the terms of the Cascadia EM User License Agreement.
@@ -244,13 +244,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-3.5 bg-black hover:bg-zinc-900 text-zinc-100 font-black text-xs uppercase tracking-widest rounded border-2 border-[#d4af37] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-[2px_2px_0px_#d4af37] active:translate-y-0.5"
+            className="w-full py-3.5 bg-black hover:bg-zinc-900 text-zinc-100 font-black text-xs uppercase tracking-widest rounded border-2 transition-all flex items-center justify-center gap-2 cursor-pointer active:translate-y-0.5" style={{ borderColor: 'var(--cem-gold)', boxShadow: '2px 2px 0px var(--cem-gold)' }}  
           >
             {isLoading ? (
-              <span className="h-4 w-4 border-2 border-[#d4af37] border-t-transparent rounded-full animate-spin" />
+              <span className="h-4 w-4 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: 'var(--cem-gold)', borderTopColor: 'transparent' }} />
             ) : (
               <>
-                <Key size={14} className="text-[#d4af37]" />
+                <Key size={14} style={{ color: 'var(--cem-gold)' }} />
                 Authenticate & Access Dashboard
               </>
             )}

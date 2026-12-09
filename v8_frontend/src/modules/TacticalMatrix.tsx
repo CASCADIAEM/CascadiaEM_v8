@@ -665,8 +665,8 @@ const TacticalMatrix: React.FC = () => {
       case 'medium':
         return {
           borderColor: 'border-zinc-800/80',
-          topBarColor: 'bg-[#ffd000]',
-          textColor: 'text-[#ffd000]',
+          topBarColor: 'bg-[#e0a905]',
+          textColor: 'text-[var(--cem-gold)]',
           bgGlow: 'shadow-[0_0_15px_rgba(255,208,0,0.1)]',
           badgeColor: 'bg-amber-950/60 border-amber-500/30 text-amber-400'
         };
@@ -1399,7 +1399,7 @@ const TacticalMatrix: React.FC = () => {
                         </div>
 
                         {/* Row 2: Sector Info */}
-                        <div className="text-xs font-extrabold text-[#ffd000] tracking-wider uppercase mt-1.5 leading-none font-sans">
+                        <div className="text-xs font-extrabold tracking-wider uppercase mt-1.5 leading-none font-sans" style={{color:'var(--cem-gold)'}}>
                           STAGING AREA POOL
                         </div>
 
@@ -1469,7 +1469,7 @@ const TacticalMatrix: React.FC = () => {
                         </div>
 
                         {/* Row 2: Sector Info */}
-                        <div className="text-xs font-extrabold text-[#ffd000] tracking-wider uppercase mt-1.5 leading-none font-sans truncate">
+                        <div className="text-xs font-extrabold tracking-wider uppercase mt-1.5 leading-none font-sans truncate" style={{color:'var(--cem-gold)'}}>
                           {getTargetLabel(team.targetId)}
                         </div>
 
@@ -1874,7 +1874,7 @@ const TacticalMatrix: React.FC = () => {
                           return cleanTitleAndType(title, type);
                         })()}
                       </div>
-                      <div className="text-xs font-extrabold text-[#ffd000] tracking-wider uppercase mt-1.5 leading-none flex items-center gap-1.5 font-sans">
+                      <div className="text-xs font-extrabold tracking-wider uppercase mt-1.5 leading-none flex items-center gap-1.5 font-sans" style={{color:'var(--cem-gold)'}}>
                         <span>{selectedIncident.division || 'DIV-A'}</span>
                         <span className="text-zinc-700 font-normal">|</span>
                         <span className="truncate" title={addressText}>{cleanAddressForDisplay(addressText).toUpperCase()}</span>
@@ -1948,7 +1948,7 @@ const TacticalMatrix: React.FC = () => {
                       <Activity size={15} className="text-amber-500" />
                       <span className="text-xs font-bold text-zinc-400 font-mono">COORDINATES:</span>
                     </div>
-                    <span className="text-xs font-black text-[#ffd000] font-mono">{selectedIncident.lat.toFixed(5)}, {selectedIncident.lng.toFixed(5)}</span>
+                    <span className="text-xs font-black font-mono" style={{color:'var(--cem-gold)'}}>{selectedIncident.lat.toFixed(5)}, {selectedIncident.lng.toFixed(5)}</span>
                   </div>
 
                   {/* Narrative Block */}

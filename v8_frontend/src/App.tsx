@@ -592,7 +592,7 @@ const App: React.FC = () => {
           onClick={() => handleNodeClick(node)}
           className={`group flex items-center h-8.5 rounded px-1 text-left transition-all duration-100 select-none cursor-pointer ${
             isCurrent 
-              ? 'bg-amber-500/10 text-[#ffd000] border-r-[2px] border-amber-500/80 shadow-[inset_1px_0_0_rgba(245,158,11,0.05)]' 
+              ? 'bg-[rgba(224,169,5,0.08)] text-[#e0a905] border-r-[2px] border-[#e0a905]/60 shadow-[inset_1px_0_0_rgba(224,169,5,0.05)]' 
               : 'text-zinc-400 hover:bg-zinc-900/20 hover:text-zinc-200'
           }`}
         >
@@ -753,7 +753,7 @@ const App: React.FC = () => {
               <div className="flex items-center gap-4">
                 <div className="flex items-center gap-2">
                   <div className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
-                  <span className="text-[10px] font-mono font-black text-[#ffd000] tracking-widest uppercase">
+                  <span className="text-[10px] font-mono font-black tracking-widest uppercase" style={{ color: 'var(--cem-gold)' }}>
                     CASCADIA EM WATCH CENTER SUITE
                   </span>
                 </div>
@@ -786,7 +786,7 @@ const App: React.FC = () => {
                   onClick={handleLogout}
                   className="px-2.5 py-1.5 bg-[#8b0000] hover:bg-red-700 text-white rounded-lg text-[10px] font-mono font-black uppercase transition-all active:scale-95 cursor-pointer flex items-center gap-1 shadow-[1px_1px_0px_#000000]"
                 >
-                  <LogOut size={12} className="text-[#d4af37]" />
+                  <LogOut size={12} style={{ color: 'var(--cem-gold)' }} />
                   Log Out
                 </button>
               </div>
@@ -887,120 +887,107 @@ const App: React.FC = () => {
           {/* Main Frame Viewport Base Workspace */}
           <div className="flex-1 flex overflow-hidden">
             
-            {/* COLLAPSIBLE FILE TREE SIDEBAR */}
-            <motion.aside 
-              initial={false}
-              animate={{ width: sidebarOpen ? 330 : 70 }}
-              className="bg-[#08080a] border-r border-zinc-900 h-full flex flex-col z-20 print:hidden relative"
-            >
-              {/* Brand Logo Header */}
-              <div className="p-4 flex items-center justify-between border-b border-zinc-900/60">
-                {sidebarOpen ? (
-                  <div className="flex items-center gap-2 select-none">
-                    <img 
-                      src="/assets/logo/cem_logo.png" 
-                      alt="Logo" 
-                      className="h-10 w-auto object-contain"
-                      onError={(e) => {
-                        (e.target as HTMLElement).style.display = 'none';
-                      }}
-                    />
-                    <span className="font-sans font-black text-sm tracking-widest text-[#ffd000]">
-                      CASCADIA EM
-                    </span>
-                  </div>
-                ) : (
-                  <div className="mx-auto select-none">
-                    <img 
-                      src="/assets/logo/cem_logo.png" 
-                      alt="Logo" 
-                      className="h-8 w-auto object-contain"
-                      onError={(e) => {
-                        (e.target as HTMLElement).style.display = 'none';
-                      }}
-                    />
-                  </div>
-                )}
-                
-                {sidebarOpen && (
-                  <button 
-                    onClick={() => setSidebarOpen(false)}
-                    className="p-1.5 bg-zinc-900/60 hover:bg-zinc-800 border border-zinc-800/80 hover:border-zinc-750 rounded-lg text-zinc-400 hover:text-zinc-100 transition-all cursor-pointer"
-                  >
-                    <X size={13} />
-                  </button>
-                )}
+            {/* PERSISTENT 60px FAST-ACCESS ICON RAIL */}
+            <aside className="w-[60px] bg-[#060608] border-r border-zinc-900 h-full flex flex-col items-center py-3 z-30 print:hidden shrink-0 select-none">
+              {/* Brand Logo / Drawer Toggle Button */}
+              <button 
+                onClick={() => setSidebarOpen(!sidebarOpen)}
+                className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all cursor-pointer mb-3 border ${
+                  sidebarOpen 
+                    ? 'bg-amber-500/10 border-amber-500/40 text-amber-500' 
+                    : 'bg-zinc-900/60 border-zinc-800 hover:border-zinc-700 text-zinc-400 hover:text-zinc-100'
+                }`}
+                title={sidebarOpen ? "Collapse Folder Drawer" : "Expand Folder Drawer"}
+              >
+                <Menu size={18} />
+              </button>
+
+              <div className="w-8 h-[1px] bg-zinc-900 mb-3" />
+
+              {/* Pinned Primary Module Icons */}
+              <div className="flex-1 flex flex-col items-center space-y-2.5 overflow-y-auto custom-scroll w-full px-2">
+                {activeRegistry.map((module) => {
+                  const isCurrent = activeModule?.id === module.id;
+                  return (
+                    <button
+                      key={module.id}
+                      onClick={() => setActiveModule(module)}
+                      className={`h-10 w-10 shrink-0 flex items-center justify-center rounded-xl transition-all active:scale-90 relative group cursor-pointer ${
+                        isCurrent 
+                          ? 'bg-amber-500/10 border border-amber-500/40 text-amber-500 shadow-[0_0_15px_rgba(245,158,11,0.12)]' 
+                          : 'bg-transparent text-zinc-500 hover:text-zinc-200 hover:bg-zinc-900/40 border border-transparent'
+                      }`}
+                    >
+                      <module.icon size={18} />
+                      
+                      {/* High-fidelity tooltips */}
+                      <div className="absolute left-[65px] bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 rounded-lg text-[9px] font-mono font-black uppercase tracking-wider text-zinc-200 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 shadow-2xl border-l-[3px] border-l-amber-500">
+                        {module.name}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
 
-              {/* Collapsed Sidebar Active Icon Toolbar */}
-              {!sidebarOpen ? (
-                <div className="flex-1 flex flex-col items-center py-4 px-2 space-y-3 overflow-y-auto custom-scroll">
-                  <button 
-                    onClick={() => setSidebarOpen(true)}
-                    className="w-10 h-10 flex items-center justify-center bg-zinc-900/60 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-750 rounded-xl text-zinc-400 hover:text-zinc-100 transition-all cursor-pointer mb-2"
-                    title="Expand Navigation Menu"
-                  >
-                    <Menu size={16} />
-                  </button>
+              {/* Bottom Settings Icon Button */}
+              <button 
+                onClick={() => setAdminShelfOpen(!adminShelfOpen)}
+                className="mt-auto h-10 w-10 flex items-center justify-center bg-zinc-900/50 hover:bg-zinc-900 border border-zinc-800 rounded-xl text-zinc-500 hover:text-amber-500 transition-all cursor-pointer"
+                title="System Settings & OS Toggles"
+              >
+                <Settings size={16} className="animate-spin-slow" />
+              </button>
+            </aside>
 
-                  <div className="w-8 h-[1px] bg-zinc-900" />
+            {/* COLLAPSIBLE FILE TREE DRAWER */}
+            <AnimatePresence initial={false}>
+              {sidebarOpen && (
+                <motion.aside 
+                  initial={{ width: 0, opacity: 0 }}
+                  animate={{ width: 280, opacity: 1 }}
+                  exit={{ width: 0, opacity: 0 }}
+                  transition={{ type: 'spring', damping: 25, stiffness: 220 }}
+                  className="bg-[#08080a] border-r border-zinc-900 h-full flex flex-col z-20 print:hidden relative overflow-hidden shrink-0"
+                >
+                  {/* Brand Logo Header */}
+                  <div className="p-4 flex items-center justify-between border-b border-zinc-900/60 shrink-0">
+                    <div className="flex items-center gap-2 select-none">
+                      <img 
+                        src="/assets/logo/cem_logo.png" 
+                        alt="Logo" 
+                        className="h-8 w-auto object-contain"
+                        onError={(e) => {
+                          (e.target as HTMLElement).style.display = 'none';
+                        }}
+                      />
+                      <span className="font-sans font-black text-xs tracking-widest" style={{ color: 'var(--cem-gold)' }}>
+                        CASCADIA EM
+                      </span>
+                    </div>
+                    
+                    <button 
+                      onClick={() => setSidebarOpen(false)}
+                      className="p-1 bg-zinc-900/60 hover:bg-zinc-800 border border-zinc-800 rounded-lg text-zinc-400 hover:text-zinc-100 transition-all cursor-pointer"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
 
-                  {activeRegistry.map((module) => {
-                    const isCurrent = activeModule?.id === module.id;
-                    return (
-                      <button
-                        key={module.id}
-                        onClick={() => setActiveModule(module)}
-                        className={`h-10 w-10 shrink-0 flex items-center justify-center rounded-xl transition-all active:scale-90 relative group cursor-pointer ${
-                          isCurrent 
-                            ? 'bg-amber-500/10 border border-amber-500/30 text-amber-500 shadow-[0_0_15px_rgba(245,158,11,0.08)]' 
-                            : 'bg-transparent text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900/30'
-                        }`}
-                      >
-                        <module.icon size={18} />
-                        
-                        {/* High-fidelity tooltips */}
-                        <div className="absolute left-14 bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 rounded-lg text-[9px] font-mono font-black uppercase tracking-wider text-zinc-200 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 shadow-xl border-l-[2px] border-l-amber-500">
-                          {module.name}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                /* Fully Expanded Scrollable Folder Tree */
-                <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1 custom-scroll">
-                  {SIDEBAR_TREE_NODES.filter(isNodeVisible).map((node) => renderNode(node))}
-                </nav>
-              )}
+                  {/* Fully Expanded Scrollable Folder Tree */}
+                  <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1 custom-scroll">
+                    {SIDEBAR_TREE_NODES.filter(isNodeVisible).map((node) => renderNode(node))}
+                  </nav>
 
-              {/* Bottom Quick-Launch settings dock */}
-              <div className="p-3 border-t border-zinc-900 bg-[#060608] flex items-center justify-between select-none">
-                {sidebarOpen ? (
-                  <>
+                  {/* Bottom Status Indicator */}
+                  <div className="p-3 border-t border-zinc-900 bg-[#060608] flex items-center justify-between select-none shrink-0">
                     <div className="flex items-center gap-1.5">
                       <div className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
                       <span className="text-[8px] font-mono font-black text-zinc-500 tracking-wider">SECURE LINK · ON-AIR</span>
                     </div>
-                    <button 
-                      onClick={() => setAdminShelfOpen(!adminShelfOpen)}
-                      className="p-1.5 bg-zinc-900/50 hover:bg-zinc-900 border border-zinc-800 rounded text-zinc-500 hover:text-amber-500 transition-all cursor-pointer"
-                      title="Quick System Config"
-                    >
-                      <Settings size={12} className="animate-spin-slow" />
-                    </button>
-                  </>
-                ) : (
-                  <button 
-                    onClick={() => setAdminShelfOpen(!adminShelfOpen)}
-                    className="mx-auto h-8 w-8 flex items-center justify-center bg-zinc-900/50 hover:bg-zinc-900 border border-zinc-800 rounded-lg text-zinc-500 hover:text-amber-500 transition-all cursor-pointer"
-                    title="Quick System Config"
-                  >
-                    <Settings size={14} className="animate-spin-slow" />
-                  </button>
-                )}
-              </div>
-            </motion.aside>
+                  </div>
+                </motion.aside>
+              )}
+            </AnimatePresence>
 
             {/* Active Render Window Workspace Context */}
             <main className="flex-1 overflow-y-auto bg-[#050505] p-6 custom-scroll">
