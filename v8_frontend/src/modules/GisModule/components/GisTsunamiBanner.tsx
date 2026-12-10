@@ -1,72 +1,106 @@
 // -------------------------------------------------------------
-// Tsunami Threat Banner HUD Component
+// Real-Time Tsunami Status & Wave Probe HUD Banner
 // -------------------------------------------------------------
 
 import React from 'react';
-import { Radio, AlertTriangle } from 'lucide-react';
+import { Radio, AlertTriangle, CheckCircle2, FileText, X } from 'lucide-react';
 import { GisDraggableOverlay } from './GisDraggableOverlay';
 
 interface TsunamiBannerProps {
   targetArea: string;
+  sourceLabel: string;
+  distanceKm: number | null;
   travelTime: string;
   potentialImpact: string;
   countdown: string;
   colorClass: string;
+  hasActiveAlert: boolean;
+  isClickedProbe: boolean;
+  onOpenBulletin: () => void;
+  onClearProbe?: () => void;
 }
 
 export const GisTsunamiBanner: React.FC<TsunamiBannerProps> = ({
   targetArea,
+  sourceLabel,
+  distanceKm,
   travelTime,
   potentialImpact,
   countdown,
   colorClass,
+  hasActiveAlert,
+  isClickedProbe,
+  onOpenBulletin,
+  onClearProbe,
 }) => {
   return (
-    <GisDraggableOverlay style={{ bottom: '2rem', left: '15%' }}>
-      <div className="bg-[#0c101a]/95 backdrop-blur-md border border-slate-800/80 rounded-2xl px-6 py-4 flex items-center justify-between shadow-2xl gap-8 min-w-[750px] text-slate-100 font-sans">
-        <div className="flex items-center gap-4 text-left">
-          <div className="w-12 h-12 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400 text-xl shadow-inner shrink-0">
-            <Radio className="w-6 h-6 text-sky-400 animate-spin" style={{ animationDuration: '10s' }} />
+    <GisDraggableOverlay style={{ bottom: '1.5rem', left: '5%' }}>
+      <div className="bg-[#0b0f19]/95 backdrop-blur-md border border-[#F59E0B]/45 rounded-xl px-5 py-3.5 flex flex-wrap items-center justify-between shadow-2xl gap-5 max-w-[92vw] text-[#f8fafc] font-sans">
+        <div className="flex items-center gap-3.5 text-left">
+          <div className="w-10 h-10 rounded-lg bg-[#131B2F] border border-[#FBBF24]/50 flex items-center justify-center shrink-0">
+            <Radio className="w-5 h-5 text-[#FBBF24]" aria-hidden="true" />
           </div>
           <div>
-            <span className="text-slate-500 font-mono text-[9px] font-black tracking-widest block uppercase">
-              Tactical Monitoring Threat Zone
+            <span className="text-slate-300 text-xs font-bold block">
+              {isClickedProbe ? 'Clicked Map Wave Probe' : 'Real-Time NOAA Tsunami Status'}
             </span>
-            <span className="text-white font-black uppercase tracking-wider text-sm block mt-0.5">
-              {targetArea}
+            <span className="text-[#f8fafc] font-extrabold text-sm block mt-0.5">
+              {sourceLabel} → {targetArea}
             </span>
           </div>
         </div>
 
-        <div className="w-px h-8 bg-slate-800 hidden md:block" />
-
-        <div className="text-left hidden md:block">
-          <span className="text-slate-500 font-mono text-[9px] font-black tracking-widest block uppercase">
-            Wave Travel Time Range
+        <div className="text-left">
+          <span className="text-slate-300 text-xs font-bold block">
+            {distanceKm !== null ? `Great-Circle Distance (${distanceKm.toLocaleString()} km)` : 'Coastal Monitoring'}
           </span>
-          <span className="text-cyan-400 font-mono font-black text-sm block mt-0.5">{travelTime}</span>
+          <span className="text-[#FBBF24] font-extrabold text-sm block mt-0.5">{travelTime}</span>
         </div>
-
-        <div className="w-px h-8 bg-slate-800 hidden md:block" />
 
         <div className="text-left">
-          <span className="text-slate-500 font-mono text-[9px] font-black tracking-widest block uppercase">
-            Potential Impact Tier
-          </span>
-          <span className="text-emerald-400 font-black tracking-wide text-xs uppercase block mt-0.5 flex items-center gap-1">
-            <AlertTriangle className="w-3.5 h-3.5 text-amber-400 inline" /> {potentialImpact}
+          <span className="text-slate-300 text-xs font-bold block">Status</span>
+          <span className="font-extrabold text-xs block mt-0.5 inline-flex items-center gap-1.5 text-slate-100">
+            {hasActiveAlert ? (
+              <AlertTriangle className="w-3.5 h-3.5 text-red-400" aria-hidden="true" />
+            ) : (
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+            )}
+            <span>{potentialImpact}</span>
           </span>
         </div>
 
-        <div className="w-px h-8 bg-slate-800" />
+        <div className="text-left">
+          <span className="text-slate-300 text-xs font-bold block">Wave ETA / Status</span>
+          <span className={`text-sm block mt-0.5 ${colorClass}`}>{countdown}</span>
+        </div>
 
-        <div className="text-right">
-          <span className="text-slate-500 font-mono text-[9px] font-black tracking-widest block uppercase">
-            Countdown Chronology
-          </span>
-          <span className={`font-mono text-sm block mt-0.5 tracking-widest ${colorClass}`}>
-            {countdown}
-          </span>
+        <div className="flex items-center gap-2 pointer-events-auto">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenBulletin();
+            }}
+            className="eoc-button-primary adaptive-control px-3 py-1.5 text-xs"
+          >
+            <FileText size={14} aria-hidden="true" />
+            <span>Last Tsunami Bulletin</span>
+          </button>
+
+          {isClickedProbe && onClearProbe && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onClearProbe();
+              }}
+              aria-label="Clear clicked wave probe"
+              className="eoc-button adaptive-control px-2.5 py-1.5 text-xs"
+            >
+              <X size={14} aria-hidden="true" />
+              <span>Clear Waves</span>
+            </button>
+          )}
         </div>
       </div>
     </GisDraggableOverlay>

@@ -475,7 +475,7 @@ export default function WeatherHazards() {
             WEATHER FORECAST
           </h1>
           <p className="text-[10px] font-mono font-bold text-zinc-500 uppercase tracking-widest mt-1">
-            Sovereign EOC Tactical Observation & Emergency Alert Core · v7.2.1
+            Cascadia EM Weather &amp; Hazard Monitoring · Active Watch
           </p>
         </div>
         

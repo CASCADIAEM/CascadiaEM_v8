@@ -1,30 +1,65 @@
 // -------------------------------------------------------------
-// GIS Master Operational Control & Layer Panel Component
+// GIS Master Operational Control & All-Hazards Layer Panel
 // -------------------------------------------------------------
 
 import React, { useState } from 'react';
-import { Crosshair, RefreshCw, Radio, Shield, Flame, Activity, CloudRain, Wind, Layers, Navigation, Camera } from 'lucide-react';
+import {
+  Crosshair,
+  RefreshCw,
+  Radio,
+  Shield,
+  Flame,
+  Activity,
+  CloudRain,
+  Wind,
+  Layers,
+  Navigation,
+  Camera,
+  AlertTriangle,
+  Map as MapIcon,
+  Mountain,
+  Waves,
+} from 'lucide-react';
 import { GisDraggableOverlay } from './GisDraggableOverlay';
 import { GisVectorDrawer } from './GisVectorDrawer';
 import { GisIcsExporter } from './GisIcsExporter';
+import { GisDisciplineCopTab } from './GisDisciplineCopTab';
+import { HelpTip } from '../../../components/ui/HelpTip';
+import type { HazardLayerToggles } from '../utils/hazardLayers';
+import type {
+  DisciplineCopItem,
+  DisciplineLayerKey,
+  DisciplineLayerToggles,
+} from '../utils/disciplineCopLayers';
+
+interface LayerCounts {
+  weatherAlerts: number;
+  quakes: number;
+  volcanoes: number;
+  floodGauges: number;
+}
 
 interface LayerConfigPanelProps {
   mapStyle: 'dark' | 'street' | 'topo' | 'satellite';
   setMapStyle: (style: 'dark' | 'street' | 'topo' | 'satellite') => void;
-  layerUsgs: boolean;
-  setLayerUsgs: (val: boolean) => void;
-  layerTsunami: boolean;
-  setLayerTsunami: (val: boolean) => void;
-  layerRadar: boolean;
-  setLayerRadar: (val: boolean) => void;
-  layerAqi: boolean;
-  setLayerAqi: (val: boolean) => void;
-  layerSmoke: boolean;
-  setLayerSmoke: (val: boolean) => void;
-  layerWildfire: boolean;
-  setLayerWildfire: (val: boolean) => void;
-  layerInfra: boolean;
-  setLayerInfra: (val: boolean) => void;
+  layers: HazardLayerToggles;
+  onToggleLayer: (key: keyof HazardLayerToggles) => void;
+  onSetAllHazards: (enabled: boolean) => void;
+  disciplineLayers: DisciplineLayerToggles;
+  onToggleDiscipline: (key: DisciplineLayerKey) => void;
+  onSetAllDisciplines: (enabled: boolean) => void;
+  copItems: DisciplineCopItem[];
+  canEditCop: boolean;
+  onAddCopItem: (payload: {
+    discipline: DisciplineLayerKey;
+    title: string;
+    status: DisciplineCopItem['status'];
+    keyAttributes: string;
+    lat: number;
+    lon: number;
+  }) => void;
+  onRemoveCopItem: (id: string) => void;
+  counts: LayerCounts;
   overlayTimezones: boolean;
   setOverlayTimezones: (val: boolean) => void;
   overlayTsunamiBanner: boolean;
@@ -37,23 +72,28 @@ interface LayerConfigPanelProps {
   mapInstance: any;
 }
 
+interface LayerRowSpec {
+  key: keyof HazardLayerToggles;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  iconColor: string;
+  badge?: string;
+}
+
 export const GisLayerConfigPanel: React.FC<LayerConfigPanelProps> = ({
   mapStyle,
   setMapStyle,
-  layerUsgs,
-  setLayerUsgs,
-  layerTsunami,
-  setLayerTsunami,
-  layerRadar,
-  setLayerRadar,
-  layerAqi,
-  setLayerAqi,
-  layerSmoke,
-  setLayerSmoke,
-  layerWildfire,
-  setLayerWildfire,
-  layerInfra,
-  setLayerInfra,
+  layers,
+  onToggleLayer,
+  onSetAllHazards,
+  disciplineLayers,
+  onToggleDiscipline,
+  onSetAllDisciplines,
+  copItems,
+  canEditCop,
+  onAddCopItem,
+  onRemoveCopItem,
+  counts,
   overlayTimezones,
   setOverlayTimezones,
   overlayTsunamiBanner,
@@ -65,248 +105,332 @@ export const GisLayerConfigPanel: React.FC<LayerConfigPanelProps> = ({
   onClose,
   mapInstance,
 }) => {
-  const [activeTab, setActiveTab] = useState<'layers' | 'vector' | 'ics'>('layers');
+  const [activeTab, setActiveTab] = useState<'layers' | 'cop' | 'vector' | 'ics'>('layers');
+
+  const layerGroups: { title: string; items: LayerRowSpec[] }[] = [
+    {
+      title: 'Weather Alerts & Jurisdictional Boundaries',
+      items: [
+        {
+          key: 'weatherAlerts',
+          label: 'NWS Active Weather Alerts',
+          icon: AlertTriangle,
+          iconColor: 'text-[#FBBF24]',
+          badge: `${counts.weatherAlerts}`,
+        },
+        {
+          key: 'boundaries',
+          label: 'County Boundaries (WA / OR / ID)',
+          icon: MapIcon,
+          iconColor: 'text-slate-300',
+        },
+        {
+          key: 'radar',
+          label: 'NWS NEXRAD Weather Radar',
+          icon: CloudRain,
+          iconColor: 'text-sky-400',
+        },
+      ],
+    },
+    {
+      title: 'Geologic & Coastal Hazards',
+      items: [
+        {
+          key: 'usgs',
+          label: 'USGS Earthquakes (72h Live)',
+          icon: Activity,
+          iconColor: 'text-orange-400',
+          badge: `${counts.quakes}`,
+        },
+        {
+          key: 'tsunami',
+          label: 'NOAA Tsunami & Geodesic Waves',
+          icon: Radio,
+          iconColor: 'text-red-400',
+        },
+        {
+          key: 'volcanoes',
+          label: 'USGS Monitored Volcanoes',
+          icon: Mountain,
+          iconColor: 'text-amber-400',
+          badge: counts.volcanoes > 0 ? `${counts.volcanoes}` : undefined,
+        },
+      ],
+    },
+    {
+      title: 'Wildfire, Hydrology & Air Quality',
+      items: [
+        {
+          key: 'wildfire',
+          label: 'NIFC Active Wildfires (90d)',
+          icon: Flame,
+          iconColor: 'text-red-400',
+        },
+        {
+          key: 'floodGauges',
+          label: 'NOAA River Flood Gauges',
+          icon: Waves,
+          iconColor: 'text-cyan-400',
+          badge: counts.floodGauges > 0 ? `${counts.floodGauges}` : undefined,
+        },
+        {
+          key: 'smoke',
+          label: 'NOAA Wildfire Smoke Plumes',
+          icon: Wind,
+          iconColor: 'text-slate-300',
+        },
+        {
+          key: 'aqi',
+          label: 'EPA Air Quality (AirNow)',
+          icon: Wind,
+          iconColor: 'text-teal-400',
+        },
+      ],
+    },
+    {
+      title: 'Critical Infrastructure',
+      items: [
+        {
+          key: 'infra',
+          label: 'DHS HIFLD Trauma Hospitals',
+          icon: Shield,
+          iconColor: 'text-sky-400',
+        },
+      ],
+    },
+  ];
 
   return (
-    <GisDraggableOverlay style={{ top: '4rem', right: '1rem' }}>
-      <div className="bg-[#131B2F]/95 backdrop-blur-md border border-[#1E293B] p-4 rounded-xl shadow-2xl w-[370px] text-left space-y-4 max-h-[85vh] overflow-y-auto custom-scroll text-slate-100 font-sans">
-        {/* Navigation Tabs */}
-        <div className="flex border-b border-slate-800 pb-2 gap-1">
+    <GisDraggableOverlay style={{ top: '3.75rem', right: '0.75rem' }}>
+      <div className="bg-[#0b0f19]/95 backdrop-blur-md border border-[#F59E0B]/40 p-4 rounded-xl shadow-2xl w-[380px] max-w-[92vw] text-left space-y-4 max-h-[80dvh] overflow-y-auto custom-scroll text-[#f8fafc] font-sans">
+        {/* Tabs */}
+        <div className="flex border-b border-[#243454] pb-2 gap-1.5">
           <button
+            type="button"
             onClick={() => setActiveTab('layers')}
-            className={`flex-1 py-1.5 px-2 rounded-lg text-[9px] font-black uppercase tracking-wider transition flex items-center justify-center gap-1 ${
+            className={`flex-1 py-1.5 px-1.5 rounded-lg text-[11px] font-bold transition flex items-center justify-center gap-1 cursor-pointer ${
               activeTab === 'layers'
-                ? 'bg-emerald-950/80 border border-emerald-700 text-emerald-400'
-                : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
+                ? 'bg-[#FBBF24] text-[#05070a]'
+                : 'bg-[#131B2F] border border-[#243454] text-slate-200 hover:text-white'
             }`}
           >
-            <Layers className="w-3 h-3" /> Layers
+            <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Hazards</span>
           </button>
           <button
+            type="button"
+            onClick={() => setActiveTab('cop')}
+            className={`flex-1 py-1.5 px-1.5 rounded-lg text-[11px] font-bold transition flex items-center justify-center gap-1 cursor-pointer ${
+              activeTab === 'cop'
+                ? 'bg-[#FBBF24] text-[#05070a]'
+                : 'bg-[#131B2F] border border-[#243454] text-slate-200 hover:text-white'
+            }`}
+          >
+            <Shield className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>COP ({copItems.length})</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab('vector')}
-            className={`flex-1 py-1.5 px-2 rounded-lg text-[9px] font-black uppercase tracking-wider transition flex items-center justify-center gap-1 ${
+            className={`flex-1 py-1.5 px-1.5 rounded-lg text-[11px] font-bold transition flex items-center justify-center gap-1 cursor-pointer ${
               activeTab === 'vector'
-                ? 'bg-cyan-950/80 border border-cyan-700 text-cyan-400'
-                : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
+                ? 'bg-[#FBBF24] text-[#05070a]'
+                : 'bg-[#131B2F] border border-[#243454] text-slate-200 hover:text-white'
             }`}
           >
-            <Navigation className="w-3 h-3" /> Vector & Address
+            <Navigation className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Draw</span>
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('ics')}
-            className={`flex-1 py-1.5 px-2 rounded-lg text-[9px] font-black uppercase tracking-wider transition flex items-center justify-center gap-1 ${
+            className={`flex-1 py-1.5 px-1.5 rounded-lg text-[11px] font-bold transition flex items-center justify-center gap-1 cursor-pointer ${
               activeTab === 'ics'
-                ? 'bg-sky-950/80 border border-sky-700 text-sky-400'
-                : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
+                ? 'bg-[#FBBF24] text-[#05070a]'
+                : 'bg-[#131B2F] border border-[#243454] text-slate-200 hover:text-white'
             }`}
           >
-            <Camera className="w-3 h-3" /> ICS-201
+            <Camera className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Save</span>
           </button>
-          <button onClick={onClose} className="text-slate-500 hover:text-white px-1.5 text-xs">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close hazard layer panel"
+            className="text-slate-300 hover:text-white px-2 text-sm font-bold cursor-pointer"
+          >
             ✕
           </button>
         </div>
 
-        {/* TAB 1: LAYERS & TELEMETRY */}
+        {/* TAB 1: ALL-HAZARDS LAYERS & LIVE FEEDS */}
         {activeTab === 'layers' && (
           <div className="space-y-4">
-            {/* Telemetry Header */}
-            <div className="space-y-2 bg-black/30 p-3 rounded-xl border border-slate-800">
-              <div className="flex justify-between items-center border-b border-[#1E293B]/40 pb-1">
-                <span className="text-[8px] font-mono text-slate-400 block tracking-widest uppercase">
-                  Data Telemetry Monitor
-                </span>
-              </div>
-              <div className="flex justify-between items-center py-1">
-                <span className="text-[10px] font-black text-slate-300 uppercase">Stream Link Status:</span>
+            {/* Feed Status & Quick Actions */}
+            <div className="space-y-2 bg-[#131B2F] p-3 rounded-lg border border-[#243454]">
+              <div className="flex justify-between items-center text-xs">
+                <span className="font-bold text-slate-200">Live Feeds Status:</span>
                 <span
-                  className={`font-mono text-[9px] font-black px-2 py-0.5 rounded border ${
+                  className={`font-bold px-2 py-0.5 rounded border ${
                     globalStatus === 'ONLINE'
-                      ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-400'
-                      : 'bg-red-500/10 border-red-500/40 text-red-400 animate-pulse'
+                      ? 'bg-emerald-950/90 border-emerald-600 text-emerald-200'
+                      : 'bg-amber-950/80 border-[#FBBF24] text-[#FBBF24]'
                   }`}
                 >
-                  {globalStatus}
+                  {globalStatus} · {lastRefreshTime}
                 </span>
               </div>
-              <div className="flex justify-between items-center text-[9px] text-slate-500 font-bold uppercase tracking-wider">
-                <span>Last Sync:</span>
-                <span className="font-mono text-slate-300">{lastRefreshTime}</span>
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={onRefreshTelemetry}
+                  className="eoc-button adaptive-control text-xs py-1.5"
+                >
+                  <RefreshCw className="w-3.5 h-3.5 text-[#FBBF24]" aria-hidden="true" />
+                  <span>Refresh Feeds</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onSnapToWashington}
+                  className="eoc-button adaptive-control text-xs py-1.5"
+                >
+                  <Crosshair className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                  <span>Snap to WA</span>
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={onRefreshTelemetry}
-                className="w-full bg-transparent border border-slate-600/60 text-white hover:bg-slate-800/50 py-1.5 rounded-full text-center flex justify-center items-center gap-1.5 font-bold uppercase tracking-widest text-[9px] transition-all shadow-md mt-1"
-              >
-                <RefreshCw className="w-3 h-3 text-cyan-400 animate-spin" style={{ animationDuration: '6s' }} />
-                Force Connection Refresh
-              </button>
             </div>
 
-            {/* Operational Sector Lock */}
+            {/* Base Map Selector (Consolidated Pull-Down) */}
             <div className="space-y-1.5">
-              <span className="text-[8px] font-mono text-slate-500 block tracking-widest uppercase border-b border-[#1E293B]/40 pb-1">
-                Operational Sector Lock
-              </span>
-              <button
-                type="button"
-                onClick={onSnapToWashington}
-                className="w-full bg-transparent border border-slate-600/60 text-white hover:bg-slate-800/50 py-2 rounded-full text-center flex justify-center items-center gap-2 font-bold uppercase tracking-widest text-[10px] transition-all shadow-md"
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="gis-basemap-select"
+                  className="text-xs font-extrabold uppercase tracking-wide text-[#FBBF24]"
+                >
+                  Base Map Style (Keyless)
+                </label>
+                <HelpTip
+                  label="Map Help"
+                  text="Tap or click anywhere on the map to plot exact spherical geodesic tsunami wave travel rings. Click any alert or earthquake to add it straight to the Watch Center Report."
+                />
+              </div>
+              <select
+                id="gis-basemap-select"
+                value={mapStyle}
+                onChange={(e) => setMapStyle(e.target.value as 'dark' | 'street' | 'topo' | 'satellite')}
+                className="eoc-input adaptive-control text-xs font-bold"
               >
-                <Crosshair className="w-3.5 h-3.5 text-emerald-400" /> Snap to Washington State
-              </button>
+                <option value="dark">Dark Navy (EOC Night View)</option>
+                <option value="street">Street Map (Daylight OpenStreetMap)</option>
+                <option value="topo">Topographic Terrain (Esri World Topo)</option>
+                <option value="satellite">Satellite Imagery (Esri World Imagery)</option>
+              </select>
+            </div>
+
+            {/* All-Hazards Quick Toggle */}
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <span className="text-xs font-extrabold uppercase tracking-wide text-[#FBBF24]">
+                Selectable Hazard Layers
+              </span>
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onSetAllHazards(true)}
+                  className="px-2 py-1 rounded bg-[#131B2F] hover:bg-[#1c2847] border border-[#334873] text-xs font-bold text-slate-100 cursor-pointer"
+                >
+                  Enable All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSetAllHazards(false)}
+                  className="px-2 py-1 rounded bg-[#131B2F] hover:bg-[#1c2847] border border-[#334873] text-xs font-bold text-slate-200 cursor-pointer"
+                >
+                  Clear All
+                </button>
+              </div>
+            </div>
+
+            {/* Categorized Hazard Layers */}
+            <div className="space-y-3">
+              {layerGroups.map((group) => (
+                <div key={group.title} className="bg-[#131B2F]/80 border border-[#243454] rounded-lg p-2.5 space-y-1">
+                  <div className="text-xs font-bold text-slate-300 border-b border-[#243454] pb-1 mb-1">
+                    {group.title}
+                  </div>
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <label
+                        key={item.key}
+                        className="flex justify-between items-center py-1.5 px-1 rounded hover:bg-[#1a2540] cursor-pointer"
+                      >
+                        <span className="text-xs font-bold text-slate-100 flex items-center gap-2">
+                          <Icon className={`w-3.5 h-3.5 ${item.iconColor}`} />
+                          <span>{item.label}</span>
+                          {item.badge !== undefined && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#0b0f19] border border-[#334873] text-[11px] text-[#FBBF24] font-bold">
+                              {item.badge}
+                            </span>
+                          )}
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={layers[item.key]}
+                          onChange={() => onToggleLayer(item.key)}
+                          className="accent-[#FBBF24] w-4 h-4 cursor-pointer"
+                        />
+                      </label>
+                    );
+                  })}
+                </div>
+              ))}
             </div>
 
             {/* HUD Toggles */}
-            <div className="space-y-1.5 bg-black/20 p-2.5 rounded-xl border border-slate-800/60">
-              <span className="text-[8px] font-mono text-slate-500 block tracking-widest uppercase border-b border-[#1E293B]/40 pb-1 mb-2">
-                HUD Overlay Toggles
-              </span>
-              <label className="flex justify-between items-center py-1 cursor-pointer group">
-                <span className="text-[10px] font-black uppercase tracking-wide text-slate-300 group-hover:text-white transition">
-                  Multi-Zone Clock HUD
-                </span>
+            <div className="space-y-1 bg-[#131B2F]/70 p-2.5 rounded-lg border border-[#243454]">
+              <div className="text-xs font-bold text-slate-300 border-b border-[#243454] pb-1 mb-1">
+                Map Display Overlays
+              </div>
+              <label className="flex justify-between items-center py-1 cursor-pointer">
+                <span className="text-xs font-bold text-slate-100">Multi-Zone Clock HUD</span>
                 <input
                   type="checkbox"
                   checked={overlayTimezones}
                   onChange={(e) => setOverlayTimezones(e.target.checked)}
-                  className="accent-blue-500 w-3.5 h-3.5"
+                  className="accent-[#FBBF24] w-4 h-4"
                 />
               </label>
-              <label className="flex justify-between items-center py-1 cursor-pointer group">
-                <span className="text-[10px] font-black uppercase tracking-wide text-slate-300 group-hover:text-white transition">
-                  Tsunami Threat Banner
-                </span>
+              <label className="flex justify-between items-center py-1 cursor-pointer">
+                <span className="text-xs font-bold text-slate-100">Tsunami Monitoring Banner</span>
                 <input
                   type="checkbox"
                   checked={overlayTsunamiBanner}
                   onChange={(e) => setOverlayTsunamiBanner(e.target.checked)}
-                  className="accent-blue-500 w-3.5 h-3.5"
-                />
-              </label>
-            </div>
-
-            {/* Base Map Skins */}
-            <div className="space-y-1.5">
-              <span className="text-[8px] font-mono text-slate-500 block tracking-widest uppercase border-b border-[#1E293B]/40 pb-1">
-                Base Map Skin Matrix
-              </span>
-              <div className="grid grid-cols-2 gap-1.5 text-[9px] font-black text-center uppercase">
-                {(['dark', 'street', 'topo', 'satellite'] as const).map((style) => (
-                  <button
-                    key={style}
-                    onClick={() => setMapStyle(style)}
-                    className={`py-2 rounded-lg border transition ${
-                      mapStyle === style
-                        ? 'bg-blue-600 border-blue-500 text-white'
-                        : 'bg-[#0B1120] border-[#1E293B] text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    {style}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Live Vector Telemetry Layers */}
-            <div className="space-y-1.5">
-              <span className="text-[8px] font-mono text-slate-500 block tracking-widest uppercase border-b border-[#1E293B]/40 pb-1 mb-2">
-                Live Telemetry Layers
-              </span>
-
-              <label className="flex justify-between items-center py-1.5 cursor-pointer border-b border-slate-800/40">
-                <span className="text-[10px] font-black uppercase text-slate-300 flex items-center gap-1.5">
-                  <Activity className="w-3 h-3 text-orange-400" /> USGS Seismic (72h)
-                </span>
-                <input
-                  type="checkbox"
-                  checked={layerUsgs}
-                  onChange={(e) => setLayerUsgs(e.target.checked)}
-                  className="accent-blue-500 w-3.5 h-3.5"
-                />
-              </label>
-
-              <label className="flex justify-between items-center py-1.5 cursor-pointer border-b border-slate-800/40">
-                <span className="text-[10px] font-black uppercase text-slate-300 flex items-center gap-1.5">
-                  <Radio className="w-3 h-3 text-red-400" /> NOAA Tsunami Wave
-                </span>
-                <input
-                  type="checkbox"
-                  checked={layerTsunami}
-                  onChange={(e) => setLayerTsunami(e.target.checked)}
-                  className="accent-blue-500 w-3.5 h-3.5"
-                />
-              </label>
-
-              <label className="flex justify-between items-center py-1.5 cursor-pointer border-b border-slate-800/40">
-                <span className="text-[10px] font-black uppercase text-slate-300 flex items-center gap-1.5">
-                  <CloudRain className="w-3 h-3 text-sky-400" /> NWS NEXRAD Radar
-                </span>
-                <input
-                  type="checkbox"
-                  checked={layerRadar}
-                  onChange={(e) => setLayerRadar(e.target.checked)}
-                  className="accent-blue-500 w-3.5 h-3.5"
-                />
-              </label>
-
-              <label className="flex justify-between items-center py-1.5 cursor-pointer border-b border-slate-800/40">
-                <span className="text-[10px] font-black uppercase text-slate-300 flex items-center gap-1.5">
-                  <Wind className="w-3 h-3 text-teal-400" /> EPA Air Quality (AQI)
-                </span>
-                <input
-                  type="checkbox"
-                  checked={layerAqi}
-                  onChange={(e) => setLayerAqi(e.target.checked)}
-                  className="accent-blue-500 w-3.5 h-3.5"
-                />
-              </label>
-
-              <label className="flex justify-between items-center py-1.5 cursor-pointer border-b border-slate-800/40">
-                <span className="text-[10px] font-black uppercase text-slate-300 flex items-center gap-1.5">
-                  <Wind className="w-3 h-3 text-purple-400" /> NESDIS Smoke Dispersion
-                </span>
-                <input
-                  type="checkbox"
-                  checked={layerSmoke}
-                  onChange={(e) => setLayerSmoke(e.target.checked)}
-                  className="accent-blue-500 w-3.5 h-3.5"
-                />
-              </label>
-
-              <label className="flex justify-between items-center py-1.5 cursor-pointer border-b border-slate-800/40">
-                <span className="text-[10px] font-black uppercase text-slate-300 flex items-center gap-1.5">
-                  <Flame className="w-3 h-3 text-amber-500" /> NIFC Wildfire Geometry
-                </span>
-                <input
-                  type="checkbox"
-                  checked={layerWildfire}
-                  onChange={(e) => setLayerWildfire(e.target.checked)}
-                  className="accent-blue-500 w-3.5 h-3.5"
-                />
-              </label>
-
-              <label className="flex justify-between items-center py-1.5 cursor-pointer">
-                <span className="text-[10px] font-black uppercase text-slate-300 flex items-center gap-1.5">
-                  <Shield className="w-3 h-3 text-blue-400" /> HIFLD Infrastructure
-                </span>
-                <input
-                  type="checkbox"
-                  checked={layerInfra}
-                  onChange={(e) => setLayerInfra(e.target.checked)}
-                  className="accent-blue-500 w-3.5 h-3.5"
+                  className="accent-[#FBBF24] w-4 h-4"
                 />
               </label>
             </div>
           </div>
         )}
 
-        {/* TAB 2: VECTOR & ADDRESS SUITE */}
-        {activeTab === 'vector' && (
-          <GisVectorDrawer mapInstance={mapInstance} onClose={() => setActiveTab('layers')} />
+        {/* TAB 2: DISCIPLINE & ESF COMMON OPERATING PICTURE (COP) */}
+        {activeTab === 'cop' && (
+          <GisDisciplineCopTab
+            disciplineLayers={disciplineLayers}
+            onToggleDiscipline={onToggleDiscipline}
+            onSetAllDisciplines={onSetAllDisciplines}
+            copItems={copItems}
+            canEditCop={canEditCop}
+            mapInstance={mapInstance}
+            onAddCopItem={onAddCopItem}
+            onRemoveCopItem={onRemoveCopItem}
+          />
         )}
 
-        {/* TAB 3: ICS-201 EXPORTER */}
+        {/* TAB 3: VECTOR DRAWING & ADDRESS SEARCH */}
+        {activeTab === 'vector' && <GisVectorDrawer mapInstance={mapInstance} />}
+
+        {/* TAB 3: MAP SNAPSHOT EXPORTER */}
         {activeTab === 'ics' && <GisIcsExporter mapInstance={mapInstance} />}
       </div>
     </GisDraggableOverlay>

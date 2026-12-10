@@ -1,65 +1,58 @@
 @import "tailwindcss";
+@import "./styles/adaptive.css";
 
 /* ============================================================
-   CASCADIA EM — CANONICAL DESIGN TOKEN SYSTEM
-   Professional dark-mode command center aesthetic.
-   All brand colors, fonts, and component classes are defined
-   here and nowhere else. Do not hardcode colors in components.
+   CASCADIA EMERGENCY MANAGEMENT, LLC — DEEP NAVY & GOLD SYSTEM
+   WCAG 2.1 Level AA (>= 4.5:1) · Arial / Helvetica Typography
    ============================================================ */
 
 @theme {
-  /* --- Typography --- */
-  --font-sans: 'Inter', 'Arial', sans-serif;
-  --font-headline: 'Atkinson Hyperlegible Next', 'Inter', sans-serif;
-  --font-mono: 'IBM Plex Mono', 'Courier New', monospace;
+  /* --- Typography (Arial / Helvetica / Clean System Sans) --- */
+  --font-sans: Arial, Helvetica, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-headline: Arial, Helvetica, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: Arial, Helvetica, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
-  /* --- Brand Gold (canonical — single source of truth) --- */
-  --color-cem-gold: #e0a905;
-  --color-cem-gold-dim: #b98a04;
-  --color-cem-gold-glow: rgba(224, 169, 5, 0.15);
-  --color-cem-gold-subtle: rgba(224, 169, 5, 0.08);
+  /* --- Warm Gold / Amber Brand Accents --- */
+  --color-cem-gold: #FBBF24;
+  --color-cem-gold-dim: #F59E0B;
+  --color-cem-gold-glow: rgba(251, 191, 36, 0.24);
+  --color-cem-gold-subtle: rgba(245, 158, 11, 0.14);
 }
 
 @layer base {
   :root {
     /* Typography */
-    --font-sans: 'Inter', 'Arial', sans-serif;
-    --font-headline: 'Atkinson Hyperlegible Next', 'Inter', sans-serif;
-    --font-mono: 'IBM Plex Mono', 'Courier New', monospace;
+    --font-sans: Arial, Helvetica, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-headline: Arial, Helvetica, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: Arial, Helvetica, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
-    /* UI Scale */
-    --ui-scale: 1.22;
+    /* Deep Navy & Dark Slate-Blue Surfaces */
+    --navy-deepest: #05070a;
+    --chrome-bg: #0b0f19;
+    --command-bg: #0B1120;
+    --card-bg: rgba(19, 27, 47, 0.96);
+    --surface-elevated: #1a2540;
+    --input-bg: #0b0f19;
+    --border-color: rgba(71, 101, 153, 0.5);
 
-    /* Surface Colors */
-    --command-bg: #09090b;
-    --card-bg: rgba(18, 18, 22, 0.85);
-    --border-color: rgba(63, 63, 70, 0.4);
+    /* Warm Gold / Amber Primary Accents */
+    --cem-gold: #FBBF24;
+    --cem-gold-dim: #F59E0B;
+    --cem-gold-glow: rgba(251, 191, 36, 0.24);
+    --cem-gold-subtle: rgba(245, 158, 11, 0.14);
 
-    /* Brand Gold — canonical single value */
-    --cem-gold: #e0a905;
-    --cem-gold-dim: #b98a04;
-    --cem-gold-glow: rgba(224, 169, 5, 0.15);
-    --cem-gold-subtle: rgba(224, 169, 5, 0.08);
+    /* Legacy alias for existing modules */
+    --neon-amber: #FBBF24;
+    --neon-amber-glow: rgba(251, 191, 36, 0.24);
 
-    /* Legacy alias — kept for any existing references during migration */
-    --neon-amber: #e0a905;
-    --neon-amber-glow: rgba(224, 169, 5, 0.15);
-
-    /* Text Scale */
-    --text-primary: #f4f4f5;
-    --text-secondary: #a1a1aa;
-    --text-muted: #52525b;
+    /* High-Contrast Light Text Scale (>= 4.5:1 WCAG AA on #0B1120 & #131B2F) */
+    --text-primary: #f8fafc;
+    --text-secondary: #cbd5e1;
+    --text-muted: #94a3b8;
   }
 
-  /* --------------------------------------------------------
-     BASE TYPOGRAPHY — NO !important OVERRIDES
-     Fonts cascade naturally. Headline font applied to h1-h4.
-     Mono font applied to code/pre/time elements.
-     Body/UI text uses Inter (--font-sans).
-     -------------------------------------------------------- */
   html {
     font-family: var(--font-sans);
-    font-size: calc(18px * var(--ui-scale));
     background-color: var(--command-bg);
     color: var(--text-primary);
     -webkit-font-smoothing: antialiased;
@@ -67,102 +60,105 @@
   }
 
   body {
-    @apply min-h-screen overflow-x-hidden;
+    min-block-size: 100dvh;
     font-family: var(--font-sans);
+    font-size: var(--density-text-body);
+    line-height: 1.55;
     background-color: var(--command-bg);
+    color: var(--text-primary);
   }
 
-  /* Headline elements use Atkinson Hyperlegible for maximum legibility */
   h1, h2, h3, h4 {
     font-family: var(--font-headline);
   }
 
-  /* Monospace elements: timestamps, IDs, log entries, codes */
+  /* Tabular sans numerals without Courier/monospace everywhere */
   code, pre, kbd, samp, time,
   .font-mono {
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
   }
 
-  /* --------------------------------------------------------
-     COMPONENT UTILITY CLASSES
-     -------------------------------------------------------- */
+  /* Reserved explicitly for intentional typewriter document reproduction */
+  .typewriter-doc {
+    font-family: 'Courier New', Courier, monospace;
+  }
 
-  /* Glass card — primary surface container */
+  /* Deep Navy Elevated Card Surface */
   .glass-card {
     background: var(--card-bg);
     border: 1px solid var(--border-color);
     border-radius: 12px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 8px 28px rgba(5, 7, 10, 0.5);
   }
 
-  /* Glass card with brand gold glow accent */
   .glass-card-glow {
     border: 1px solid var(--cem-gold);
-    box-shadow: 0 0 15px var(--cem-gold-glow);
+    box-shadow: 0 0 18px var(--cem-gold-glow);
   }
 
-  /* Standard secondary button */
+  /* Secondary Action Button */
   .eoc-button {
-    @apply px-4 py-2 bg-zinc-900 border border-zinc-700 hover:border-zinc-500 hover:bg-zinc-800 text-zinc-100 rounded-lg font-bold transition-all active:scale-95 text-sm uppercase tracking-wide cursor-pointer flex items-center justify-center gap-2;
+    @apply px-4 py-2.5 rounded-lg font-bold transition-all active:scale-95 text-sm sm:text-base cursor-pointer inline-flex items-center justify-center gap-2;
+    background-color: #131B2F;
+    border: 1px solid #334873;
+    color: #f8fafc;
     font-family: var(--font-sans);
   }
+  .eoc-button:hover {
+    background-color: #1c2847;
+    border-color: var(--cem-gold-dim);
+  }
 
-  /* Primary action button — brand gold accent */
+  /* Primary Action Button — Warm Gold */
   .eoc-button-primary {
-    @apply px-4 py-2 border text-black font-extrabold rounded-lg transition-all active:scale-95 text-sm uppercase tracking-wide cursor-pointer flex items-center justify-center gap-2;
+    @apply px-4 py-2.5 border font-extrabold rounded-lg transition-all active:scale-95 text-sm sm:text-base cursor-pointer inline-flex items-center justify-center gap-2;
     background-color: var(--cem-gold);
     border-color: var(--cem-gold-dim);
+    color: #05070a;
     font-family: var(--font-sans);
   }
   .eoc-button-primary:hover {
     background-color: var(--cem-gold-dim);
   }
 
-  /* Standard form input */
+  /* Standard Form Input */
   .eoc-input {
-    @apply bg-zinc-950 border border-zinc-800 text-zinc-100 rounded-lg p-3 text-sm focus:outline-none placeholder-zinc-600 w-full transition-colors;
-    font-family: var(--font-mono);
+    @apply rounded-lg px-4 py-3 text-base focus:outline-none w-full transition-colors;
+    background-color: var(--input-bg);
+    border: 1px solid #2c3e66;
+    color: #f8fafc;
+    font-family: var(--font-sans);
+  }
+  .eoc-input::placeholder {
+    color: #94a3b8;
   }
   .eoc-input:focus {
     border-color: var(--cem-gold);
   }
 
-  /* --------------------------------------------------------
-     FORM / BROWSER CHROME
-     -------------------------------------------------------- */
-
-  /* Invert native date/time picker browser icons for dark mode */
   ::-webkit-calendar-picker-indicator {
-    filter: invert(1) opacity(0.75);
+    filter: invert(1) opacity(0.85);
     cursor: pointer;
-    transition: all 0.2s ease-in-out;
   }
 
-  ::-webkit-calendar-picker-indicator:hover {
-    filter: invert(100%) sepia(100%) saturate(10000%) hue-rotate(0deg) opacity(1);
-  }
-
-  /* --------------------------------------------------------
-     CUSTOM SCROLLBARS
-     -------------------------------------------------------- */
+  /* Scrollbars */
   .custom-scroll::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 7px;
+    height: 7px;
   }
   .custom-scroll::-webkit-scrollbar-track {
     background: transparent;
   }
   .custom-scroll::-webkit-scrollbar-thumb {
-    background: #3f3f46;
-    border-radius: 3px;
+    background: #2c3e66;
+    border-radius: 4px;
   }
   .custom-scroll::-webkit-scrollbar-thumb:hover {
-    background: #52525b;
+    background: #F59E0B;
   }
 
-  /* --------------------------------------------------------
-     TACTICAL GIS / LEAFLET OVERRIDES
-     -------------------------------------------------------- */
+  /* Map & Waypoint Helpers */
   .leaflet-popup-close-button:hover {
     color: #ffffff !important;
     background: transparent !important;
@@ -189,16 +185,339 @@
   }
 }
 
-/* --------------------------------------------------------
-   PRINT STYLES
-   Use Inter as print-safe fallback with Arial as system backup.
-   -------------------------------------------------------- */
 @media print {
   *, html, body, #root, div, span, table, tr, th, td,
   p, h1, h2, h3, h4, h5, h6, input, select, textarea, button {
-    font-family: 'Inter', 'Arial', sans-serif;
+    font-family: Arial, Helvetica, sans-serif;
   }
-  code, pre, kbd, samp, time, .font-mono {
-    font-family: 'IBM Plex Mono', 'Courier New', monospace;
+  html, body, #root, main {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+  .glass-card, .glass-card-glow {
+    background: #ffffff !important;
+    color: #111827 !important;
+    border: 1px solid #475569 !important;
+    box-shadow: none !important;
+  }
+  h1, h2, h3, h4, th, strong {
+    color: #0f172a !important;
+    font-weight: 800 !important;
+  }
+  thead th {
+    background: #cccccc !important;
+    color: #0f172a !important;
+  }
+  p, li, td, span, label {
+    color: #111827 !important;
+  }
+}
+
+/* Deep Navy Leaflet popup frame so hazard popups integrate cleanly without white borders */
+.leaflet-popup-content-wrapper {
+  background: #0B1120 !important;
+  color: #f8fafc !important;
+  border-radius: 10px !important;
+  padding: 2px !important;
+  box-shadow: 0 14px 36px rgba(2, 6, 23, 0.78) !important;
+}
+
+.leaflet-popup-content {
+  margin: 4px !important;
+}
+
+.leaflet-popup-tip {
+  background: #0B1120 !important;
+}
+
+.leaflet-container a.leaflet-popup-close-button {
+  color: #FBBF24 !important;
+  font-size: 18px !important;
+  font-weight: 800 !important;
+  top: 6px !important;
+  right: 6px !important;
+}
+
+.leaflet-container a.leaflet-popup-close-button:hover {
+  color: #ffffff !important;
+}
+
+/* ============================================================
+   LIGHT MODE THEME — WCAG 2.1 LEVEL AA (>= 4.5:1 CONTRAST)
+   Preserves Cascadia Navy & Gold Brand Identity + Arial/Helvetica
+   ============================================================ */
+:root[data-theme="light"] {
+  --navy-deepest: #e2e8f0;
+  --chrome-bg: #ffffff;
+  --command-bg: #f1f5f9;
+  --card-bg: #ffffff;
+  --surface-elevated: #e2e8f0;
+  --input-bg: #ffffff;
+  --border-color: #cbd5e1;
+  --cem-gold: #F59E0B;
+  --cem-gold-dim: #d97706;
+  --cem-gold-glow: rgba(217, 119, 6, 0.2);
+  --cem-gold-subtle: rgba(245, 158, 11, 0.14);
+  --text-primary: #0f172a;
+  --text-secondary: #1e293b;
+  --text-muted: #475569;
+}
+
+:root[data-theme="light"] .glass-card {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08) !important;
+  color: #0f172a !important;
+}
+
+:root[data-theme="light"] .glass-card-glow {
+  border-color: #d97706 !important;
+  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.25), 0 6px 18px rgba(15, 23, 42, 0.09) !important;
+}
+
+:root[data-theme="light"] .eoc-button {
+  background-color: #ffffff !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+
+:root[data-theme="light"] .eoc-button:hover {
+  background-color: #f8fafc !important;
+  border-color: #b45309 !important;
+}
+
+:root[data-theme="light"] .eoc-button-primary {
+  background-color: #F59E0B !important;
+  border-color: #b45309 !important;
+  color: #05070a !important;
+}
+
+:root[data-theme="light"] .eoc-button-primary:hover {
+  background-color: #d97706 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme="light"] .eoc-input {
+  background-color: #ffffff !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+
+:root[data-theme="light"] .eoc-input::placeholder {
+  color: #64748b !important;
+}
+
+:root[data-theme="light"] ::-webkit-calendar-picker-indicator {
+  filter: none;
+}
+
+/* Light-mode surface & text adaptation for existing Navy utility classes */
+:root[data-theme="light"] [class*="bg-[#0B1120]"],
+:root[data-theme="light"] [class*="bg-[#0b1426]"] {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+:root[data-theme="light"] [class*="bg-[#0b0f19]"],
+:root[data-theme="light"] [class*="bg-[#08101f]"],
+:root[data-theme="light"] [class*="bg-[#05070a]"],
+:root[data-theme="light"] [class*="bg-[#0d182e]"],
+:root[data-theme="light"] [class*="bg-[#111d35]"],
+:root[data-theme="light"] [class*="bg-[#131B2F]"],
+:root[data-theme="light"] [class*="bg-[#162544]"],
+:root[data-theme="light"] [class*="bg-[#09090b]"],
+:root[data-theme="light"] .bg-zinc-950,
+:root[data-theme="light"] .bg-zinc-900 {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+:root[data-theme="light"] [class*="border-[#243454]"],
+:root[data-theme="light"] [class*="border-[#273b61]"],
+:root[data-theme="light"] [class*="border-[#2e4570]"],
+:root[data-theme="light"] [class*="border-[#355080]"],
+:root[data-theme="light"] [class*="border-[#2c3e66]"],
+:root[data-theme="light"] .border-zinc-800,
+:root[data-theme="light"] .border-zinc-900 {
+  border-color: #cbd5e1 !important;
+}
+
+:root[data-theme="light"] [class*="text-[#f8fafc]"],
+:root[data-theme="light"] [class*="text-[#f1f5f9]"],
+:root[data-theme="light"] .text-slate-100,
+:root[data-theme="light"] .text-zinc-100,
+:root[data-theme="light"] .text-white {
+  color: #0f172a !important;
+}
+
+:root[data-theme="light"] .text-slate-200,
+:root[data-theme="light"] .text-zinc-200 {
+  color: #1e293b !important;
+}
+
+:root[data-theme="light"] .text-slate-300,
+:root[data-theme="light"] .text-slate-400,
+:root[data-theme="light"] .text-zinc-300,
+:root[data-theme="light"] .text-zinc-400 {
+  color: #334155 !important;
+}
+
+/* Deep accessible amber (>= 4.5:1) for gold headings/labels on light surfaces */
+:root[data-theme="light"] [class*="text-[#FBBF24]"],
+:root[data-theme="light"] [class*="text-[#e0a905]"],
+:root[data-theme="light"] .text-amber-300,
+:root[data-theme="light"] .text-amber-400 {
+  color: #92400e !important;
+}
+
+/* Keep filled primary gold/emerald/red status buttons & badges high contrast in light mode */
+:root[data-theme="light"] [class*="bg-[#FBBF24]"],
+:root[data-theme="light"] [class*="bg-[#e0a905]"],
+:root[data-theme="light"] .eoc-button-primary {
+  color: #05070a !important;
+}
+
+:root[data-theme="light"] [class*="bg-emerald-950"] {
+  background-color: #dcfce7 !important;
+  color: #14532d !important;
+  border-color: #16a34a !important;
+}
+
+:root[data-theme="light"] .text-emerald-200,
+:root[data-theme="light"] .text-emerald-300,
+:root[data-theme="light"] .text-emerald-400 {
+  color: #166534 !important;
+}
+
+:root[data-theme="light"] [class*="bg-red-950"] {
+  background-color: #fee2e2 !important;
+  color: #7f1d1d !important;
+  border-color: #dc2626 !important;
+}
+
+:root[data-theme="light"] .text-red-100,
+:root[data-theme="light"] .text-red-200,
+:root[data-theme="light"] .text-red-300 {
+  color: #991b1b !important;
+}
+
+:root[data-theme="light"] [class*="bg-amber-950"] {
+  background-color: #fef3c7 !important;
+  color: #78350f !important;
+  border-color: #d97706 !important;
+}
+
+:root[data-theme="light"] .text-amber-100,
+:root[data-theme="light"] .text-amber-200 {
+  color: #78350f !important;
+}
+
+:root[data-theme="light"] .cem-exercise-stripe {
+  background: repeating-linear-gradient(
+    -45deg,
+    #fef3c7,
+    #fef3c7 14px,
+    #fde68a 14px,
+    #fde68a 28px
+  ) !important;
+  color: #0f172a !important;
+}
+
+:root[data-theme="light"] dialog {
+  background: #ffffff;
+  color: #0f172a;
+  border-color: #b45309;
+}
+
+:root[data-theme="light"] .cem-offline-map-grid {
+  background-color: #e2e8f0;
+  background-image:
+    linear-gradient(to right, rgba(30, 58, 138, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30, 58, 138, 0.12) 1px, transparent 1px);
+}
+
+/* ============================================================
+   FULL-CARD HAZARD SIGNAL SEVERITY SYSTEM (WCAG 2.1 AA >= 4.5:1)
+   Dark Mode & Light Mode + Reduced-Motion-Safe Life-Safety Pulse
+   ============================================================ */
+.cem-signal-card {
+  border-radius: 10px;
+  border-width: 1.5px;
+  border-left-width: 6px;
+  border-style: solid;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.cem-signal-card--red {
+  background-color: rgba(127, 29, 29, 0.28);
+  border-color: rgba(239, 68, 68, 0.65);
+  border-left-color: #ef4444;
+}
+
+.cem-signal-card--orange {
+  background-color: rgba(154, 52, 18, 0.26);
+  border-color: rgba(249, 115, 22, 0.65);
+  border-left-color: #f97316;
+}
+
+.cem-signal-card--yellow {
+  background-color: rgba(146, 64, 14, 0.22);
+  border-color: rgba(251, 191, 36, 0.6);
+  border-left-color: #fbbf24;
+}
+
+.cem-signal-card--neutral {
+  background-color: #0b0f19;
+  border-color: #243454;
+  border-left-color: #64748b;
+}
+
+:root[data-theme="light"] .cem-signal-card--red {
+  background-color: #fef2f2 !important;
+  border-color: #dc2626 !important;
+  border-left-color: #b91c1c !important;
+  color: #0f172a !important;
+}
+
+:root[data-theme="light"] .cem-signal-card--orange {
+  background-color: #fff7ed !important;
+  border-color: #ea580c !important;
+  border-left-color: #c2410c !important;
+  color: #0f172a !important;
+}
+
+:root[data-theme="light"] .cem-signal-card--yellow {
+  background-color: #fefce8 !important;
+  border-color: #ca8a04 !important;
+  border-left-color: #a16207 !important;
+  color: #0f172a !important;
+}
+
+:root[data-theme="light"] .cem-signal-card--neutral {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  border-left-color: #475569 !important;
+  color: #0f172a !important;
+}
+
+@keyframes cemLifeSafetyPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.14);
+  }
+}
+
+.cem-life-safety-pulse {
+  animation: cemLifeSafetyPulse 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cem-life-safety-pulse,
+  .animate-pulse,
+  .animate-spin {
+    animation: none !important;
+    transition: none !important;
   }
 }

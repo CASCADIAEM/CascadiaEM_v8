@@ -4,6 +4,13 @@ import { MapPin, RefreshCw, Shield, X, Layers, Users, Command, Compass } from 'l
 import { collection, onSnapshot, doc, updateDoc, deleteDoc, addDoc, setDoc, query, where } from 'firebase/firestore';
 import { db, auth } from '../services/Firebase';
 import { synthService } from '../services/SynthService';
+import {
+  attachTileHealthListeners,
+  createOfflineGridLayer,
+  ESRI_SATELLITE_TILE_URL,
+  ESRI_TOPO_TILE_URL,
+  OSM_KEYLESS_TILE_URL,
+} from './GisModule/utils/mapTiles';
 import { dataBus } from '../services/DataBus';
 import { CanvaIncidentCard, CanvaGlassPanel, CanvaButton, CanvaTextarea, CanvaUnitBadge, CanvaInput } from '../components/DesignSandbox';
 
@@ -71,7 +78,7 @@ const IncidentMap: React.FC = () => {
   const unitMarkersRef = useRef<{ [id: string]: any }>({});
 
   // UI / Layout Toggles
-  const [mapStatus, setMapStatus] = useState<'CONNECTING' | 'LIVE'>('CONNECTING');
+  const [mapStatus, setMapStatus] = useState<'CONNECTING' | 'LIVE' | 'OFFLINE'>('CONNECTING');
   const [showLeft, setShowLeft] = useState(true);
   const [showRight, setShowRight] = useState(true);
   const [activeTab, setActiveTab] = useState<'HQ' | 'STAGING' | 'DEPLOYED'>('STAGING');
@@ -251,27 +258,31 @@ const IncidentMap: React.FC = () => {
     const L = (window as any).L;
     if (!L || !mapContainerRef.current || mapRef.current) return;
 
-    // Configure Tile Layers
-    const street = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' });
-    const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri' });
-    const topo = L.tileLayer('https://{s}.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '© OpenTopoMap' });
-    const dark = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19, attribution: '© CartoDB' });
+    // Configure Keyless Base Tile Layers + Offline Coordinate Grid Fallback (No API Key Required)
+    const offlineGrid = createOfflineGridLayer(L);
+    const street = L.tileLayer(OSM_KEYLESS_TILE_URL, { maxZoom: 19, attribution: '© OpenStreetMap contributors', zIndex: 1 });
+    const satellite = L.tileLayer(ESRI_SATELLITE_TILE_URL, { maxZoom: 19, attribution: '© Esri World Imagery', zIndex: 1 });
+    const topo = L.tileLayer(ESRI_TOPO_TILE_URL, { maxZoom: 18, attribution: '© Esri World Topo', zIndex: 1 });
 
-    // Build Map Object
+    // Build Map Object with keyless OpenStreetMap default + offline coordinate grid underneath
     const map = L.map(mapContainerRef.current, {
       zoomControl: false,
-      attributionControl: false,
-      layers: [dark]
+      attributionControl: true,
+      layers: [offlineGrid, street]
     }).setView([47.6062, -122.3321], 13);
 
+    const detachHealth = attachTileHealthListeners(street, (health) => {
+      setMapStatus(health === 'LIVE_TILES' ? 'LIVE' : 'OFFLINE');
+    });
+
     // Add Layer Toggles & Zoom Controls
-    const baseLayers = { "🌑 Dark Tactical": dark, "🛰️ Satellite": satellite, "🛤️ Street View": street, "⛰️ Topography": topo };
+    const baseLayers = { "Street Map (OpenStreetMap)": street, "Satellite Imagery": satellite, "Topographic": topo, "Offline Local Grid": offlineGrid };
     L.control.layers(baseLayers, null, { position: 'topleft' }).addTo(map);
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
     mapRef.current = map;
     setIsMapInitialized(true);
-    setMapStatus('LIVE');
+    setMapStatus(typeof navigator !== 'undefined' && !navigator.onLine ? 'OFFLINE' : 'LIVE');
 
     // Clicking map triggers our native Canvas pin drop modal
     map.on('click', (e: any) => {
@@ -283,6 +294,7 @@ const IncidentMap: React.FC = () => {
     });
 
     return () => {
+      detachHealth();
       if (mapRef.current) {
         mapRef.current.off();
         mapRef.current.remove();

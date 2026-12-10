@@ -1,20 +1,94 @@
 import React, { useState } from 'react';
-import { Mail, Lock, Eye, EyeOff, ShieldAlert, Key } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, ShieldAlert, Key, User, Sun, Moon } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { auth } from '../services/Firebase';
 import { signInWithEmailAndPassword } from 'firebase/auth';
+import { performBreakGlassLogin, saveOperatorSession } from '../services/auth/rbac';
+import type { IcsRole } from '../db/types';
+import { BrandAttributionFooter } from './shell/BrandAttributionFooter';
+import { CEM_BRANDING } from '../config/branding';
+import { OPERATOR_POSITIONS, usePosition, type PositionId } from '../context/PositionContext';
+import { useTheme } from '../context/ThemeContext';
+import { useExercise } from '../context/ExerciseContext';
+import { useLocalLedger } from '../db/useLocalLedger';
+import { registerEmergencyWorker } from '../modules/eocOperations/eocOpsStore';
 
 interface LoginScreenProps {
   onLoginSuccess: () => void;
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
+  const { selectPosition, setActiveIncidentId } = usePosition();
+  const { theme, toggleTheme } = useTheme();
+  const { exerciseFlag } = useExercise();
+  const ledger = useLocalLedger();
+  const scopedIncidents = ledger.incidents.filter((i) => i.is_exercise === exerciseFlag);
+
+  const [operatorName, setOperatorName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [selectedPositionId, setSelectedPositionId] = useState<PositionId>('watch-officer');
+  const [selectedIncidentId, setSelectedIncidentId] = useState<string>(scopedIncidents[0]?.id || '');
+  const [autoCheckInWorker, setAutoCheckInWorker] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [agreeUla, setAgreeUla] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [showBreakGlass, setShowBreakGlass] = useState(false);
+  const [bgRole, setBgRole] = useState<IcsRole>('ADMIN');
+  const [bgJustification, setBgJustification] = useState('');
+
+  const selectedSeat =
+    OPERATOR_POSITIONS.find((p) => p.id === selectedPositionId) || OPERATOR_POSITIONS[0];
+
+  const finalizeSeatAssignment = (actorId: string, displayName: string) => {
+    selectPosition(selectedSeat.id);
+    const incidentId = selectedIncidentId || scopedIncidents[0]?.id || 'default';
+    if (selectedIncidentId) {
+      setActiveIncidentId(selectedIncidentId);
+    }
+    if (autoCheckInWorker) {
+      registerEmergencyWorker({
+        exerciseFlag,
+        incidentId,
+        fullName: displayName,
+        agencyOrDiscipline: selectedSeat.section,
+        assignedPosition: selectedSeat.title,
+        badgeNumber: '',
+        qualification: selectedSeat.esfCode || selectedSeat.section,
+        contactInfo: actorId,
+        checkInImmediately: true,
+        actorId,
+      });
+    }
+  };
+
+  const handleBreakGlass = async () => {
+    setErrorMessage(null);
+    if (!agreeUla) {
+      setErrorMessage('YOU MUST ACCEPT THE USER LICENSE AGREEMENT (ULA) TO PROCEED.');
+      return;
+    }
+    const actor = email.trim() || 'duty.operator@cascadia-em.local';
+    const display = operatorName.trim() || actor;
+    const res = await performBreakGlassLogin(
+      actor,
+      bgRole,
+      password || 'local-offline-passphrase',
+      bgJustification || 'Local LAN / Offline EOC Watch Activation',
+      exerciseFlag,
+      display,
+      selectedSeat.title
+    );
+    if (!res.ok) {
+      setErrorMessage(res.error || 'BREAK-GLASS LOGIN FAILED.');
+      return;
+    }
+    localStorage.setItem('cascadia_session_active', 'true');
+    localStorage.setItem('cascadia_user_email', res.session!.actorId);
+    finalizeSeatAssignment(res.session!.actorId, display);
+    onLoginSuccess();
+  };
 
   const isMockMode = import.meta.env.VITE_USE_MOCKS === 'true';
 
@@ -41,23 +115,46 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           (validMockEmail === 'dispatcher@cascadia-em.com' || validMockEmail === 'admin@cascadia-em.com') &&
           password === 'cascadia2026'
         ) {
+          const display = operatorName.trim() || validMockEmail;
+          const assignedRole: IcsRole =
+            validMockEmail === 'admin@cascadia-em.com' ? 'ADMIN' : selectedSeat.icsRole;
+          saveOperatorSession({
+            actorId: validMockEmail,
+            displayName: display,
+            role: assignedRole,
+            authMethod: 'OIDC_SSO',
+            authenticatedAt: new Date().toISOString(),
+            assignedSeatTitle: selectedSeat.title,
+          });
           localStorage.setItem('cascadia_session_active', 'true');
           localStorage.setItem('cascadia_user_email', validMockEmail);
           if (validMockEmail === 'admin@cascadia-em.com') {
             localStorage.setItem('cascadia_admin_mode', 'true');
           }
+          finalizeSeatAssignment(validMockEmail, display);
           setTimeout(() => {
             setIsLoading(false);
             onLoginSuccess();
-          }, 800);
+          }, 500);
         } else {
           throw new Error('INVALID CREDENTIALS. USE MOCK EMAIL (dispatcher@cascadia-em.com / admin@cascadia-em.com) & PASSWORD (cascadia2026).');
         }
       } else {
         const userCredential = await signInWithEmailAndPassword(auth, email.trim(), password);
         if (userCredential.user) {
+          const actorEmail = userCredential.user.email || email.trim();
+          const display = operatorName.trim() || userCredential.user.displayName || actorEmail;
+          saveOperatorSession({
+            actorId: actorEmail,
+            displayName: display,
+            role: selectedSeat.icsRole,
+            authMethod: 'OIDC_SSO',
+            authenticatedAt: new Date().toISOString(),
+            assignedSeatTitle: selectedSeat.title,
+          });
           localStorage.setItem('cascadia_session_active', 'true');
-          localStorage.setItem('cascadia_user_email', userCredential.user.email || '');
+          localStorage.setItem('cascadia_user_email', actorEmail);
+          finalizeSeatAssignment(actorEmail, display);
           setIsLoading(false);
           onLoginSuccess();
         }
@@ -70,86 +167,194 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   };
 
   return (
-    <div className="min-h-screen bg-[#050505] text-[#f4f4f5] flex flex-col items-center justify-center p-4 sm:p-8 font-sans" style={{ '--tw-selection-color': 'var(--cem-gold)' } as React.CSSProperties}>
-      <motion.div 
-        initial={{ opacity: 0, y: 15 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-lg bg-[#0c0c0e] border-2 border-zinc-800 rounded-lg p-6 sm:p-8 shadow-[0_0_60px_rgba(0,0,0,0.9)]"
-      >
-        {/* Header */}
-        <div className="text-center border-b-2 border-zinc-800 pb-5 mb-6">
-          <div className="flex justify-center mb-4">
-            <img 
-              src="/assets/logo/cem_logo.png" 
-              alt="Cascadia Emergency Management Logo" 
-              className="h-24 sm:h-28 w-auto object-contain"
-              onError={(e) => {
-                (e.target as HTMLElement).style.display = 'none';
-              }}
-            />
+    <div className="min-h-[100dvh] bg-[#0B1120] text-[#f8fafc] flex flex-col font-sans">
+      <div className="flex-1 flex flex-col items-center justify-center p-4 sm:p-8">
+      <div className="w-full max-w-xl space-y-4">
+        <nav aria-label="Onboarding steps" className="glass-card px-4 py-2.5 border-[#F59E0B]/30 flex flex-wrap items-center justify-between gap-2">
+          <ol className="flex flex-wrap items-center justify-center gap-3 text-sm font-bold">
+            <li aria-current="step" className="text-[#FBBF24]">1. Individual Sign-In &amp; Seat</li>
+            <li aria-hidden="true" className="text-slate-500">→</li>
+            <li className="text-slate-300">2. Incident &amp; Tools</li>
+          </ol>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="eoc-button adaptive-control px-2.5 py-1 text-xs"
+            aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          >
+            {theme === 'dark' ? <Sun size={14} className="text-[#FBBF24]" aria-hidden="true" /> : <Moon size={14} aria-hidden="true" />}
+            <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
+          </button>
+        </nav>
+
+        <motion.div 
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="w-full glass-card border-[#F59E0B]/35 p-6 sm:p-8 shadow-2xl"
+        >
+          {/* Header */}
+          <div className="text-center border-b border-[#243454] pb-5 mb-6">
+            <div className="flex justify-center mb-3">
+              <div className="h-24 w-24 rounded-2xl bg-[#0b0f19] border border-[#F59E0B]/50 p-2 flex items-center justify-center">
+                <img 
+                  src={CEM_BRANDING.logoPath}
+                  alt="Cascadia Emergency Management, LLC Seal" 
+                  className="h-full w-full object-contain"
+                  onError={(e) => {
+                    (e.target as HTMLElement).style.display = 'none';
+                  }}
+                />
+              </div>
+            </div>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-[#f8fafc]">
+              {CEM_BRANDING.organization}
+            </h1>
+            <p className="text-sm font-bold mt-1 text-[#FBBF24]">
+              Step 1: Operator Sign-In
+            </p>
           </div>
-          <h1 className="text-base sm:text-lg md:text-xl font-black uppercase text-zinc-100 tracking-tight whitespace-nowrap font-sans">
-            Cascadia Emergency Management
-          </h1>
-          <p className="text-xs font-bold tracking-widest uppercase mt-1.5" style={{ color: 'var(--cem-gold)' }}>
-            User Login Portal
-          </p>
-        </div>
 
         {/* Credentials Form */}
         <form onSubmit={handleLogin} className="space-y-4">
-          
-          {/* Email field */}
-          <div className="space-y-1 text-left">
-            <label className="block text-xs font-black uppercase text-zinc-300 tracking-wider">
-              Operator Email Address
-            </label>
-            <div className="relative">
-              <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-zinc-500">
-                <Mail size={16} />
-              </span>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="operator@cascadia-em.com"
-                className="w-full pl-10 pr-3 py-2.5 bg-[#121215] border-2 border-zinc-800 rounded text-sm text-zinc-100 focus:outline-none transition-all font-mono placeholder:text-zinc-600" style={{ '--focus-border': 'var(--cem-gold)' } as any} onFocus={e => (e.target.style.borderColor = 'var(--cem-gold)')} onBlur={e => (e.target.style.borderColor = '')}  
-              />
+          {/* Operator Full Name + Individual Seat & Incident Assignment */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+            <div className="space-y-1">
+              <label htmlFor="login-fullname" className="block text-sm font-bold text-slate-100">
+                Operator Full Name / Call Sign
+              </label>
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                  <User size={16} aria-hidden="true" />
+                </span>
+                <input
+                  id="login-fullname"
+                  type="text"
+                  value={operatorName}
+                  onChange={(e) => setOperatorName(e.target.value)}
+                  placeholder="e.g., Alex Rivera"
+                  className="eoc-input adaptive-control pl-10"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="login-email" className="block text-sm font-bold text-slate-100">
+                Operator Email Address
+              </label>
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                  <Mail size={16} aria-hidden="true" />
+                </span>
+                <input
+                  id="login-email"
+                  type="email"
+                  autoComplete="username"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="operator@cascadia-em.com"
+                  className="eoc-input adaptive-control pl-10"
+                />
+              </div>
             </div>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+            <div className="space-y-1">
+              <label htmlFor="login-incident" className="block text-sm font-bold text-slate-100">
+                Active Incident / Mission
+              </label>
+              <select
+                id="login-incident"
+                value={selectedIncidentId}
+                onChange={(e) => setSelectedIncidentId(e.target.value)}
+                className="eoc-input adaptive-control text-sm"
+              >
+                {scopedIncidents.map((inc) => (
+                  <option key={inc.id} value={inc.id}>
+                    {inc.incident_number} — {inc.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="login-seat" className="block text-sm font-bold text-slate-100">
+                Assigned Position / EOC Seat
+              </label>
+              <select
+                id="login-seat"
+                value={selectedPositionId}
+                onChange={(e) => {
+                  const nextId = e.target.value as PositionId;
+                  setSelectedPositionId(nextId);
+                  const found = OPERATOR_POSITIONS.find((p) => p.id === nextId);
+                  if (found) setBgRole(found.icsRole);
+                }}
+                className="eoc-input adaptive-control text-sm"
+              >
+                <optgroup label="ICS / EOC Positions">
+                  {OPERATOR_POSITIONS.filter((p) => p.group === 'ICS_EOC').map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title} ({p.section})
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Discipline, ESF & Partner Seats">
+                  {OPERATOR_POSITIONS.filter((p) => p.group === 'DISCIPLINE_ESF').map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title}{p.esfCode ? ` · ${p.esfCode}` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+            </div>
+          </div>
+
+          <label className="flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer text-left">
+            <input
+              type="checkbox"
+              checked={autoCheckInWorker}
+              onChange={(e) => setAutoCheckInWorker(e.target.checked)}
+              className="h-4 w-4 accent-[#FBBF24]"
+            />
+            <span>Automatically check me in to the Emergency Worker Register and start Time on Duty clock</span>
+          </label>
+
           {/* Password field */}
-          <div className="space-y-1 text-left">
-            <label className="block text-xs font-black uppercase text-zinc-300 tracking-wider">
-              Security Credentials (Password)
+          <div className="space-y-1.5 text-left">
+            <label htmlFor="login-password" className="block text-sm font-bold text-slate-100">
+              Password
             </label>
             <div className="relative">
-              <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-zinc-500">
-                <Lock size={16} />
+              <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                <Lock size={16} aria-hidden="true" />
               </span>
               <input
+                id="login-password"
                 type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••••••"
-                className="w-full pl-10 pr-10 py-2.5 bg-[#121215] border-2 border-zinc-800 rounded text-sm text-zinc-100 focus:outline-none transition-all font-mono placeholder:text-zinc-600" onFocus={e => (e.target.style.borderColor = 'var(--cem-gold)')} onBlur={e => (e.target.style.borderColor = '')}
+                placeholder="Enter your password"
+                className="eoc-input adaptive-control pl-10 pr-10"
               />
               <button
                 type="button"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute inset-y-0 right-0 pr-3 flex items-center text-zinc-500 hover:text-zinc-200 focus:outline-none cursor-pointer"
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-300 hover:text-white cursor-pointer"
               >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                {showPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
               </button>
             </div>
           </div>
 
           {/* ULA Agreement Box */}
           <div className="space-y-2 text-left">
-            <label className="block text-xs font-black uppercase text-zinc-300 tracking-wider">
+            <div className="text-sm font-bold text-slate-100">
               User License Agreement (ULA)
-            </label>
-            <div className="h-32 overflow-y-auto p-3 bg-[#121215] border-2 border-zinc-800 rounded text-[11px] leading-relaxed text-zinc-400 font-mono space-y-2 scrollbar-thin scrollbar-thumb-zinc-700">
+            </div>
+            <div className="h-32 overflow-y-auto p-3 bg-[#0d182e] border border-[#2e4570] rounded-lg text-xs leading-relaxed text-slate-300 space-y-2 custom-scroll">
               <div className="font-extrabold mb-1 border-b border-zinc-800 pb-1 uppercase" style={{ color: 'var(--cem-gold)' }}>
                 Cascadia Emergency Management, LLC — Master User Agreement & Terms of Service
               </div>
@@ -215,15 +420,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 <strong>11. SEVERABILITY AND INTEGRATION:</strong> If any provision of this Agreement is declared invalid, illegal, or unenforceable, such invalidity shall not affect the validity or enforceability of any other provision. The remaining clauses shall remain in full force and effect. This document represents the entire operational agreement, superseding any prior verbal representations or collateral.
               </p>
             </div>
-            <label className="flex items-start gap-2.5 pt-1 cursor-pointer select-none">
+            <label htmlFor="login-ula-accept" className="flex items-start gap-2.5 pt-1 cursor-pointer select-none">
               <input
+                id="login-ula-accept"
                 type="checkbox"
                 checked={agreeUla}
                 onChange={(e) => setAgreeUla(e.target.checked)}
-                className="mt-0.5 h-4.5 w-4.5 border-2 border-zinc-700 bg-[#121215] rounded cursor-pointer"
+                className="mt-0.5 h-5 w-5 accent-[#e0a905] cursor-pointer"
               />
-              <span className="text-[11px] font-bold text-zinc-300 uppercase tracking-tight leading-tight">
-                I accept all the terms of the Cascadia EM User License Agreement.
+              <span className="text-sm font-semibold text-slate-100 leading-snug">
+                I accept the Cascadia Emergency Management User License Agreement.
               </span>
             </label>
           </div>
@@ -231,11 +437,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           {/* Error Banner */}
           {errorMessage && (
             <motion.div 
-              initial={{ scale: 0.95, opacity: 0 }}
+              role="alert"
+              initial={{ scale: 0.98, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              className="p-3 bg-red-950/90 border-2 border-red-800 text-red-200 text-[11px] font-bold rounded flex items-start gap-2 uppercase tracking-wide leading-tight text-left"
+              className="p-3 bg-red-950/90 border border-red-700 text-red-100 text-sm font-semibold rounded-lg flex items-start gap-2 text-left"
             >
-              <ShieldAlert size={16} className="shrink-0 mt-0.5 text-red-400" />
+              <ShieldAlert size={18} className="shrink-0 mt-0.5 text-red-300" aria-hidden="true" />
               <span>{errorMessage}</span>
             </motion.div>
           )}
@@ -244,28 +451,89 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-3.5 bg-black hover:bg-zinc-900 text-zinc-100 font-black text-xs uppercase tracking-widest rounded border-2 transition-all flex items-center justify-center gap-2 cursor-pointer active:translate-y-0.5" style={{ borderColor: 'var(--cem-gold)', boxShadow: '2px 2px 0px var(--cem-gold)' }}  
+            className="eoc-button-primary adaptive-control w-full py-3 text-sm"
           >
             {isLoading ? (
-              <span className="h-4 w-4 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: 'var(--cem-gold)', borderTopColor: 'transparent' }} />
+              <span className="h-4 w-4 border-2 border-[#08101f] border-t-transparent rounded-full animate-spin" />
             ) : (
               <>
-                <Key size={14} style={{ color: 'var(--cem-gold)' }} />
-                Authenticate & Access Dashboard
+                <Key size={16} aria-hidden="true" />
+                <span>Sign In &amp; Continue to Position Selection</span>
               </>
             )}
           </button>
         </form>
 
+        {/* Offline Local Sign-In (Audited Break-Glass Access) */}
+        <div className="mt-5 pt-4 border-t border-[#273b61] space-y-3 text-left">
+          <button
+            type="button"
+            onClick={() => setShowBreakGlass((prev) => !prev)}
+            className="eoc-button adaptive-control w-full text-sm"
+          >
+            {showBreakGlass ? 'Hide Offline Local Sign-In' : 'Offline Sign-In (When Internet Is Unavailable)'}
+          </button>
+
+          {showBreakGlass && (
+            <div className="space-y-3 p-4 rounded-lg bg-[#0d182e] border border-[#2e4570]">
+              <p className="text-xs text-slate-200 leading-relaxed">
+                Use offline break-glass access when network sign-in is unreachable. Your role and reason are recorded automatically in the local audit log.
+              </p>
+              <div>
+                <label htmlFor="login-bg-role" className="block text-xs font-bold text-slate-100 mb-1">
+                  Assigned ICS Access Level
+                </label>
+                <select
+                  id="login-bg-role"
+                  value={bgRole}
+                  onChange={(e) => setBgRole(e.target.value as IcsRole)}
+                  className="eoc-input adaptive-control text-sm"
+                >
+                  <option value="ADMIN">Administration (Full System Access)</option>
+                  <option value="EOC_MANAGER">Duty Supervisor / EOC Manager</option>
+                  <option value="WATCH_OFFICER">Watch Officer</option>
+                  <option value="FINANCE">Finance Section</option>
+                  <option value="PIO">Public Information Officer (PIO)</option>
+                  <option value="FIELD_RESPONDER">Field Responder</option>
+                  <option value="LIAISON_READ_ONLY">Agency Liaison (Read-Only)</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="login-bg-reason" className="block text-xs font-bold text-slate-100 mb-1">
+                  Reason for Offline Access
+                </label>
+                <input
+                  id="login-bg-reason"
+                  type="text"
+                  value={bgJustification}
+                  onChange={(e) => setBgJustification(e.target.value)}
+                  placeholder="e.g., Local network EOC activation during internet outage"
+                  className="eoc-input adaptive-control text-sm"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleBreakGlass}
+                className="eoc-button-primary adaptive-control w-full text-sm"
+              >
+                Continue with Offline Access
+              </button>
+            </div>
+          )}
+        </div>
+
         {/* Offline dev notification helper */}
         {isMockMode && (
-          <div className="mt-4 pt-3 border-t border-dashed border-zinc-800 text-center">
-            <span className="text-[9px] font-mono text-zinc-500 font-extrabold uppercase tracking-wider">
-              Offline Mode active. Credentials: dispatcher@cascadia-em.com / password: cascadia2026
+          <div className="mt-4 pt-3 border-t border-dashed border-[#273b61] text-center">
+            <span className="text-xs text-slate-300">
+              Demo credentials: dispatcher@cascadia-em.com / cascadia2026
             </span>
           </div>
         )}
       </motion.div>
+      </div>
+      </div>
+      <BrandAttributionFooter />
     </div>
   );
 };

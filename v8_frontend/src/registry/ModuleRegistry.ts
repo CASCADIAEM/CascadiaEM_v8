@@ -11,6 +11,12 @@ import {
   CloudLightning,
   Map,
   Siren,
+  FileText,
+  DollarSign,
+  Package,
+  ClipboardList,
+  Server,
+  Radio,
   type LucideIcon
 } from 'lucide-react';
 import React from 'react';
@@ -25,6 +31,94 @@ export interface ModuleDefinition {
 }
 
 export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
+  {
+    id: 'watch-officer-desk',
+    name: 'Watch Officer Desk',
+    icon: Radio,
+    description: 'Spot Reports, Incident Reports, Daily Situational Awareness Reports, and live USGS/NWS/NIFC/Gmail watch feeds.',
+    component: React.lazy(() => import('../modules/watchOfficer/WatchOfficerDeskView').then(m => ({ default: m.WatchOfficerDeskView }))),
+    category: 'core'
+  },
+  {
+    id: 'guided-escalation',
+    name: 'Escalation & IAP Base',
+    icon: ClipboardCheck,
+    description: 'Guided Pre-Incident Watch -> Spot & 30-Min ERT Briefing (P>A>C>E) -> Incident Activation -> IAP Base progression.',
+    component: React.lazy(() => import('../modules/escalation/GuidedEscalationView').then(m => ({ default: m.GuidedEscalationView }))),
+    category: 'core'
+  },
+  {
+    id: 'watch-center',
+    name: 'Incident & Unit Logs',
+    icon: Radio,
+    description: 'Master Incident Log, Unit Activity Log, incoming report verification, and After-Action observations.',
+    component: React.lazy(() => import('../modules/watchCenter/WatchCenterView').then(m => ({ default: m.WatchCenterView }))),
+    category: 'core'
+  },
+  {
+    id: 'eoc-comms-board',
+    name: 'Position Board & Notices',
+    icon: MessageSquare,
+    description: 'Cross-position coordination message board and General Message Notices for on-screen display & dispatch.',
+    component: React.lazy(() => import('../modules/eocOperations/PositionBoardView').then(m => ({ default: m.PositionBoardView }))),
+    category: 'comms'
+  },
+  {
+    id: 'worker-register',
+    name: 'Emergency Worker Register',
+    icon: Users,
+    description: 'Emergency Worker registration, Check-In / Check-Out timestamps, and live Time on Duty tracking.',
+    component: React.lazy(() => import('../modules/eocOperations/EmergencyWorkerRegisterView').then(m => ({ default: m.EmergencyWorkerRegisterView }))),
+    category: 'core'
+  },
+  {
+    id: 'operations-personnel',
+    name: 'Personnel Roster',
+    icon: Users,
+    description: 'Staff roster with NIMS qualifications, shift rates, and credential attachments.',
+    component: React.lazy(() => import('../modules/operations/PersonnelRosterView').then(m => ({ default: m.PersonnelRosterView }))),
+    category: 'core'
+  },
+  {
+    id: 'operations-resources',
+    name: 'Resource Catalog',
+    icon: Package,
+    description: 'Equipment catalog with asset tags, FEMA codes, staging locations, and inspection photos.',
+    component: React.lazy(() => import('../modules/operations/ResourceCatalogView').then(m => ({ default: m.ResourceCatalogView }))),
+    category: 'logistics'
+  },
+  {
+    id: 'operations-missions',
+    name: 'Mission Assignments',
+    icon: ClipboardList,
+    description: 'Field assignments, staff and equipment allocations, and site documentation.',
+    component: React.lazy(() => import('../modules/operations/MissionAssignmentsView').then(m => ({ default: m.MissionAssignmentsView }))),
+    category: 'core'
+  },
+  {
+    id: 'finance-fema',
+    name: 'Finance & FEMA Threshold',
+    icon: DollarSign,
+    description: 'Standby and response cost calculator with configurable fiscal-year FEMA PA threshold bar.',
+    component: React.lazy(() => import('../modules/finance/FinanceDashboardView').then(m => ({ default: m.FinanceDashboardView }))),
+    category: 'core'
+  },
+  {
+    id: 'executive-sitrep',
+    name: 'Executive Situation Report',
+    icon: FileText,
+    description: 'Printable executive briefing with 8 FEMA Community Lifelines and automatic partner redaction.',
+    component: React.lazy(() => import('../modules/sitrep/SitRepBuilderView').then(m => ({ default: m.SitRepBuilderView }))),
+    category: 'core'
+  },
+  {
+    id: 'appliance-control',
+    name: 'Local System & Backups',
+    icon: Server,
+    description: 'Local service status, backup snapshots, optional field add-ons, and offline access controls.',
+    component: React.lazy(() => import('../modules/applianceControl/ApplianceControlView').then(m => ({ default: m.ApplianceControlView }))),
+    category: 'core'
+  },
   {
     id: 'resource-center',
     name: 'Resource Center',
@@ -51,17 +145,17 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
   },
   {
     id: 'tactical-map',
-    name: 'Tactical Map',
+    name: 'Incident Operations Map',
     icon: Map,
-    description: 'Interactive Leaflet GIS tracking with double-click pin drops and drag-and-drop team dispatches.',
+    description: 'Interactive incident map using keyless OpenStreetMap tiles with offline grid fallback.',
     component: React.lazy(() => import('../modules/IncidentMap')),
     category: 'tactical'
   },
   {
     id: 'gis-cop-suite',
-    name: 'GIS COP Suite',
+    name: 'Regional Hazard Map',
     icon: Map,
-    description: 'Standalone GIS & Master Canvas suite with Pacific wrapping, KML overlays, vector drawing, address search, and ICS-201 map snapshotting.',
+    description: 'Pacific and regional hazard map with KML overlays, drawing tools, and map snapshots.',
     component: React.lazy(() => import('../modules/GisModule/GisModule').then(m => ({ default: m.GisModule }))),
     category: 'tactical'
   },

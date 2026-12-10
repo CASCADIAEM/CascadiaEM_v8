@@ -1,5 +1,7 @@
 v8_frontend/.env
 v8_backend/.env
-v8_frontend/.env
 **/.env
 *.log
+local_vault/
+v8_backend/local_vault/
+v8_frontend/coverage/

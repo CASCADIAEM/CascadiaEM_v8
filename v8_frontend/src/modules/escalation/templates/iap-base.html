@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en" data-locked-template="true">
+<head>
+  <meta charset="UTF-8" />
+  <title>Incident Action Plan (IAP) Base — {{INCIDENT_NAME}}</title>
+  <style>
+    @page { size: letter portrait; margin: 0.55in; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      color: #111827;
+      background: #ffffff;
+      margin: 0;
+      padding: 18px;
+      font-size: 10.5pt;
+      line-height: 1.45;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .exercise-banner {
+      background: #fef3c7;
+      color: #78350f;
+      font-weight: 800;
+      text-align: center;
+      padding: 8px 12px;
+      border: 2.5px solid #92400e;
+      border-radius: 6px;
+      margin-bottom: 12px;
+    }
+    /* Ink-saving 20% gray header (#cccccc) with high-contrast dark bold text */
+    header.doc-header {
+      background: #cccccc;
+      color: #0f172a;
+      border: 2px solid #1e293b;
+      border-bottom: 4px solid #b45309;
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+    }
+    .header-top {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border-bottom: 1.5px solid #64748b;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+    }
+    .seal-frame {
+      width: 58px;
+      height: 58px;
+      border-radius: 8px;
+      background: #ffffff;
+      border: 2px solid #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+      flex-shrink: 0;
+    }
+    .seal-frame img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .org-kicker { color: #78350f; font-size: 9pt; font-weight: 800; text-transform: uppercase; margin: 0 0 2px; }
+    h1 { font-size: 15.5pt; margin: 0; color: #0f172a; font-weight: 800; }
+    h2 {
+      font-size: 12pt;
+      font-weight: 800;
+      margin: 16px 0 8px 0;
+      padding: 6px 10px;
+      background: #cccccc;
+      color: #0f172a;
+      border: 1px solid #64748b;
+      border-left: 5px solid #b45309;
+      border-radius: 4px;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px 12px;
+      font-size: 9pt;
+      font-weight: 600;
+      color: #111827;
+      font-variant-numeric: tabular-nums;
+    }
+    .meta-grid strong { color: #0f172a; font-weight: 800; }
+    table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 9.5pt; }
+    caption { text-align: left; font-weight: 800; margin-bottom: 5px; color: #0f172a; }
+    th, td { border: 1px solid #475569; padding: 6px 8px; text-align: left; vertical-align: top; color: #111827; }
+    thead th { background: #e5e7eb; color: #0f172a; font-weight: 800; }
+    tbody th { font-weight: 700; color: #0f172a; }
+    ol { margin: 0; padding-left: 20px; }
+    ol li { margin-bottom: 5px; color: #111827; }
+    footer.doc-footer {
+      margin-top: 20px;
+      padding: 10px 12px;
+      background: #cccccc;
+      color: #111827;
+      border: 1px solid #64748b;
+      border-top: 3px solid #b45309;
+      border-radius: 6px;
+      font-size: 8.5pt;
+      font-weight: 600;
+      line-height: 1.5;
+    }
+    footer.doc-footer .footer-org { color: #0f172a; font-weight: 800; }
+    @media print { body { padding: 0; background: #ffffff; } }
+  </style>
+</head>
+<body>
+  {{EXERCISE_BANNER}}
+  <header class="doc-header">
+    <div class="header-top">
+      <div class="seal-frame" data-locked-slot="agency-seal">
+        <img src="{{AGENCY_SEAL_PATH}}" alt="Cascadia Emergency Management, LLC Seal" onerror="this.style.display='none'" />
+      </div>
+      <div>
+        <div class="org-kicker">{{BRAND_ORG}} · {{BRAND_FRAMEWORK}}</div>
+        <h1>Incident Action Plan (IAP) — Base Package</h1>
+      </div>
+    </div>
+    <div class="meta-grid">
+      <div><strong>Incident:</strong> {{INCIDENT_NAME}}</div>
+      <div><strong>Incident #:</strong> {{INCIDENT_NUMBER}}</div>
+      <div><strong>Op Period:</strong> {{OPERATIONAL_PERIOD}}</div>
+      <div><strong>EOC Status:</strong> {{EOC_ACTIVATION_LEVEL}}</div>
+      <div><strong>Prepared By:</strong> {{PREPARED_BY}}</div>
+      <div><strong>Prepared At:</strong> {{PREPARED_AT}}</div>
+    </div>
+  </header>
+
+  <main>
+    <section aria-labelledby="iap-obj-heading">
+      <h2 id="iap-obj-heading">1. Incident Objectives</h2>
+      <ol>{{OBJECTIVES_ITEMS}}</ol>
+    </section>
+
+    <section aria-labelledby="iap-safety-heading">
+      <h2 id="iap-safety-heading">2. Safety Message &amp; Planning Cycle</h2>
+      <p><strong>Safety Message:</strong> {{SAFETY_MESSAGE}}</p>
+      <p><strong>Planning Cycle Notes:</strong> {{PLANNING_CYCLE_NOTES}}</p>
+    </section>
+
+    <section aria-labelledby="iap-pace-heading">
+      <h2 id="iap-pace-heading">3. Communications Plan (P&gt;A&gt;C&gt;E)</h2>
+      <table>
+        <caption>Incident P&gt;A&gt;C&gt;E Communications Channels</caption>
+        <thead>
+          <tr><th scope="col">Tier</th><th scope="col">Designated Channel / System</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">P — Primary</th><td>{{PACE_PRIMARY}}</td></tr>
+          <tr><th scope="row">A — Alternate</th><td>{{PACE_ALTERNATE}}</td></tr>
+          <tr><th scope="row">C — Contingency</th><td>{{PACE_CONTINGENCY}}</td></tr>
+          <tr><th scope="row">E — Emergency</th><td>{{PACE_EMERGENCY}}</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section aria-labelledby="iap-assign-heading">
+      <h2 id="iap-assign-heading">4. Active Assignments &amp; Deployed Resources</h2>
+      <table>
+        <caption>Activated Missions, Personnel, and Resources</caption>
+        <thead>
+          <tr><th scope="col">Type</th><th scope="col">Designation / Name</th><th scope="col">Status / Assignment</th></tr>
+        </thead>
+        <tbody>{{ASSIGNMENT_ROWS}}</tbody>
+      </table>
+    </section>
+  </main>
+
+  <footer class="doc-footer" data-locked-slot="cem-footer">
+    <div><span class="footer-org">{{BRAND_ORG}}</span> ({{BRAND_WEBSITE}} | {{BRAND_EMAIL}}) · Principal Authority: <strong>{{BRAND_AUTHORITY}}</strong></div>
+    <div>{{BRAND_COPYRIGHT}} · {{BRAND_FRAMEWORK}}</div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,88 @@
+# Cascadia EM v8.0 — Local EOC Appliance & Sovereign Sync Stack
+# Core services run by default; optional add-ons are independently toggleable via Docker Compose profiles:
+#   docker compose --profile meshcore up -d
+#   docker compose --profile nomad-vault up -d
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: cem-v8-postgres
+    restart: unless-stopped
+    command: ["postgres", "-c", "wal_level=logical", "-c", "max_replication_slots=8", "-c", "max_wal_senders=8"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cascadia_eoc}
+      POSTGRES_USER: ${POSTGRES_USER:-cem_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_only}
+    volumes:
+      - cem_pg_data:/var/lib/postgresql/data
+      - ./db/migrations/001_wave1_schema.sql:/docker-entrypoint-initdb.d/001_wave1_schema.sql:ro
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  powersync:
+    image: journeyapps/powersync-service:latest
+    container_name: cem-v8-powersync
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    volumes:
+      - ./powersync/sync-rules.yaml:/config/sync-rules.yaml:ro
+    ports:
+      - "127.0.0.1:8085:8085"
+
+  management-api:
+    image: python:3.11-slim
+    container_name: cem-v8-management-api
+    restart: unless-stopped
+    working_dir: /app/v8_backend
+    command: ["python", "server.py"]
+    environment:
+      CEM_VAULT_ROOT: /vault
+      DEV_MODE: ${DEV_MODE:-false}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:watchcenter@cascadia-em.local}
+    volumes:
+      - ..:/app:ro
+      - ${CEM_VAULT_ROOT:-../local_vault}/media:/vault/media
+      - ${CEM_VAULT_ROOT:-../local_vault}/backups:/vault/backups
+    ports:
+      - "127.0.0.1:5001:5001"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: cem-v8-caddy
+    restart: unless-stopped
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - cem_caddy_data:/data
+      - cem_caddy_config:/config
+    ports:
+      - "80:80"
+      - "443:443"
+
+  # Optional Off-Grid Add-On Profile 1: MeshCore Radio Bridge
+  meshcore-bridge:
+    image: ghcr.io/cascadiaem/meshcore-bridge:latest
+    container_name: cem-v8-meshcore-bridge
+    profiles: ["meshcore"]
+    restart: unless-stopped
+    environment:
+      CEM_API_URL: http://management-api:5001
+    volumes:
+      - ${CEM_VAULT_ROOT:-../local_vault}/media:/vault/media:ro
+
+  # Optional Off-Grid Add-On Profile 2: Nomad Offline Vault
+  nomad-vault:
+    image: ghcr.io/cascadiaem/nomad-vault:latest
+    container_name: cem-v8-nomad-vault
+    profiles: ["nomad-vault"]
+    restart: unless-stopped
+    volumes:
+      - ${CEM_VAULT_ROOT:-../local_vault}/media:/vault/media
+      - ${CEM_VAULT_ROOT:-../local_vault}/backups:/vault/backups
+
+volumes:
+  cem_pg_data:
+  cem_caddy_data:
+  cem_caddy_config:

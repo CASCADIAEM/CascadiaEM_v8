@@ -1,0 +1,33 @@
+# Cascadia EM v8.0 — Local LAN HTTPS Reverse Proxy (Caddy)
+# Provides trusted internal TLS on LAN so Service Workers, VAPID Web Push, Web Crypto,
+# and offline SQLite/OPFS function reliably on EOC workstations, tablets, and mobile browsers.
+
+{
+  local_certs
+}
+
+eoc.local, localhost, 127.0.0.1 {
+  tls internal
+
+  encode gzip zstd
+
+  header {
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    X-Frame-Options "SAMEORIGIN"
+    Permissions-Policy "geolocation=(self), camera=(self), microphone=()"
+  }
+
+  handle /api/* {
+    reverse_proxy management-api:5001
+  }
+
+  handle /powersync/* {
+    uri strip_prefix /powersync
+    reverse_proxy powersync:8085
+  }
+
+  handle {
+    reverse_proxy frontend:8080
+  }
+}

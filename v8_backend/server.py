@@ -717,9 +717,12 @@ def process_incoming_log():
         }
     }), 200
 
+from wave1_api import register_wave1_blueprints
+
+register_wave1_blueprints(app)
+
 if __name__ == '__main__':
-    print("\n🌲 CASCADIA MATRIX BACKEND INITIALIZING...")
-    print("🚀 Twilio Emergency Out-of-Band SMS System Active.")
-    # Seed active ledger file
+    print("\n🌲 CASCADIA EM v8.0 MANAGEMENT API INITIALIZING ON PORT 5001...")
+    print("🛡️ Wave 1 Vault, VAPID Web Push, SQLite WAL & Appliance Control active.")
     load_active_ledger()
-    app.run(host='127.0.0.1', port=5001, debug=True)
+    app.run(host='127.0.0.1', port=5001, debug=False)

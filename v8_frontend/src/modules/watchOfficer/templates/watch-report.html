@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en" data-locked-template="true">
+<head>
+  <meta charset="UTF-8" />
+  <title>{{REPORT_TITLE}} — {{BRAND_ORG}}</title>
+  <style>
+    @page {
+      size: letter portrait;
+      margin: 0.55in;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      color: #111827;
+      background: #ffffff;
+      margin: 0;
+      padding: 18px;
+      font-size: 10.5pt;
+      line-height: 1.45;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .exercise-banner {
+      background: #fef3c7;
+      color: #78350f;
+      font-weight: 800;
+      text-align: center;
+      padding: 8px 12px;
+      border: 2.5px solid #92400e;
+      border-radius: 6px;
+      margin-bottom: 12px;
+    }
+    /* Ink-saving 20% gray header (#cccccc) with high-contrast dark bold text */
+    header.doc-header {
+      background: #cccccc;
+      color: #0f172a;
+      border: 2px solid #1e293b;
+      border-bottom: 4px solid #b45309;
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+    }
+    .header-top {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border-bottom: 1.5px solid #64748b;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+    }
+    .seal-frame {
+      width: 58px;
+      height: 58px;
+      border-radius: 8px;
+      background: #ffffff;
+      border: 2px solid #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+      flex-shrink: 0;
+    }
+    .seal-frame img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+    .org-kicker {
+      color: #78350f;
+      font-size: 9pt;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin: 0 0 2px 0;
+    }
+    h1 {
+      font-size: 15.5pt;
+      margin: 0;
+      color: #0f172a;
+      font-weight: 800;
+    }
+    h2 {
+      font-size: 12pt;
+      font-weight: 800;
+      margin: 16px 0 8px 0;
+      padding: 6px 10px;
+      background: #cccccc;
+      color: #0f172a;
+      border: 1px solid #64748b;
+      border-left: 5px solid #b45309;
+      border-radius: 4px;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px 12px;
+      font-size: 9pt;
+      font-weight: 600;
+      color: #111827;
+      font-variant-numeric: tabular-nums;
+    }
+    .meta-grid strong { color: #0f172a; font-weight: 800; }
+    .ics201-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px 14px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border: 1px solid #64748b;
+      border-radius: 6px;
+      font-size: 9.5pt;
+      margin-bottom: 10px;
+    }
+    .ics201-blocks {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .ics201-box {
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 9px 11px;
+      background: #ffffff;
+    }
+    .ics201-box h3 {
+      margin: 0 0 4px 0;
+      font-size: 9.5pt;
+      font-weight: 800;
+      color: #0f172a;
+      text-transform: uppercase;
+    }
+    .ics201-box p { margin: 0; font-size: 9.5pt; }
+    .status-badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 8.5pt;
+      font-weight: 800;
+    }
+    .status-verified {
+      background: #dcfce7;
+      color: #14532d;
+      border: 1px solid #15803d;
+    }
+    .status-unconfirmed {
+      background: #fef3c7;
+      color: #78350f;
+      border: 1px solid #b45309;
+    }
+    .map-attachment {
+      margin: 12px 0 16px 0;
+      page-break-inside: avoid;
+    }
+    .map-image-frame {
+      border: 1.5px solid #475569;
+      border-radius: 6px;
+      padding: 6px;
+      background: #ffffff;
+      text-align: center;
+      margin-bottom: 6px;
+    }
+    .map-image-frame img {
+      max-width: 100%;
+      max-height: 290px;
+      object-fit: contain;
+    }
+    .map-reference-box {
+      border: 1.5px dashed #475569;
+      background: #f8fafc;
+      border-radius: 6px;
+      padding: 12px;
+      margin-bottom: 6px;
+    }
+    .map-ref-kicker { font-size: 8pt; font-weight: 800; color: #78350f; text-transform: uppercase; }
+    .map-ref-title { font-size: 11pt; font-weight: 800; color: #0f172a; margin-top: 2px; }
+    .map-ref-url { font-size: 8.5pt; color: #1e293b; margin-top: 4px; word-break: break-all; }
+    .map-meta {
+      font-size: 9pt;
+      color: #111827;
+      background: #f1f5f9;
+      border: 1px solid #94a3b8;
+      border-radius: 4px;
+      padding: 6px 10px;
+      line-height: 1.45;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 6px;
+      font-size: 9.5pt;
+      font-variant-numeric: tabular-nums;
+    }
+    caption {
+      text-align: left;
+      font-weight: 800;
+      margin-bottom: 5px;
+      color: #0f172a;
+    }
+    th, td {
+      border: 1px solid #475569;
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+      color: #111827;
+    }
+    thead th {
+      background: #e5e7eb;
+      color: #0f172a;
+      font-weight: 800;
+    }
+    footer.doc-footer {
+      margin-top: 20px;
+      padding: 10px 12px;
+      background: #cccccc;
+      color: #111827;
+      border: 1px solid #64748b;
+      border-top: 3px solid #b45309;
+      border-radius: 6px;
+      font-size: 8.5pt;
+      font-weight: 600;
+      line-height: 1.5;
+    }
+    footer.doc-footer .footer-org {
+      color: #0f172a;
+      font-weight: 800;
+    }
+    @media print {
+      body { padding: 0; background: #ffffff; }
+    }
+  </style>
+</head>
+<body>
+  {{EXERCISE_BANNER}}
+  <header class="doc-header">
+    <div class="header-top">
+      <div class="seal-frame" data-locked-slot="agency-seal">
+        <img src="{{AGENCY_SEAL_PATH}}" alt="Cascadia Emergency Management, LLC Seal" onerror="this.style.display='none'" />
+      </div>
+      <div>
+        <div class="org-kicker">{{BRAND_ORG}} · {{REPORT_TYPE_LABEL}}</div>
+        <h1>{{REPORT_TITLE}}</h1>
+      </div>
+    </div>
+    <div class="meta-grid">
+      <div><strong>Incident / Event:</strong> {{MISSION_NAME}}</div>
+      <div><strong>Report ID:</strong> {{REPORT_ID}}</div>
+      <div><strong>Op Period:</strong> {{OPERATIONAL_PERIOD}}</div>
+      <div><strong>Location / Area:</strong> {{LOCATION_AREA}}</div>
+      <div><strong>Prepared By:</strong> {{PREPARED_BY}}</div>
+      <div><strong>Date / Time:</strong> {{PREPARED_AT}}</div>
+    </div>
+  </header>
+
+  <main>
+    {{ICS201_BRIEFING_SECTION}}
+    {{MAP_SECTION}}
+    {{SUMMARY_SECTION}}
+
+    <section aria-labelledby="entries-heading">
+      <h2 id="entries-heading">Operational Report Entries ({{ENTRY_COUNT}})</h2>
+      <table>
+        <caption>{{REPORT_TYPE_LABEL}} Operational Entries</caption>
+        <thead>
+          <tr>
+            <th scope="col">Time</th>
+            <th scope="col">Status</th>
+            <th scope="col">Summary</th>
+            <th scope="col">Source</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{REPORT_ROWS}}
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <footer class="doc-footer" data-locked-slot="cem-footer">
+    <div><span class="footer-org">{{BRAND_ORG}}</span> ({{BRAND_WEBSITE}} | {{BRAND_EMAIL}}) · Principal Authority: <strong>{{BRAND_AUTHORITY}}</strong></div>
+    <div>{{BRAND_COPYRIGHT}} · {{BRAND_FRAMEWORK}}</div>
+  </footer>
+</body>
+</html>
