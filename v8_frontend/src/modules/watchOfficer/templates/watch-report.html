@@ -6,15 +6,16 @@
   <style>
     @page {
       size: letter portrait;
-      margin: 0.55in;
+      margin: 0.7in 0.65in;
     }
     * { box-sizing: border-box; }
     body {
       font-family: Arial, Helvetica, sans-serif;
       color: #111827;
       background: #ffffff;
-      margin: 0;
-      padding: 18px;
+      margin: 0 auto;
+      max-width: 8.5in;
+      padding: 24px 28px;
       font-size: 10.5pt;
       line-height: 1.45;
       -webkit-print-color-adjust: exact;
@@ -39,45 +40,123 @@
       border-radius: 8px;
       padding: 14px 16px;
       margin-bottom: 16px;
+      overflow: visible;
     }
     .header-top {
       display: flex;
       align-items: center;
       gap: 14px;
       border-bottom: 1.5px solid #64748b;
-      padding-bottom: 10px;
-      margin-bottom: 10px;
+      padding: 4px 0 10px 0;
+      margin-bottom: 8px;
+      overflow: visible;
+    }
+    .header-brand {
+      min-width: 0;
+      flex: 1;
+      overflow: visible;
     }
     .seal-frame {
-      width: 58px;
-      height: 58px;
-      border-radius: 8px;
-      background: #ffffff;
-      border: 2px solid #1e293b;
+      width: 76px;
+      height: 76px;
+      min-width: 76px;
+      min-height: 76px;
+      background: transparent;
+      border: none;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 4px;
+      padding: 6px;
+      overflow: visible;
       flex-shrink: 0;
     }
     .seal-frame img {
-      max-width: 100%;
-      max-height: 100%;
+      display: block;
+      width: 60px;
+      height: 60px;
+      max-width: 60px;
+      max-height: 60px;
       object-fit: contain;
     }
     .org-kicker {
-      color: #78350f;
-      font-size: 9pt;
+      color: #0f172a;
+      font-size: 11pt;
       font-weight: 800;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.03em;
       text-transform: uppercase;
+      line-height: 1.25;
       margin: 0 0 2px 0;
+      overflow: visible;
+    }
+    .report-type-sub {
+      color: #78350f;
+      font-size: 8.5pt;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin: 0;
+    }
+    .authority-sub {
+      color: #1e293b;
+      font-size: 8.5pt;
+      font-weight: 700;
+      margin: 2px 0 0 0;
+    }
+    .combo-alert-box {
+      border: 1.5px solid #b45309;
+      border-left: 5px solid #b45309;
+      background: #fffbeb;
+      border-radius: 6px;
+      padding: 9px 12px;
+      margin-bottom: 12px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .combo-alert-kicker {
+      font-size: 8pt;
+      font-weight: 800;
+      color: #78350f;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 3px;
+    }
+    .combo-alert-body {
+      font-size: 9.5pt;
+      color: #0f172a;
+      margin: 0;
+    }
+    .combo-email-meta {
+      margin-top: 12px;
+      padding: 8px 11px;
+      background: #f8fafc;
+      border: 1px solid #64748b;
+      border-radius: 6px;
+      font-size: 8.5pt;
+      color: #111827;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .combo-email-meta .subject-line {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .report-title-bar {
+      padding: 2px 0 10px 0;
+      margin-bottom: 10px;
+      border-bottom: 1.5px solid #64748b;
     }
     h1 {
-      font-size: 15.5pt;
+      font-size: clamp(9.5pt, 1.85vw, 11.5pt);
+      line-height: 1.25;
       margin: 0;
       color: #0f172a;
       font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     h2 {
       font-size: 12pt;
@@ -148,6 +227,14 @@
       color: #78350f;
       border: 1px solid #b45309;
     }
+    .meta-grid div,
+    .ics201-grid div,
+    .ics201-box p,
+    .map-meta div {
+      overflow-wrap: break-word;
+      word-wrap: break-word;
+      word-break: normal;
+    }
     .map-attachment {
       margin: 12px 0 16px 0;
       page-break-inside: avoid;
@@ -155,15 +242,15 @@
     .map-image-frame {
       border: 1.5px solid #475569;
       border-radius: 6px;
-      padding: 6px;
+      padding: 0;
+      overflow: hidden;
       background: #ffffff;
-      text-align: center;
       margin-bottom: 6px;
     }
     .map-image-frame img {
-      max-width: 100%;
-      max-height: 290px;
-      object-fit: contain;
+      display: block;
+      width: 100%;
+      height: auto;
     }
     .map-reference-box {
       border: 1.5px dashed #475569;
@@ -174,7 +261,7 @@
     }
     .map-ref-kicker { font-size: 8pt; font-weight: 800; color: #78350f; text-transform: uppercase; }
     .map-ref-title { font-size: 11pt; font-weight: 800; color: #0f172a; margin-top: 2px; }
-    .map-ref-url { font-size: 8.5pt; color: #1e293b; margin-top: 4px; word-break: break-all; }
+    .map-ref-url { font-size: 8.5pt; color: #1e293b; margin-top: 4px; overflow-wrap: anywhere; }
     .map-meta {
       font-size: 9pt;
       color: #111827;
@@ -186,6 +273,7 @@
     }
     table {
       width: 100%;
+      table-layout: fixed;
       border-collapse: collapse;
       margin-top: 6px;
       font-size: 9.5pt;
@@ -203,6 +291,17 @@
       text-align: left;
       vertical-align: top;
       color: #111827;
+      overflow-wrap: break-word;
+      word-wrap: break-word;
+      word-break: normal;
+      hyphens: none;
+    }
+    thead {
+      display: table-header-group;
+    }
+    tr {
+      page-break-inside: avoid;
+      break-inside: avoid;
     }
     thead th {
       background: #e5e7eb;
@@ -220,13 +319,24 @@
       font-size: 8.5pt;
       font-weight: 600;
       line-height: 1.5;
+      page-break-inside: avoid;
+      break-inside: avoid;
     }
     footer.doc-footer .footer-org {
       color: #0f172a;
       font-weight: 800;
     }
     @media print {
-      body { padding: 0; background: #ffffff; }
+      body {
+        padding: 0;
+        margin: 0;
+        max-width: none;
+        background: #ffffff;
+      }
+      h1 {
+        font-size: 10.5pt;
+        white-space: nowrap;
+      }
     }
   </style>
 </head>
@@ -237,10 +347,14 @@
       <div class="seal-frame" data-locked-slot="agency-seal">
         <img src="{{AGENCY_SEAL_PATH}}" alt="Cascadia Emergency Management, LLC Seal" onerror="this.style.display='none'" />
       </div>
-      <div>
-        <div class="org-kicker">{{BRAND_ORG}} · {{REPORT_TYPE_LABEL}}</div>
-        <h1>{{REPORT_TITLE}}</h1>
+      <div class="header-brand">
+        <div class="org-kicker">{{BRAND_ORG}}</div>
+        <div class="report-type-sub">{{REPORT_TYPE_LABEL}}</div>
+        {{OPERATING_AUTHORITY_BANNER}}
       </div>
+    </div>
+    <div class="report-title-bar">
+      <h1>{{REPORT_TITLE}}</h1>
     </div>
     <div class="meta-grid">
       <div><strong>Incident / Event:</strong> {{MISSION_NAME}}</div>
@@ -253,6 +367,7 @@
   </header>
 
   <main>
+    {{COMBINATION_ALERT_SECTION}}
     {{ICS201_BRIEFING_SECTION}}
     {{MAP_SECTION}}
     {{SUMMARY_SECTION}}
@@ -261,6 +376,12 @@
       <h2 id="entries-heading">Operational Report Entries ({{ENTRY_COUNT}})</h2>
       <table>
         <caption>{{REPORT_TYPE_LABEL}} Operational Entries</caption>
+        <colgroup>
+          <col style="width: 16%;" />
+          <col style="width: 13%;" />
+          <col style="width: 43%;" />
+          <col style="width: 28%;" />
+        </colgroup>
         <thead>
           <tr>
             <th scope="col">Time</th>
@@ -274,11 +395,13 @@
         </tbody>
       </table>
     </section>
+
+    {{COMBINATION_DISTRIBUTION_SECTION}}
   </main>
 
   <footer class="doc-footer" data-locked-slot="cem-footer">
-    <div><span class="footer-org">{{BRAND_ORG}}</span> ({{BRAND_WEBSITE}} | {{BRAND_EMAIL}}) · Principal Authority: <strong>{{BRAND_AUTHORITY}}</strong></div>
-    <div>{{BRAND_COPYRIGHT}} · {{BRAND_FRAMEWORK}}</div>
+    <div><span class="footer-org">{{BRAND_ORG}}</span> ({{BRAND_WEBSITE}} | {{BRAND_EMAIL}}) · POC: <strong>{{BRAND_AUTHORITY}}</strong></div>
+    <div>{{BRAND_COPYRIGHT}}</div>
   </footer>
 </body>
 </html>

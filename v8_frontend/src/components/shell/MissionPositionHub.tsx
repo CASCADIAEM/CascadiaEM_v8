@@ -97,28 +97,16 @@ export const MissionPositionHub: React.FC<MissionPositionHubProps> = ({
         <div className="max-w-6xl mx-auto space-y-6 cem-workspace-container">
           {/* Top Hub Header */}
           <header className="glass-card adaptive-card border-[#F59E0B]/40 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <div className="h-14 w-14 rounded-xl bg-[#0b0f19] border border-[#F59E0B]/50 flex items-center justify-center p-1.5 shrink-0">
-                <img
-                  src={CEM_BRANDING.logoPath}
-                  alt="Cascadia Emergency Management, LLC Seal"
-                  className="h-full w-full object-contain"
-                  onError={(e) => {
-                    (e.target as HTMLElement).style.display = 'none';
-                  }}
-                />
+            <div>
+              <div className="text-xs font-extrabold uppercase tracking-wide text-[#FBBF24]">
+                {CEM_BRANDING.organization}
               </div>
-              <div>
-                <div className="text-xs font-extrabold uppercase tracking-wide text-[#FBBF24]">
-                  {CEM_BRANDING.organization}
-                </div>
-                <h1 className="text-2xl font-extrabold text-[#f8fafc]">
-                  Mission &amp; Position Home Hub
-                </h1>
-                <p className="text-sm text-slate-200">
-                  Signed in as <strong>{operatorName}</strong> · Choose your position, active mission, and tools below.
-                </p>
-              </div>
+              <h1 className="text-2xl font-extrabold text-[#f8fafc]">
+                Mission &amp; Position Home Hub
+              </h1>
+              <p className="text-sm text-slate-200">
+                Signed in as <strong>{operatorName}</strong> · Choose your position, active mission, and tools below.
+              </p>
             </div>
 
           <div className="flex flex-wrap items-center gap-2">

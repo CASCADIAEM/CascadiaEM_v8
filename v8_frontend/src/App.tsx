@@ -8,7 +8,6 @@ import { LoginScreen } from './components/LoginScreen';
 import { LogoutScreen } from './components/LogoutScreen';
 import { OperationModeBanner } from './components/shell/OperationModeBanner';
 import { MissionPositionHub } from './components/shell/MissionPositionHub';
-import { WorkflowStrip } from './components/shell/WorkflowStrip';
 import { BrandAttributionFooter } from './components/shell/BrandAttributionFooter';
 import { SidebarNavigation } from './components/shell/SidebarNavigation';
 import { SystemNotesDrawer } from './components/shell/SystemNotesDrawer';
@@ -24,6 +23,7 @@ import {
   canPerform,
   getActiveOperatorSession,
   getModuleAccess,
+  resolveOperatorDisplayName,
   SESSION_CHANGE_EVENT,
   type OperatorSession,
 } from './services/auth/rbac';
@@ -303,10 +303,12 @@ const App: React.FC = () => {
     .map((id) => EOC_MODULE_REGISTRY.find((m) => m.id === id))
     .filter((m): m is ModuleDefinition => Boolean(m));
 
+  const resolvedOperatorName = resolveOperatorDisplayName(operatorSession);
+
   if (!position || showHomeHub) {
     return (
       <MissionPositionHub
-        operatorName={operatorSession.displayName || operatorSession.actorId}
+        operatorName={resolvedOperatorName}
         isExerciseMode={isExerciseMode}
         currentPosition={position}
         incidents={scopedIncidents}
@@ -328,27 +330,23 @@ const App: React.FC = () => {
       <div className="flex-1 flex flex-col h-[100dvh] overflow-hidden min-w-0">
         <OperationModeBanner
           actorId={operatorSession.actorId}
+          operatorName={resolvedOperatorName}
           canUpdateActivation={canPerform(operatorSession.role, 'MANAGE_ACTIVATION')}
           positionTitle={position.title}
-          missionName={activeIncident?.name || 'Steady State Monitoring'}
-          isSettingsOpen={isSettingsOpen}
-          onGoHome={() => {
-            setIsSettingsOpen(false);
-            openHomeHub();
-          }}
-          onOpenSettings={() => setIsSettingsOpen((prev) => !prev)}
-        />
-
-        <WorkflowStrip
-          position={position}
+          missionName={activeIncident?.name || 'Cascadia Watch Center'}
           activeModuleId={activeModule?.id}
-          isSettingsOpen={isSettingsOpen}
           recommendedModules={recommendedModules}
+          isSettingsOpen={isSettingsOpen}
           onSelectModule={handleSelectModule}
           onSwitchPosition={() => {
             setIsSettingsOpen(false);
             openHomeHub();
           }}
+          onGoHome={() => {
+            setIsSettingsOpen(false);
+            openHomeHub();
+          }}
+          onOpenSettings={() => setIsSettingsOpen((prev) => !prev)}
         />
 
         {pinnedNotices.length > 0 && (
@@ -384,10 +382,10 @@ const App: React.FC = () => {
                 <MasterSettingsView
                   isOnline={isOnline}
                   syncStatus={isOnline ? 'SYNCED' : 'LOCAL_ONLY'}
-                  operatorName={operatorSession.displayName || operatorSession.actorId}
+                  operatorName={resolvedOperatorName}
                   roleLabel={operatorSession.role}
                   positionTitle={position.title}
-                  missionName={activeIncident?.name || 'Steady State Monitoring'}
+                  missionName={activeIncident?.name || 'Cascadia Watch Center'}
                   systemTime={systemTime}
                   isBreakGlass={operatorSession.authMethod === 'LOCAL_BREAK_GLASS'}
                   activeModuleIds={activeModuleIds}

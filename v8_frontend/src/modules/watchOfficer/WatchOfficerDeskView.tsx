@@ -1,5 +1,4 @@
-import React, { useState } from 'react';
-import { Radio } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
 import { useLocalLedger } from '../../db/useLocalLedger';
 import { localLedger } from '../../db/localLedger';
 import { DEFAULT_EXERCISE_INCIDENT_ID, DEFAULT_LIVE_INCIDENT_ID } from '../../db/seedData';
@@ -8,11 +7,13 @@ import { usePosition } from '../../context/PositionContext';
 import { getActiveOperatorSession } from '../../services/auth/rbac';
 import { HazardSignalsPanel } from './HazardSignalsPanel';
 import { WatchReportsPanel } from './WatchReportsPanel';
+import { useWatchDeskLayoutMode } from './watchDeskLayoutStore';
 import {
   addWatchReportDraftEntries,
   addWatchReportDraftEntry,
   removeWatchReportDraftEntry,
   stagePreIncidentAdvisoryDraft,
+  updateWatchReportDraftEntry,
   useWatchReportDraft,
 } from './watchReportDraftStore';
 import {
@@ -37,7 +38,9 @@ export const WatchOfficerDeskView: React.FC = () => {
   const incidentId = activeIncident?.id || (isExerciseMode ? DEFAULT_EXERCISE_INCIDENT_ID : DEFAULT_LIVE_INCIDENT_ID);
 
   const [reportType, setReportType] = useState<WatchReportType>('SPOT_REPORT');
+  const [layoutMode] = useWatchDeskLayoutMode();
   const reportEntries = useWatchReportDraft(exerciseFlag);
+  const addedReportSignalIds = useMemo(() => reportEntries.map((e) => e.id), [reportEntries]);
 
   const handleLogSignal = (signal: HazardSignal) => {
     const isVerified =
@@ -75,10 +78,11 @@ export const WatchOfficerDeskView: React.FC = () => {
         : signal.source !== 'MANUAL_WATCH' && signal.source !== 'GMAIL_INTAKE';
     addWatchReportDraftEntry(exerciseFlag, {
       id: signal.id,
-      text: `${signal.title} — ${signal.summary}${signal.url ? ` (${signal.url})` : ''}`,
+      text: `${signal.title} — ${signal.summary}`,
       source: `${signal.detectedAgency || signal.source} (${signal.region})`,
       timestamp: signal.timestamp,
       verified: isVerified,
+      url: signal.url || signal.sourceUrl,
     });
   };
 
@@ -162,39 +166,33 @@ export const WatchOfficerDeskView: React.FC = () => {
   };
 
   return (
-    <div className="cem-workspace-container space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold text-[#f1f5f9] flex items-center gap-2">
-            <Radio size={24} className="text-[#e0a905]" aria-hidden="true" />
-            <span>Watch Officer Desk</span>
-          </h1>
-          <p className="text-sm text-slate-200 mt-1">
-            Active Mission: <strong>{activeIncident?.name || 'Steady State Monitoring'}</strong> — Produce Spot, Incident, and Daily Situational Awareness reports directly from live hazard feeds and Watch Center logs.
-          </p>
-        </div>
-      </header>
+    <div className="cem-workspace-container">
+      <div className={layoutMode === 'SPLIT' ? 'cem-split-grid' : 'space-y-4'}>
+        {layoutMode !== 'SIGNALS' && (
+          <WatchReportsPanel
+            reportType={reportType}
+            onChangeReportType={setReportType}
+            missionName={activeIncident?.name || 'Watch Center Monitoring'}
+            missionNumber={activeIncident?.incident_number || 'CEM-0001'}
+            isExerciseMode={isExerciseMode}
+            preparedBy={session.actorId}
+            entries={reportEntries}
+            onAddManualEntry={handleAddManualEntry}
+            onUpdateEntry={(id, text) => updateWatchReportDraftEntry(exerciseFlag, id, { text })}
+            onRemoveEntry={(id) => removeWatchReportDraftEntry(exerciseFlag, id)}
+            onPullWatchLogs={handlePullWatchLogs}
+            onProduceReport={handleProduceReport}
+          />
+        )}
 
-      <div className="cem-split-grid">
-        <WatchReportsPanel
-          reportType={reportType}
-          onChangeReportType={setReportType}
-          missionName={activeIncident?.name || 'Watch Center Monitoring'}
-          missionNumber={activeIncident?.incident_number || 'CEM-0001'}
-          isExerciseMode={isExerciseMode}
-          preparedBy={session.actorId}
-          entries={reportEntries}
-          onAddManualEntry={handleAddManualEntry}
-          onRemoveEntry={(id) => removeWatchReportDraftEntry(exerciseFlag, id)}
-          onPullWatchLogs={handlePullWatchLogs}
-          onProduceReport={handleProduceReport}
-        />
-
-        <HazardSignalsPanel
-          onLogSignal={handleLogSignal}
-          onPullIntoReport={handlePullSignalIntoReport}
-          onPromoteToAdvisory={handlePromoteToAdvisory}
-        />
+        {layoutMode !== 'REPORT' && (
+          <HazardSignalsPanel
+            addedReportSignalIds={addedReportSignalIds}
+            onLogSignal={handleLogSignal}
+            onPullIntoReport={handlePullSignalIntoReport}
+            onPromoteToAdvisory={handlePromoteToAdvisory}
+          />
+        )}
       </div>
     </div>
   );

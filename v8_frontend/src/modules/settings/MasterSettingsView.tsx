@@ -4,6 +4,7 @@ import { SettingsDisplaySection } from './SettingsDisplaySection';
 import { SettingsOperationsSection } from './SettingsOperationsSection';
 import { SettingsWorkspaceSection } from './SettingsWorkspaceSection';
 import { SettingsWorkspaceGoogleSection } from './SettingsWorkspaceGoogleSection';
+import { SettingsBrandingSection } from './SettingsBrandingSection';
 import { ApplianceControlView } from '../applianceControl/ApplianceControlView';
 import { useTriageSettings } from '../watchOfficer/signalTriageEngine';
 
@@ -77,6 +78,9 @@ export const MasterSettingsView: React.FC<MasterSettingsViewProps> = ({
           </a>
           <a href="#settings-triage" className="eoc-button adaptive-control text-sm no-underline">
             6. Hazard Triage Defaults
+          </a>
+          <a href="#settings-branding" className="eoc-button adaptive-control text-sm no-underline">
+            7. Client Branding
           </a>
         </nav>
       </header>
@@ -193,6 +197,8 @@ export const MasterSettingsView: React.FC<MasterSettingsViewProps> = ({
           </label>
         </div>
       </section>
+
+      <SettingsBrandingSection />
     </div>
   );
 };

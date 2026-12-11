@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ACTIVATION_LEVELS, ACTIVATION_PHASES } from '../context/ActivationContext';
 import { OPERATOR_POSITIONS } from '../context/PositionContext';
-import { getModuleAccess } from '../services/auth/rbac';
+import { getModuleAccess, resolveOperatorDisplayName } from '../services/auth/rbac';
 import {
   calculateWorkerDutyMinutes,
   formatDutyDuration,
@@ -24,6 +24,13 @@ describe('EOC Operations, Activation Posture, RBAC, Worker Duty & Discipline COP
       'Level 3 — Monitoring',
       'Level 2 — Partial Activation',
       'Level 1 — Full Activation',
+    ]);
+
+    expect(ACTIVATION_LEVELS.map((l) => l.headerLabel)).toEqual([
+      'LEVEL-4 | STEADY STATE',
+      'LEVEL-3 | MONITORING',
+      'LEVEL-2 | PARTIAL ACTIVATION',
+      'LEVEL-1 | FULL ACTIVATION',
     ]);
   });
 
@@ -104,5 +111,17 @@ describe('EOC Operations, Activation Posture, RBAC, Worker Duty & Discipline COP
       'partner',
     ]);
     expect(Object.keys(DEFAULT_DISCIPLINE_LAYERS)).toHaveLength(6);
+  });
+
+  it('resolves operator full name for top header identity display', () => {
+    expect(
+      resolveOperatorDisplayName({ displayName: 'Michael', actorId: 'admin@cascadia-em.com' })
+    ).toBe('Michael Fearnehough');
+    expect(
+      resolveOperatorDisplayName({ displayName: 'Duty EOC Administrator', actorId: 'admin@cascadia-em.local' })
+    ).toBe('Michael Fearnehough');
+    expect(
+      resolveOperatorDisplayName({ displayName: 'Jordan Rivera', actorId: 'jordan@cascadia-em.com' })
+    ).toBe('Jordan Rivera');
   });
 });

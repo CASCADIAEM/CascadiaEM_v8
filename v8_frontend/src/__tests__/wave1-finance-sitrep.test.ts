@@ -175,9 +175,10 @@ describe('Wave 1 Finance Calculator & Gold Standard Executive SitRep', () => {
     expect(renderedWatchReport).toContain('Arial, Helvetica, sans-serif');
     expect(renderedWatchReport).not.toContain('Courier');
     expect(renderedWatchReport).toContain('Cascadia Emergency Management, LLC');
-    expect(renderedWatchReport).toContain('Michael B. Fearnehough');
+    expect(renderedWatchReport).toContain('POC: <strong>Michael B. Fearnehough, Chief</strong>');
     expect(renderedWatchReport).toContain('© 2026 Cascadia Emergency Management, LLC. All rights reserved.');
-    expect(renderedWatchReport).toContain('FEMA NIMS Interoperability Compliant');
+    expect(renderedWatchReport).not.toContain('Principal Authority:');
+    expect(renderedWatchReport).not.toContain('FEMA NIMS Interoperability Compliant');
     expect(renderedWatchReport).not.toContain('<script>alert(1)</script>');
     expect(renderedWatchReport).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
   });

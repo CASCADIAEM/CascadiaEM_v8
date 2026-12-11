@@ -1,4 +1,8 @@
-export type WatchReportType = 'SPOT_REPORT' | 'INCIDENT_REPORT' | 'DAILY_SA_REPORT';
+export type WatchReportType =
+  | 'SPOT_REPORT'
+  | 'INCIDENT_REPORT'
+  | 'DAILY_SA_REPORT'
+  | 'INITIAL_OPERATING_REPORT';
 
 export type HazardSource =
   | 'USGS'
@@ -18,12 +22,17 @@ export interface HazardSignal {
   timestamp: string;
   region: string;
   url?: string;
+  sourceUrl?: string;
+  pagerUrl?: string | null;
+  tsunamiUrl?: string | null;
   magnitude?: number;
   depthKm?: number | null;
   lat?: number | null;
   lon?: number | null;
   pagerAlert?: string | null;
   feltReports?: number | null;
+  tsunamiFlag?: boolean;
+  updatedAt?: string;
   verified?: boolean;
   detectedAgency?: 'USGS' | 'NWS/NOAA' | 'PDC' | 'CISA' | 'FIELD_EMAIL' | 'OTHER';
   extractedLocation?: string;
@@ -35,22 +44,35 @@ export interface WatchReportEntry {
   source: string;
   timestamp: string;
   verified: boolean;
+  url?: string;
 }
 
-export const WATCH_REPORT_LABELS: Record<WatchReportType, { title: string; subtitle: string; code: string }> = {
+export const WATCH_REPORT_LABELS: Record<
+  WatchReportType,
+  { title: string; abbr: string; subtitle: string; code: string }
+> = {
   SPOT_REPORT: {
     title: 'Spot Report',
+    abbr: 'SR',
     subtitle: 'Rapid single-event operational update for immediate awareness.',
     code: 'SPOT',
   },
   INCIDENT_REPORT: {
     title: 'Incident Report',
+    abbr: 'IR',
     subtitle: 'Structured summary of a developing incident, impacts, and immediate actions.',
     code: 'INCIDENT',
   },
   DAILY_SA_REPORT: {
     title: 'Daily Situational Awareness Report',
+    abbr: 'DSAR',
     subtitle: '24-hour watch rollup combining verified watch logs, weather, and regional hazard signals.',
     code: 'DAILY-SA',
+  },
+  INITIAL_OPERATING_REPORT: {
+    title: 'Initial Operating Report',
+    abbr: 'IOR',
+    subtitle: 'Initial operational posture, life-safety priorities, and resource activation baseline.',
+    code: 'IOR',
   },
 };

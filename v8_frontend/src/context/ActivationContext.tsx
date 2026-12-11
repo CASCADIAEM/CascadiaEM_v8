@@ -17,6 +17,7 @@ export interface ActivationLevelMeta {
   id: ActivationLevelId;
   shortLabel: string;
   title: string;
+  headerLabel: string;
   summary: string;
   badgeTone: 'steady' | 'monitoring' | 'partial' | 'full';
 }
@@ -67,6 +68,7 @@ export const ACTIVATION_LEVELS: ActivationLevelMeta[] = [
     id: 'LEVEL_4',
     shortLabel: 'Level 4',
     title: 'Level 4 — Steady State',
+    headerLabel: 'LEVEL-4 | STEADY STATE',
     summary: 'Watch Center operations, daily reporting, and monitoring.',
     badgeTone: 'steady',
   },
@@ -74,6 +76,7 @@ export const ACTIVATION_LEVELS: ActivationLevelMeta[] = [
     id: 'LEVEL_3',
     shortLabel: 'Level 3',
     title: 'Level 3 — Monitoring',
+    headerLabel: 'LEVEL-3 | MONITORING',
     summary: 'Incident monitoring and reporting, notifications to support team.',
     badgeTone: 'monitoring',
   },
@@ -81,6 +84,7 @@ export const ACTIVATION_LEVELS: ActivationLevelMeta[] = [
     id: 'LEVEL_2',
     shortLabel: 'Level 2',
     title: 'Level 2 — Partial Activation',
+    headerLabel: 'LEVEL-2 | PARTIAL ACTIVATION',
     summary: 'Partial activation with select resources and teams.',
     badgeTone: 'partial',
   },
@@ -88,6 +92,7 @@ export const ACTIVATION_LEVELS: ActivationLevelMeta[] = [
     id: 'LEVEL_1',
     shortLabel: 'Level 1',
     title: 'Level 1 — Full Activation',
+    headerLabel: 'LEVEL-1 | FULL ACTIVATION',
     summary: 'Full activation.',
     badgeTone: 'full',
   },

@@ -8,6 +8,16 @@ import {
   Info,
   WifiOff,
   ExternalLink,
+  FilePlus2,
+  ChevronDown,
+  ChevronUp,
+  Waves,
+  Globe,
+  MapPin,
+  Gauge,
+  Activity,
+  Check,
+  Archive,
 } from 'lucide-react';
 import { HelpTip } from '../../components/ui/HelpTip';
 import type { HazardSignal, HazardSource } from './types';
@@ -22,15 +32,20 @@ import { fetchGmailSignalsOnDemand } from '../../services/googleWorkspace/worksp
 import {
   dedupeSignals,
   evaluateSignalTriage,
+  mergeSignalsInPlace,
+  normalizePagerTier,
   selectPrioritizedNwsAlerts,
   selectPrioritizedUsgsQuakes,
   sortEvaluatedSignals,
   useTriageSettings,
+  type EvaluatedSignal,
+  type PagerTier,
   type SignalSeverityTier,
   type SignalSortMode,
 } from './signalTriageEngine';
 
 interface HazardSignalsPanelProps {
+  addedReportSignalIds?: string[];
   onLogSignal: (signal: HazardSignal) => void;
   onPullIntoReport: (signal: HazardSignal, targetType?: 'SPOT_REPORT' | 'INCIDENT_REPORT') => void;
   onPromoteToAdvisory: (signal: HazardSignal) => void;
@@ -71,13 +86,17 @@ async function fetchPublicHazardSignals(): Promise<{ signals: HazardSignal[]; wa
         properties: Record<string, any>;
       }>;
     };
-    const prioritizedQuakes = selectPrioritizedUsgsQuakes(data.features || [], 18);
+    const prioritizedQuakes = selectPrioritizedUsgsQuakes(data.features || [], 24);
     for (const f of prioritizedQuakes) {
       const props = f.properties || {};
       const mag = Number(props.mag ?? 0);
       const place = String(props.place || 'Pacific Region');
-      const pager = props.alert ? String(props.alert) : null;
+      const pager = normalizePagerTier(props.alert);
       const felt = typeof props.felt === 'number' ? props.felt : null;
+      const tsunamiFlag = Number(props.tsunami ?? 0) === 1;
+      const eventUrl = typeof props.url === 'string' && props.url ? props.url : undefined;
+      const pagerUrl = pager && eventUrl ? `${eventUrl.replace(/\/$/, '')}/pager` : null;
+      const tsunamiUrl = tsunamiFlag ? 'https://www.tsunami.gov/' : null;
       const coords = f.geometry?.coordinates;
       const lon = typeof coords?.[0] === 'number' ? coords[0] : null;
       const lat = typeof coords?.[1] === 'number' ? coords[1] : null;
@@ -85,18 +104,27 @@ async function fetchPublicHazardSignals(): Promise<{ signals: HazardSignal[]; wa
       signals.push({
         id: `usgs-${f.id}`,
         source: 'USGS',
-        severity: mag > 4.0 ? 'CRITICAL' : mag >= 3.6 ? 'WARNING' : 'ADVISORY',
+        severity:
+          tsunamiFlag || pager === 'red' || pager === 'orange' || mag >= 4.0
+            ? 'CRITICAL'
+            : pager === 'yellow' || mag >= 3.6
+              ? 'WARNING'
+              : 'ADVISORY',
         title: `M${mag.toFixed(1)} Earthquake — ${place}`,
-        summary: `USGS M${mag.toFixed(1)} near ${place}${depthKm !== null ? ` · Depth: ${depthKm.toFixed(1)} km` : ''}${pager ? ` · PAGER: ${pager.toUpperCase()}` : ''}${felt ? ` · Felt reports: ${felt}` : ''}.`,
+        summary: `USGS M${mag.toFixed(1)} near ${place}${depthKm !== null ? ` · Depth: ${depthKm.toFixed(1)} km` : ''}${pager ? ` · PAGER: ${pager.toUpperCase()}` : ''}${felt ? ` · Felt reports: ${felt}` : ''}${tsunamiFlag ? ' · TSUNAMI MESSAGE ISSUED' : ''}.`,
         timestamp: new Date(Number(props.time || Date.now())).toISOString(),
         region: place,
-        url: props.url,
+        url: eventUrl,
+        sourceUrl: 'https://earthquake.usgs.gov/earthquakes/map/',
+        pagerUrl,
+        tsunamiUrl,
         magnitude: mag,
         depthKm,
         lat,
         lon,
         pagerAlert: pager,
         feltReports: felt,
+        tsunamiFlag,
       });
     }
   } else {
@@ -109,15 +137,22 @@ async function fetchPublicHazardSignals(): Promise<{ signals: HazardSignal[]; wa
     for (const f of prioritizedAlerts) {
       const props = f.properties || {};
       const sev = String(props.severity || '').toLowerCase();
+      const eventTitle = String(props.event || 'NWS Weather Alert');
+      const alertSummary = String(props.headline || props.description || 'Active NWS / NOAA advisory.').slice(0, 220);
+      const tsunamiFlag = /\btsunami\b/i.test(`${eventTitle} ${alertSummary}`);
+      const alertUrl = buildNwsWebAlertUrl(props);
       signals.push({
         id: `nws-${f.id || props.id || Math.random()}`,
         source: 'NWS_NOAA',
-        severity: sev === 'extreme' ? 'CRITICAL' : sev === 'severe' ? 'WARNING' : 'ADVISORY',
-        title: String(props.event || 'NWS Weather Alert'),
-        summary: String(props.headline || props.description || 'Active NWS / NOAA advisory.').slice(0, 220),
+        severity: tsunamiFlag || sev === 'extreme' ? 'CRITICAL' : sev === 'severe' ? 'WARNING' : 'ADVISORY',
+        title: eventTitle,
+        summary: alertSummary,
         timestamp: String(props.sent || props.effective || new Date().toISOString()),
         region: String(props.areaDesc || 'WA / OR').slice(0, 90),
-        url: buildNwsWebAlertUrl(props),
+        url: alertUrl,
+        sourceUrl: alertUrl,
+        tsunamiUrl: tsunamiFlag ? alertUrl || 'https://www.tsunami.gov/' : null,
+        tsunamiFlag,
       });
     }
   } else {
@@ -149,6 +184,7 @@ async function fetchPublicHazardSignals(): Promise<{ signals: HazardSignal[]; wa
 }
 
 export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
+  addedReportSignalIds = [],
   onLogSignal,
   onPullIntoReport,
   onPromoteToAdvisory,
@@ -177,6 +213,36 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
   const [calMeetUrl, setCalMeetUrl] = useState(gwsConfig.defaultMeetUrl);
   const [calNotes, setCalNotes] = useState('');
   const [actionMsg, setActionMsg] = useState('');
+  const [expandedSignalIds, setExpandedSignalIds] = useState<Record<string, boolean>>({});
+  const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
+  const [showFilteredArchive, setShowFilteredArchive] = useState(false);
+
+  const addedIdSet = useMemo(() => new Set(addedReportSignalIds), [addedReportSignalIds]);
+
+  useEffect(() => {
+    if (!openActionMenuId) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest('[data-signal-action-menu]')) {
+        setOpenActionMenuId(null);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpenActionMenuId(null);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openActionMenuId]);
+
+  const toggleSignalExpanded = (id: string) => {
+    setExpandedSignalIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const refreshFeeds = async () => {
     setLoading(true);
@@ -190,7 +256,11 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
           s.source === 'GOOGLE_CHAT' ||
           s.source === 'CALENDAR_MEET'
         );
-        return [...localOnes, ...result.signals];
+        const existingPublic = prev.filter((s) =>
+          s.source === 'USGS' || s.source === 'NWS_NOAA' || s.source === 'NIFC_WILDFIRE'
+        );
+        const mergedPublic = mergeSignalsInPlace(existingPublic, result.signals);
+        return dedupeSignals([...localOnes, ...mergedPublic]);
       });
       setWarnings(result.warnings);
     } finally {
@@ -312,8 +382,376 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
     }
   };
 
+  const activeEvaluatedSignals = useMemo(
+    () => evaluatedSignals.filter((item) => !item.isFilteredLowPriority),
+    [evaluatedSignals]
+  );
+
+  const filteredArchiveSignals = useMemo(
+    () => evaluatedSignals.filter((item) => item.isFilteredLowPriority),
+    [evaluatedSignals]
+  );
+
+  const urgentTsunamiSignals = useMemo(
+    () => activeEvaluatedSignals.filter((item) => item.hasTsunamiMessage),
+    [activeEvaluatedSignals]
+  );
+
+  const usCanadaAndRegionalSignals = useMemo(
+    () =>
+      activeEvaluatedSignals.filter(
+        (item) => !item.hasTsunamiMessage && item.seismicRegionGroup !== 'INTERNATIONAL'
+      ),
+    [activeEvaluatedSignals]
+  );
+
+  const internationalQuakeSignals = useMemo(
+    () =>
+      activeEvaluatedSignals.filter(
+        (item) => !item.hasTsunamiMessage && item.seismicRegionGroup === 'INTERNATIONAL'
+      ),
+    [activeEvaluatedSignals]
+  );
+
+  const pagerBadgeClasses = (tier: PagerTier): string => {
+    if (tier === 'red') return 'bg-red-700 text-white border-red-400';
+    if (tier === 'orange') return 'bg-orange-700 text-white border-orange-300';
+    if (tier === 'yellow') return 'bg-amber-400 text-[#05070a] border-amber-200';
+    return 'bg-emerald-800 text-emerald-50 border-emerald-400';
+  };
+
+  const severityBadgeClasses = (tier: SignalSeverityTier): { label: string; className: string } => {
+    if (tier === 'RED') {
+      return { label: 'CRITICAL', className: 'bg-[#DC2626] text-white' };
+    }
+    if (tier === 'ORANGE') {
+      return { label: 'HIGH', className: 'bg-[#EA580C] text-white' };
+    }
+    if (tier === 'YELLOW') {
+      return { label: 'MODERATE', className: 'bg-[#CA8A04] text-[#05070a]' };
+    }
+    return { label: 'LOW', className: 'bg-[#475569] text-slate-100' };
+  };
+
+  const renderSignalCard = (item: EvaluatedSignal) => {
+    const {
+      signal: sig,
+      tier,
+      inWashingtonState,
+      isPnwPriorityZone,
+      distanceToWaBorderMiles,
+      isLocalPugetSound,
+      isImmediateLifeSafety,
+      hasTsunamiMessage,
+      pagerTier,
+      flags,
+    } = item;
+    const tierCardClass =
+      tier === 'RED'
+        ? 'cem-signal-card--red'
+        : tier === 'ORANGE'
+          ? 'cem-signal-card--orange'
+          : tier === 'YELLOW'
+            ? 'cem-signal-card--yellow'
+            : 'cem-signal-card--neutral';
+    const pulseClass =
+      (hasTsunamiMessage || isImmediateLifeSafety) && triageSettings.lifeSafetyPulseEnabled
+        ? 'cem-life-safety-pulse'
+        : '';
+    const isExpanded = Boolean(expandedSignalIds[sig.id]);
+    const isMenuOpen = openActionMenuId === sig.id;
+    const isAddedToReport = addedIdSet.has(sig.id);
+    const detailsId = `signal-details-${sig.id}`;
+    const hasAdditionalInfo = Boolean(sig.summary) || flags.length > 0;
+    const hasCriticalFlag = flags.some((f) => f.tone === 'red' || f.tone === 'orange');
+    const severityBadge = severityBadgeClasses(tier);
+    const tsunamiLink = sig.tsunamiUrl || (hasTsunamiMessage ? 'https://www.tsunami.gov/' : null);
+    const pagerLink =
+      sig.pagerUrl || (pagerTier && sig.url ? `${sig.url.replace(/\/$/, '')}/pager` : null);
+    const usgsEventLink = sig.source === 'USGS' && sig.url ? sig.url : null;
+    const sourceLink = sig.sourceUrl || sig.url || null;
+
+    return (
+      <li
+        key={sig.id}
+        className={`cem-signal-card ${tierCardClass} ${pulseClass} px-3 py-2.5 space-y-1.5`}
+      >
+        {/* Primary Line (Top): HAZARD IN ALL CAPS + Severity & Jurisdiction/Flag Badges */}
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex items-start gap-1.5 min-w-0 flex-1">
+            <span className="mt-0.5 shrink-0">
+              {hasTsunamiMessage ? (
+                <Waves size={16} className="text-cyan-300" aria-hidden="true" />
+              ) : (
+                renderTierIcon(tier)
+              )}
+            </span>
+            <h3 className="text-sm font-black uppercase tracking-wide text-[#f8fafc] leading-snug break-words min-w-0">
+              {sig.title}
+            </h3>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1 shrink-0">
+            <span
+              className={`px-1.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${severityBadge.className}`}
+            >
+              {severityBadge.label}
+            </span>
+
+            {hasTsunamiMessage && (
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-600 text-white border border-cyan-300/80 text-[10px] font-black uppercase tracking-wider">
+                <Waves size={11} className="text-cyan-200 shrink-0" aria-hidden="true" />
+                <span>TSUNAMI</span>
+              </span>
+            )}
+
+            {pagerTier && (
+              <span
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-black uppercase tracking-wider ${pagerBadgeClasses(
+                  pagerTier
+                )}`}
+              >
+                <Gauge size={11} className="shrink-0" aria-hidden="true" />
+                <span>PAGER {pagerTier.toUpperCase()}</span>
+              </span>
+            )}
+
+            {isLocalPugetSound ? (
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#FBBF24] text-[#05070a] text-[10px] font-black uppercase tracking-wider">
+                <MapPin size={10} className="shrink-0" aria-hidden="true" />
+                <span>PNW · PUGET SOUND</span>
+              </span>
+            ) : isPnwPriorityZone ? (
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#FBBF24] text-[#05070a] text-[10px] font-black uppercase tracking-wider">
+                <MapPin size={10} className="shrink-0" aria-hidden="true" />
+                <span>PNW PRIORITY</span>
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        {/* Secondary Stamp (Source, Date/Time & Direct Link) + Compact Action/Reference Icons */}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-slate-300 font-semibold min-w-0">
+            {sourceLink ? (
+              <a
+                href={sourceLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-slate-200 hover:text-[#FBBF24] underline decoration-slate-500 underline-offset-2 transition-colors"
+                title={`Open ${SOURCE_LABELS[sig.source]} source`}
+              >
+                {SOURCE_LABELS[sig.source]}
+              </a>
+            ) : (
+              <span className="text-slate-200">{SOURCE_LABELS[sig.source]}</span>
+            )}
+            <span aria-hidden="true" className="text-slate-500">·</span>
+            <time dateTime={sig.timestamp} className="text-slate-300">
+              {new Date(sig.timestamp).toLocaleString()}
+            </time>
+            {isPnwPriorityZone && item.seismicRegionGroup && (
+              <>
+                <span aria-hidden="true" className="text-slate-500">·</span>
+                <span className="text-[#FBBF24] font-bold">
+                  {inWashingtonState
+                    ? 'WA State'
+                    : distanceToWaBorderMiles !== null
+                      ? `${distanceToWaBorderMiles} mi from WA border`
+                      : '≤ 75 mi WA border'}
+                </span>
+              </>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1 shrink-0">
+            {/* Add to Report / Promote Menu (shows clear Added state when already in report) */}
+            <div className="relative" data-signal-action-menu>
+              <button
+                type="button"
+                onClick={() => setOpenActionMenuId((prev) => (prev === sig.id ? null : sig.id))}
+                aria-haspopup="menu"
+                aria-expanded={isMenuOpen}
+                aria-label={
+                  isAddedToReport
+                    ? `Added to report — open report or log actions for ${sig.title}`
+                    : `Add to report or log action for ${sig.title}`
+                }
+                title={isAddedToReport ? 'Added to Report (click for more actions)' : 'Add to Report / Log Action'}
+                className={`inline-flex items-center justify-center gap-1 rounded-lg border-0 cursor-pointer transition-colors ${
+                  isAddedToReport
+                    ? 'px-2 py-1 bg-emerald-900/90 text-emerald-100 hover:bg-emerald-800 text-[11px] font-extrabold'
+                    : isMenuOpen
+                      ? 'p-1.5 bg-[#FBBF24]/20 text-[#FCD34D]'
+                      : 'p-1.5 bg-transparent text-[#FBBF24] hover:bg-[#FBBF24]/15 hover:text-[#FCD34D]'
+                }`}
+              >
+                {isAddedToReport ? (
+                  <>
+                    <Check size={14} aria-hidden="true" />
+                    <span>Added</span>
+                  </>
+                ) : (
+                  <FilePlus2 size={18} aria-hidden="true" />
+                )}
+              </button>
+
+              {isMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label={`Actions for ${sig.title}`}
+                  className="absolute right-0 mt-1 w-56 rounded-lg bg-[#0b0f19] border border-[#F59E0B]/60 shadow-2xl py-1 z-30"
+                >
+                  {[
+                    { value: 'SPOT_REPORT', label: 'Add to Spot Report' },
+                    { value: 'INCIDENT_REPORT', label: 'Add to Incident Report' },
+                    { value: 'PRE_INCIDENT', label: 'Promote → Pre-Incident Advisory' },
+                    { value: 'WATCH_LOG', label: 'Log to Watch Center Log' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        handleSignalRowAction(sig, opt.value);
+                        setOpenActionMenuId(null);
+                      }}
+                      className="w-full text-left px-3 py-2 text-xs font-bold text-slate-100 hover:bg-[#162544] hover:text-[#FBBF24] cursor-pointer transition-colors"
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Tsunami Message Link */}
+            {tsunamiLink && (
+              <a
+                href={tsunamiLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Open tsunami message for ${sig.title}`}
+                title="Open Tsunami Message / Bulletin"
+                className="inline-flex items-center justify-center p-1.5 rounded-lg border-0 bg-transparent text-cyan-300 hover:text-cyan-100 hover:bg-cyan-500/20 transition-colors"
+              >
+                <Waves size={18} aria-hidden="true" />
+              </a>
+            )}
+
+            {/* PAGER Report Link */}
+            {pagerLink && (
+              <a
+                href={pagerLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Open USGS PAGER report (${pagerTier || 'impact'}) for ${sig.title}`}
+                title={`Open USGS PAGER Report${pagerTier ? ` (${pagerTier.toUpperCase()})` : ''}`}
+                className="inline-flex items-center justify-center p-1.5 rounded-lg border-0 bg-transparent text-amber-300 hover:text-[#FBBF24] hover:bg-amber-500/20 transition-colors"
+              >
+                <Gauge size={18} aria-hidden="true" />
+              </a>
+            )}
+
+            {/* USGS Event Page Link */}
+            {usgsEventLink && (
+              <a
+                href={usgsEventLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Open USGS event page for ${sig.title}`}
+                title="Open USGS Event Page"
+                className="inline-flex items-center justify-center p-1.5 rounded-lg border-0 bg-transparent text-sky-300 hover:text-sky-100 hover:bg-sky-500/20 transition-colors"
+              >
+                <Activity size={18} aria-hidden="true" />
+              </a>
+            )}
+
+            {/* Originating Source Link */}
+            {sourceLink && (
+              <a
+                href={sourceLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Open originating source for ${sig.title}`}
+                title={`Open ${SOURCE_LABELS[sig.source]} Source`}
+                className="inline-flex items-center justify-center p-1.5 rounded-lg border-0 bg-transparent text-slate-200 hover:text-[#FBBF24] hover:bg-white/10 transition-colors"
+              >
+                <ExternalLink size={17} aria-hidden="true" />
+              </a>
+            )}
+
+            {/* Show / Hide Additional Details */}
+            {hasAdditionalInfo && (
+              <button
+                type="button"
+                onClick={() => toggleSignalExpanded(sig.id)}
+                aria-expanded={isExpanded}
+                aria-controls={detailsId}
+                aria-label={
+                  isExpanded
+                    ? `Hide additional information for ${sig.title}`
+                    : `Show additional information for ${sig.title}`
+                }
+                title={isExpanded ? 'Hide additional information' : 'Show additional information'}
+                className={`relative inline-flex items-center justify-center p-1.5 rounded-lg border-0 cursor-pointer transition-colors ${
+                  isExpanded
+                    ? 'bg-white/15 text-[#FBBF24]'
+                    : 'bg-transparent text-slate-200 hover:text-[#FBBF24] hover:bg-white/10'
+                }`}
+              >
+                {isExpanded ? (
+                  <ChevronUp size={18} aria-hidden="true" />
+                ) : (
+                  <ChevronDown size={18} aria-hidden="true" />
+                )}
+                {!isExpanded && flags.length > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className={`absolute top-1 right-1 h-2 w-2 rounded-full ${
+                      hasCriticalFlag ? 'bg-red-400' : 'bg-[#FBBF24]'
+                    }`}
+                  />
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {isExpanded && hasAdditionalInfo && (
+          <div id={detailsId} className="pt-1.5 border-t border-white/10 space-y-1.5">
+            {sig.summary && (
+              <p className="text-xs text-slate-100 leading-relaxed">{sig.summary}</p>
+            )}
+
+            {flags.length > 0 && (
+              <div className="space-y-1.5">
+                {flags.map((flag) => (
+                  <div
+                    key={flag.code}
+                    className={`px-2.5 py-1.5 rounded-md border text-xs leading-snug ${
+                      flag.tone === 'red'
+                        ? 'bg-red-950/90 border-red-500 text-red-100'
+                        : flag.tone === 'orange'
+                          ? 'bg-amber-950/90 border-orange-400 text-amber-100'
+                          : flag.tone === 'yellow'
+                            ? 'bg-amber-950/75 border-[#FBBF24] text-amber-100'
+                            : 'bg-[#131B2F] border-[#355080] text-slate-200'
+                    }`}
+                  >
+                    <strong className="font-extrabold">{flag.label}:</strong> {flag.detail}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </li>
+    );
+  };
+
   return (
-    <section aria-labelledby="hazard-signals-heading" className="glass-card adaptive-card space-y-4">
+    <section aria-labelledby="hazard-signals-heading" className="glass-card adaptive-card flex flex-col gap-4 min-h-0">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h2 id="hazard-signals-heading" className="text-lg font-extrabold text-[#f1f5f9] flex items-center gap-2">
@@ -327,7 +765,7 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
 
         <HelpTip
           label="Triage & Severity Rules"
-          text="Signals are deduplicated and ranked by operational priority (local Puget Sound & higher severity first). Quake brackets: M2.0–3.5 Yellow (Spot Review), M3.6–4.0 Orange (Elevated), >M4.0 Red (High). Shallow (<10 km) Puget Sound metro quakes auto-flag for media/public inquiry; non-volcanic Mt. Rainier summit events are not over-elevated."
+          text="PNW Priority Zone covers Washington State plus a 75-mile buffer along WA's OR, ID, and BC borders. PNW brackets: M2.0–3.5 Moderate (Yellow), M3.6–3.9 High (Orange), >= M4.0 Critical (Red). Tsunami messages and PAGER Orange/Red elevate to Critical; PAGER Yellow elevates to High; offshore/international quakes <= M6.0 without Tsunami or elevated PAGER route to Filtered Archive."
         />
       </div>
 
@@ -533,100 +971,98 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
           {loading ? 'Loading hazard feeds...' : 'No active signals match this filter. Click Refresh or add a signal above.'}
         </p>
       ) : (
-        <ul className="space-y-3 max-h-[38rem] overflow-y-auto custom-scroll pr-1" role="list">
-          {evaluatedSignals.map((item) => {
-            const { signal: sig, tier, tierLabel, isLocalPugetSound, isImmediateLifeSafety, flags } = item;
-            const tierCardClass =
-              tier === 'RED'
-                ? 'cem-signal-card--red'
-                : tier === 'ORANGE'
-                  ? 'cem-signal-card--orange'
-                  : tier === 'YELLOW'
-                    ? 'cem-signal-card--yellow'
-                    : 'cem-signal-card--neutral';
-            const pulseClass =
-              isImmediateLifeSafety && triageSettings.lifeSafetyPulseEnabled
-                ? 'cem-life-safety-pulse'
-                : '';
-
-            return (
-              <li
-                key={sig.id}
-                className={`cem-signal-card ${tierCardClass} ${pulseClass} p-3.5 space-y-2`}
+        <div className="space-y-3">
+          {urgentTsunamiSignals.length > 0 && (
+            <div className="space-y-2">
+              <div
+                role="separator"
+                aria-label="Urgent Tsunami Message Alerts"
+                className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-cyan-200"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-[#f8fafc]">
-                      {renderTierIcon(tier)}
-                      <span>{SOURCE_LABELS[sig.source]} · {tierLabel}</span>
-                    </span>
-                    {isLocalPugetSound && (
-                      <span className="px-2 py-0.5 rounded bg-[#FBBF24] text-[#05070a] text-[11px] font-extrabold">
-                        IN-JURISDICTION · PUGET SOUND
-                      </span>
-                    )}
-                  </div>
-                  <time dateTime={sig.timestamp} className="text-slate-200 font-bold">
-                    {new Date(sig.timestamp).toLocaleString()}
-                  </time>
+                <Waves size={14} className="text-cyan-300 shrink-0" aria-hidden="true" />
+                <span>URGENT · TSUNAMI MESSAGE ALERTS ({urgentTsunamiSignals.length})</span>
+                <span className="h-px flex-1 bg-red-500/60" aria-hidden="true" />
+              </div>
+              <ul className="space-y-2" role="list">
+                {urgentTsunamiSignals.map(renderSignalCard)}
+              </ul>
+            </div>
+          )}
+
+          {usCanadaAndRegionalSignals.length > 0 && (
+            <div className="space-y-2">
+              {internationalQuakeSignals.length > 0 && (
+                <div
+                  role="separator"
+                  aria-label="US and Canada Earthquakes and Regional Signals"
+                  className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-wider text-[#FBBF24]"
+                >
+                  <MapPin size={13} className="text-[#FBBF24] shrink-0" aria-hidden="true" />
+                  <span>
+                    {filter === 'USGS'
+                      ? `US & CANADA EARTHQUAKES (${usCanadaAndRegionalSignals.length})`
+                      : `US & CANADA SEISMIC & REGIONAL SIGNALS (${usCanadaAndRegionalSignals.length})`}
+                  </span>
+                  <span className="h-px flex-1 bg-[#F59E0B]/40" aria-hidden="true" />
                 </div>
+              )}
+              <ul className="space-y-2" role="list">
+                {usCanadaAndRegionalSignals.map(renderSignalCard)}
+              </ul>
+            </div>
+          )}
 
-                <h3 className="text-sm font-extrabold text-[#f8fafc]">{sig.title}</h3>
-                <p className="text-xs text-slate-100 leading-relaxed">{sig.summary}</p>
+          {internationalQuakeSignals.length > 0 && (
+            <div className="space-y-2 pt-1">
+              <div
+                role="separator"
+                aria-label="International Earthquakes"
+                className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-wider text-slate-300"
+              >
+                <Globe size={13} className="text-sky-300 shrink-0" aria-hidden="true" />
+                <span>INTERNATIONAL EARTHQUAKES ({internationalQuakeSignals.length})</span>
+                <span className="h-px flex-1 bg-[#355080]" aria-hidden="true" />
+              </div>
+              <ul className="space-y-2" role="list">
+                {internationalQuakeSignals.map(renderSignalCard)}
+              </ul>
+            </div>
+          )}
 
-                {flags.length > 0 && (
-                  <div className="space-y-1.5 pt-0.5">
-                    {flags.map((flag) => (
-                      <div
-                        key={flag.code}
-                        className={`px-2.5 py-1.5 rounded-md border text-xs leading-snug ${
-                          flag.tone === 'red'
-                            ? 'bg-red-950/90 border-red-500 text-red-100'
-                            : flag.tone === 'orange'
-                              ? 'bg-amber-950/90 border-orange-400 text-amber-100'
-                              : flag.tone === 'yellow'
-                                ? 'bg-amber-950/75 border-[#FBBF24] text-amber-100'
-                                : 'bg-[#131B2F] border-[#355080] text-slate-200'
-                        }`}
-                      >
-                        <strong className="font-extrabold">{flag.label}:</strong> {flag.detail}
-                      </div>
-                    ))}
-                  </div>
+          {activeEvaluatedSignals.length === 0 && filteredArchiveSignals.length > 0 && (
+            <p className="text-xs text-slate-300 p-3 rounded-lg bg-[#0d182e] border border-[#273b61]">
+              No active PNW Priority or elevated alerts right now. Distant / offshore ≤ M6.0 events without Tsunami or elevated PAGER alerts are in the Filtered Archive below.
+            </p>
+          )}
+
+          {filteredArchiveSignals.length > 0 && (
+            <div className="pt-2 border-t border-[#273b61] space-y-2">
+              <button
+                type="button"
+                onClick={() => setShowFilteredArchive((prev) => !prev)}
+                aria-expanded={showFilteredArchive}
+                aria-controls="filtered-low-priority-archive"
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#0b0f19] hover:bg-[#131B2F] border border-[#2c3e66] text-xs font-extrabold text-slate-300 hover:text-[#FBBF24] cursor-pointer transition-colors"
+              >
+                <span className="inline-flex items-center gap-2 uppercase tracking-wider">
+                  <Archive size={14} className="text-slate-400 shrink-0" aria-hidden="true" />
+                  <span>Filtered / Low-Priority Archive ({filteredArchiveSignals.length})</span>
+                </span>
+                {showFilteredArchive ? (
+                  <ChevronUp size={16} aria-hidden="true" />
+                ) : (
+                  <ChevronDown size={16} aria-hidden="true" />
                 )}
+              </button>
 
-                <div className="flex flex-wrap items-center gap-2.5 pt-1.5">
-                  <select
-                    aria-label={`Promote or log action for ${sig.title}`}
-                    value=""
-                    onChange={(e) => {
-                      handleSignalRowAction(sig, e.target.value);
-                      e.target.value = '';
-                    }}
-                    className="eoc-input adaptive-control w-full sm:w-auto sm:min-w-[15rem] py-1.5 text-xs font-extrabold border-[#F59E0B]/60"
-                  >
-                    <option value="">Promote / Log Action...</option>
-                    <option value="SPOT_REPORT">Promote → Spot Report</option>
-                    <option value="INCIDENT_REPORT">Promote → Incident Report</option>
-                    <option value="PRE_INCIDENT">Promote → Pre-Incident Advisory</option>
-                    <option value="WATCH_LOG">Log to Watch Center Log</option>
-                  </select>
-                  {sig.url && (
-                    <a
-                      href={sig.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="eoc-button adaptive-control px-3 py-1.5 text-xs no-underline shrink-0"
-                    >
-                      <span>Open Official Page</span>
-                      <ExternalLink size={13} aria-hidden="true" />
-                    </a>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+              {showFilteredArchive && (
+                <ul id="filtered-low-priority-archive" className="space-y-2" role="list">
+                  {filteredArchiveSignals.map(renderSignalCard)}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
       )}
     </section>
   );

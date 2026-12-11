@@ -80,7 +80,7 @@ export const ActivationPosturePopover: React.FC<ActivationPosturePopoverProps> =
                     : 'bg-[#0b0f19] text-slate-100 border-[#2c3e66] hover:border-[#FBBF24]'
                 }`}
               >
-                <div className="text-xs font-extrabold">{lvl.title}</div>
+                <div className="text-xs font-extrabold uppercase tracking-wide">{lvl.headerLabel}</div>
                 <div className={`text-xs mt-0.5 leading-snug ${active ? 'text-[#05070a]/90 font-semibold' : 'text-slate-300'}`}>
                   {lvl.summary}
                 </div>

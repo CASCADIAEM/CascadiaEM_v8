@@ -3,9 +3,31 @@ import {
   getWeatherAlertStyle,
   type WeatherAlertFeature,
 } from '../GisModule/utils/hazardLayers';
+import { ESRI_TOPO_TILE_URL, OSM_KEYLESS_TILE_URL } from '../GisModule/utils/mapTiles';
+import { WASHINGTON_BORDER_POLYGON } from './pnwGeoZone';
+import { splitEntryTextAndUrl } from './watchReportDraftStore';
+import {
+  getJurisdictionBounds,
+  type JurisdictionScopeId,
+  type LocalVectorFeature,
+  type ResponseOverlayId,
+} from './localMapLibraryStore';
+import { drawResponseOverlaysCanvas, renderResponseOverlaysSvg } from './reportMapOverlays';
 import { WATCH_REPORT_LABELS, type WatchReportEntry, type WatchReportType } from './types';
 
-export type ReportMapAttachmentMode = 'MAP_FEED_SNAPSHOT' | 'UPLOAD_IMAGE_FILE';
+export type ReportMapAttachmentMode =
+  | 'MAP_FEED_SNAPSHOT'
+  | 'LOCAL_MAP_LIBRARY'
+  | 'UPLOAD_IMAGE_FILE';
+
+export interface ReportMapRenderOptions {
+  jurisdictionId?: JurisdictionScopeId;
+  activeOverlays?: ResponseOverlayId[];
+  customVectorFeatures?: LocalVectorFeature[];
+  localTileUrlTemplate?: string;
+  customTitle?: string;
+  customSubtitle?: string;
+}
 
 export type ReportMapPresetKind =
   | 'NWS_ADVISORY_AREA'
@@ -95,9 +117,157 @@ export function generateWatchReportId(reportType: WatchReportType, now = new Dat
   return `${code}-${yyyy}${mm}${dd}-${hh}${min}`;
 }
 
+export const REPORT_URGENCY_TAGS = [
+  'INCIDENT MONITORING',
+  'ACTION REQUIRED',
+  'EOC ACTIVATION',
+  'IMMEDIATE LIFE SAFETY',
+  'ROUTINE / INFORMATIONAL',
+] as const;
+
+export function formatIsoDateYyyyMmDd(dateInput?: string | Date): string {
+  if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dateInput.trim())) {
+    return dateInput.trim().slice(0, 10);
+  }
+  const d = dateInput instanceof Date ? dateInput : dateInput ? new Date(dateInput) : new Date();
+  if (Number.isNaN(d.getTime())) {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  }
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function normalizeSingleLineText(raw: string): string {
+  return raw
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 /**
- * Syncs a Watch Report's leading type prefix (e.g., "Spot Report — ...") when switching or
- * promoting report types, while preserving any custom suffix or fully custom operator title.
+ * Strips any embedded, leading, trailing, or duplicated date stamps (e.g., `2026-12-10`,
+ * `2026-12-10-2026-12-10`, `2026/12/10`, `12/10/2026`) and trailing urgency brackets from a
+ * report subject so formatting never emits a duplicate date stamp.
+ */
+export function stripDateStampsFromSubject(rawSubject: string): string {
+  const singleLine = normalizeSingleLineText(rawSubject || '');
+  if (!singleLine) return '';
+
+  return singleLine
+    .replace(/\s*\[[^\]]*\]\s*$/g, '')
+    .replace(
+      /\(\s*(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4})(?:[\s\-–—/]*(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4}))*\s*\)/g,
+      ' '
+    )
+    .replace(
+      /(?:\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b|\b\d{1,2}[-/]\d{1,2}[-/]\d{4}\b)(?:[\s\-–—/]*(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4})\b)*/g,
+      ' '
+    )
+    .replace(/\(\s*\)/g, ' ')
+    .replace(/(?:\s*[-–—|:]\s*){2,}/g, ' - ')
+    .replace(/^[\s\-–—|:]+/, '')
+    .replace(/[\s\-–—|:]+$/, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+/**
+ * Normalizes a report title or email subject line to a single line and removes duplicate date
+ * stamps (such as `2026-12-10-2026-12-10` or dates embedded inside both the subject and suffix).
+ */
+export function deduplicateTitleDateStamp(rawTitle: string): string {
+  const singleLine = normalizeSingleLineText(rawTitle || '');
+  if (!singleLine) return '';
+
+  const collapsed = singleLine.replace(
+    /\b(\d{4}[-/]\d{2}[-/]\d{2})(?:[\s\-–—/]+\1)+\b/g,
+    '$1'
+  );
+
+  const structuredMatch = collapsed.match(
+    /^([A-Za-z][A-Za-z\s/]+?):\s*(.+?)\s*[-–—]\s*(\d{4}-\d{2}-\d{2})(?:\s*(\[[^\]]+\]))?$/
+  );
+  if (structuredMatch) {
+    const [, prefix, body, datePart, urgencyBracket] = structuredMatch;
+    const cleanBody = stripDateStampsFromSubject(body);
+    return `${prefix.trim()}: ${cleanBody || body.trim()} - ${datePart}${
+      urgencyBracket ? ` ${urgencyBracket.trim()}` : ''
+    }`;
+  }
+
+  return collapsed;
+}
+
+/**
+ * Formats a standardized plain-NIMS single-line report title / email subject:
+ * `[REPORT TYPE]: [SUBJECT] - [YYYY-MM-DD] [[URGENCY]]`
+ * Example: `SPOT REPORT: WIND STORM - 2026-12-10 [INCIDENT MONITORING]`
+ */
+export function formatWatchReportTitle(params: {
+  reportType: WatchReportType;
+  subject: string;
+  dateIso?: string | Date;
+  urgencyTag?: string;
+}): string {
+  const typeUpper = WATCH_REPORT_LABELS[params.reportType].title.toUpperCase();
+  let rawSubject = normalizeSingleLineText(params.subject || '');
+  for (const type of Object.keys(WATCH_REPORT_LABELS) as WatchReportType[]) {
+    const label = WATCH_REPORT_LABELS[type].title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    rawSubject = rawSubject.replace(new RegExp(`^${label}\\s*[:—–-]\\s*`, 'i'), '');
+  }
+  const cleanSubject = (
+    stripDateStampsFromSubject(rawSubject) || 'WATCH CENTER MONITORING'
+  ).toUpperCase();
+  const datePart = formatIsoDateYyyyMmDd(params.dateIso);
+  const cleanUrgency = normalizeSingleLineText(params.urgencyTag || 'INCIDENT MONITORING')
+    .replace(/^\[+|\]+$/g, '')
+    .toUpperCase();
+  return `${typeUpper}: ${cleanSubject} - ${datePart} [${cleanUrgency || 'INCIDENT MONITORING'}]`;
+}
+
+/**
+ * Updates the trailing `[URGENCY]` tag and/or `YYYY-MM-DD` date inside a formatted report title,
+ * stripping any duplicate date stamps so the date appears exactly once.
+ */
+export function syncReportTitleUrgencyAndDate(
+  currentTitle: string,
+  reportType: WatchReportType,
+  fallbackSubject: string,
+  dateIso: string,
+  urgencyTag: string
+): string {
+  const trimmed = deduplicateTitleDateStamp(currentTitle);
+  const datePart = formatIsoDateYyyyMmDd(dateIso);
+  const cleanUrgency = normalizeSingleLineText(urgencyTag || 'INCIDENT MONITORING')
+    .replace(/^\[+|\]+$/g, '')
+    .toUpperCase();
+
+  const structuredMatch = trimmed.match(
+    /^([A-Z\s]+):\s*(.+?)(?:\s*[-–—]\s*\d{4}[-/]\d{2}[-/]\d{2}(?:[\s\-–—/]*\d{4}[-/]\d{2}[-/]\d{2})*)?\s*(?:\[[^\]]*\])?$/i
+  );
+  if (structuredMatch) {
+    const [, prefix, rawSubject] = structuredMatch;
+    const cleanSub =
+      stripDateStampsFromSubject(rawSubject) ||
+      stripDateStampsFromSubject(fallbackSubject) ||
+      'WATCH CENTER MONITORING';
+    return `${prefix.trim().toUpperCase()}: ${cleanSub.toUpperCase()} - ${datePart} [${
+      cleanUrgency || 'INCIDENT MONITORING'
+    }]`;
+  }
+
+  return formatWatchReportTitle({
+    reportType,
+    subject: fallbackSubject,
+    dateIso: datePart,
+    urgencyTag: cleanUrgency,
+  });
+}
+
+/**
+ * Syncs a Watch Report's leading type prefix when switching or promoting report types,
+ * supporting both `[REPORT TYPE]: [SUBJECT] - [YYYY-MM-DD] [[URGENCY]]` and legacy
+ * `Spot Report — ...` formats while preserving custom operator titles.
  */
 export function syncReportTitleForTypeSwitch(
   currentTitle: string,
@@ -105,14 +275,35 @@ export function syncReportTitleForTypeSwitch(
   nextType: WatchReportType,
   missionName: string
 ): string {
-  const trimmed = currentTitle.trim();
+  const trimmed = normalizeSingleLineText(currentTitle);
   const nextLabel = WATCH_REPORT_LABELS[nextType].title;
-  const nextPrefix = `${nextLabel} — `;
+  const nextUpper = nextLabel.toUpperCase();
 
   if (!trimmed || trimmed === WATCH_REPORT_LABELS[prevType].title) {
-    return `${nextPrefix}${missionName}`;
+    return `${nextLabel} — ${missionName}`;
   }
 
+  // Handle standardized `[REPORT TYPE]: ...` format
+  const allUpperPrefixes = (Object.keys(WATCH_REPORT_LABELS) as WatchReportType[]).map(
+    (type) => `${WATCH_REPORT_LABELS[type].title.toUpperCase()}:`
+  );
+  const upperTrimmed = trimmed.toUpperCase();
+  for (const prefix of allUpperPrefixes) {
+    if (upperTrimmed.startsWith(prefix)) {
+      const rest = trimmed.slice(prefix.length).trim();
+      if (!rest) {
+        return formatWatchReportTitle({
+          reportType: nextType,
+          subject: missionName,
+          urgencyTag: 'INCIDENT MONITORING',
+        });
+      }
+      return deduplicateTitleDateStamp(`${nextUpper}: ${rest}`);
+    }
+  }
+
+  // Handle legacy `Spot Report — ...` format
+  const nextPrefix = `${nextLabel} — `;
   const allPrefixes = (Object.keys(WATCH_REPORT_LABELS) as WatchReportType[]).map(
     (type) => `${WATCH_REPORT_LABELS[type].title} — `
   );
@@ -123,8 +314,8 @@ export function syncReportTitleForTypeSwitch(
     }
   }
 
-  // Operator replaced the entire title with custom wording — preserve it as-is.
-  return currentTitle;
+  // Operator replaced the entire title with custom wording — preserve it as-is (single-line).
+  return trimmed;
 }
 
 export function createDefaultMapAttachment(): OptionalReportMapAttachment {
@@ -144,11 +335,82 @@ export function createDefaultMapAttachment(): OptionalReportMapAttachment {
   };
 }
 
-/**
- * Generates a crisp, print-safe SVG polygon snapshot directly from a real NWS weather alert's
- * GeoJSON geometry (Polygon or MultiPolygon) with bounding coordinates and NWS attribution.
- */
-export function renderNwsAlertSvgDataUrl(alert: WeatherAlertFeature): string {
+const PNW_VECTOR_CONTEXT = {
+  oregonBorder: [
+    [46.26, -124.06], [46.24, -123.43], [46.12, -122.95], [45.62, -122.68],
+    [45.58, -122.25], [45.72, -121.52], [45.65, -121.18], [45.84, -119.86],
+    [46.0, -118.99], [46.0, -116.92], [45.6, -116.48], [44.2, -117.03],
+    [42.0, -117.03], [42.0, -124.21], [43.3, -124.4], [44.6, -124.06], [45.6, -123.96],
+  ] as ReadonlyArray<readonly [number, number]>,
+  idahoBorder: [
+    [49.0, -117.03], [49.0, -116.05], [47.95, -116.05], [47.3, -115.65],
+    [46.5, -114.4], [45.5, -114.3], [44.5, -111.05], [42.0, -111.05],
+    [42.0, -117.03], [45.6, -116.48], [46.0, -116.92], [46.42, -117.04], [47.65, -117.04],
+  ] as ReadonlyArray<readonly [number, number]>,
+  bcSouthCoast: [
+    [49.0, -116.0], [49.0, -122.76], [49.28, -123.22], [49.85, -124.6],
+    [50.9, -127.6], [51.5, -128.0], [51.5, -116.0],
+  ] as ReadonlyArray<readonly [number, number]>,
+  vancouverIsland: [
+    [48.35, -123.5], [48.55, -124.5], [49.2, -126.0], [50.7, -128.3],
+    [50.8, -127.4], [50.0, -125.2], [49.15, -123.95], [48.43, -123.3],
+  ] as ReadonlyArray<readonly [number, number]>,
+  pugetSoundWater: [
+    [48.14, -122.76], [47.95, -122.35], [47.62, -122.39], [47.3, -122.46],
+    [47.06, -122.9], [47.18, -122.65], [47.56, -122.58], [47.88, -122.62],
+  ] as ReadonlyArray<readonly [number, number]>,
+  highways: [
+    // I-5 Corridor (Vancouver BC -> Eugene OR)
+    [[49.28, -123.12], [49.0, -122.75], [48.75, -122.48], [47.98, -122.2], [47.61, -122.33], [47.25, -122.44], [47.04, -122.9], [46.14, -122.91], [45.63, -122.66], [45.52, -122.68], [44.94, -123.03], [44.05, -123.09]],
+    // I-90 Corridor (Seattle -> Spokane -> Coeur d'Alene)
+    [[47.61, -122.33], [47.43, -121.41], [47.0, -120.54], [47.13, -119.28], [47.66, -117.43], [47.68, -116.78]],
+    // I-84 Corridor (Portland -> Pendleton -> Boise)
+    [[45.52, -122.68], [45.71, -121.52], [45.6, -121.18], [45.84, -119.29], [45.67, -118.79], [44.2, -117.0], [43.62, -116.21]],
+    // US-101 Coastal Loop
+    [[47.04, -122.9], [46.97, -123.82], [47.95, -124.38], [48.12, -123.43], [47.82, -122.88], [47.04, -122.9]],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  cities: [
+    { name: 'Seattle', lat: 47.6062, lon: -122.3321 },
+    { name: 'Tacoma', lat: 47.2529, lon: -122.4443 },
+    { name: 'Olympia', lat: 47.0379, lon: -122.9007 },
+    { name: 'Everett', lat: 47.979, lon: -122.2021 },
+    { name: 'Bellingham', lat: 48.7519, lon: -122.4787 },
+    { name: 'Spokane', lat: 47.6588, lon: -117.426 },
+    { name: 'Yakima', lat: 46.6021, lon: -120.5059 },
+    { name: 'Tri-Cities', lat: 46.2396, lon: -119.1372 },
+    { name: 'Portland', lat: 45.5152, lon: -122.6784 },
+    { name: 'Salem', lat: 44.9429, lon: -123.0351 },
+    { name: 'Eugene', lat: 44.0521, lon: -123.0868 },
+    { name: 'Astoria', lat: 46.1879, lon: -123.8313 },
+    { name: 'Vancouver BC', lat: 49.2827, lon: -123.1207 },
+    { name: 'Victoria BC', lat: 48.4284, lon: -123.3656 },
+    { name: "Coeur d'Alene", lat: 47.6777, lon: -116.7805 },
+    { name: 'Boise', lat: 43.615, lon: -116.2023 },
+  ],
+};
+
+function lonToMercatorX(lon: number, zoom: number): number {
+  return ((lon + 180) / 360) * 256 * Math.pow(2, zoom);
+}
+
+function latToMercatorY(lat: number, zoom: number): number {
+  const clamped = Math.max(-85.0511, Math.min(85.0511, lat));
+  const rad = (clamped * Math.PI) / 180;
+  return (
+    ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) *
+    256 *
+    Math.pow(2, zoom)
+  );
+}
+
+function extractAlertPolygonRings(alert: WeatherAlertFeature): {
+  rings: Array<Array<[number, number]>>;
+  minLon: number;
+  maxLon: number;
+  minLat: number;
+  maxLat: number;
+  hasCoords: boolean;
+} {
   const rings: Array<Array<[number, number]>> = [];
   const geom = alert.geometry;
   if (geom?.type === 'Polygon' && Array.isArray(geom.coordinates?.[0])) {
@@ -176,61 +438,492 @@ export function renderNwsAlertSvgDataUrl(alert: WeatherAlertFeature): string {
     }
   }
 
-  const hasCoords = Number.isFinite(minLon) && Number.isFinite(minLat);
-  const padLon = hasCoords ? Math.max((maxLon - minLon) * 0.16, 0.15) : 1;
-  const padLat = hasCoords ? Math.max((maxLat - minLat) * 0.16, 0.12) : 1;
-  const xMin = (hasCoords ? minLon : -123) - padLon;
-  const xMax = (hasCoords ? maxLon : -121) + padLon;
-  const yMin = (hasCoords ? minLat : 46.8) - padLat;
-  const yMax = (hasCoords ? maxLat : 48.2) + padLat;
+  return {
+    rings,
+    minLon,
+    maxLon,
+    minLat,
+    maxLat,
+    hasCoords: Number.isFinite(minLon) && Number.isFinite(minLat),
+  };
+}
 
-  const width = 640;
-  const height = 280;
-  const mapTop = 44;
-  const mapBottom = 244;
-  const mapLeft = 28;
-  const mapRight = 612;
+/**
+ * Generates a crisp, print-safe SVG geographic snapshot directly from a real NWS weather alert's
+ * GeoJSON geometry over a built-in Web Mercator PNW coastline, state/province border, highway,
+ * and city base map (offline-guaranteed fallback when live map tiles are unavailable).
+ */
+export function renderNwsAlertSvgDataUrl(
+  alert: WeatherAlertFeature,
+  options: ReportMapRenderOptions = {}
+): string {
+  const { rings, minLon, maxLon, minLat, maxLat, hasCoords } = extractAlertPolygonRings(alert);
+  const jurisdiction = getJurisdictionBounds(options.jurisdictionId || 'COUNTY_SNOHOMISH_KING');
+  const overlays = options.activeOverlays || [];
+  const customVectorFeatures = options.customVectorFeatures || [];
 
-  const projectX = (lon: number) =>
-    mapLeft + ((lon - xMin) / Math.max(0.0001, xMax - xMin)) * (mapRight - mapLeft);
-  const projectY = (lat: number) =>
-    mapBottom - ((lat - yMin) / Math.max(0.0001, yMax - yMin)) * (mapBottom - mapTop);
+  const width = 1280;
+  const height = 640;
+  const mapTop = 52;
+  const mapBottom = 592;
+  const mapLeft = 0;
+  const mapRight = width;
+  const mapW = mapRight - mapLeft;
+  const mapH = mapBottom - mapTop;
+
+  const boxMinLon = hasCoords ? minLon : jurisdiction.minLon;
+  const boxMaxLon = hasCoords ? maxLon : jurisdiction.maxLon;
+  const boxMinLat = hasCoords ? minLat : jurisdiction.minLat;
+  const boxMaxLat = hasCoords ? maxLat : jurisdiction.maxLat;
+
+  const centerLon = (boxMinLon + boxMaxLon) / 2;
+  const centerLat = (boxMinLat + boxMaxLat) / 2;
+  const spanLon = Math.max((boxMaxLon - boxMinLon) * 1.4, 0.25);
+  const spanLat = Math.max((boxMaxLat - boxMinLat) * 1.4, 0.16);
+
+  const refZoom = 8;
+  const rawW = Math.abs(
+    lonToMercatorX(centerLon + spanLon / 2, refZoom) -
+      lonToMercatorX(centerLon - spanLon / 2, refZoom)
+  );
+  const rawH = Math.abs(
+    latToMercatorY(centerLat - spanLat / 2, refZoom) -
+      latToMercatorY(centerLat + spanLat / 2, refZoom)
+  );
+  const scale = Math.min(mapW / Math.max(1, rawW), mapH / Math.max(1, rawH));
+  const cxMerc = lonToMercatorX(centerLon, refZoom);
+  const cyMerc = latToMercatorY(centerLat, refZoom);
+
+  const projectX = (lon: number) => mapLeft + mapW / 2 + (lonToMercatorX(lon, refZoom) - cxMerc) * scale;
+  const projectY = (lat: number) => mapTop + mapH / 2 + (latToMercatorY(lat, refZoom) - cyMerc) * scale;
+
+  const latLonPolyPoints = (pts: ReadonlyArray<readonly [number, number]>) =>
+    pts.map(([lat, lon]) => `${projectX(lon).toFixed(1)},${projectY(lat).toFixed(1)}`).join(' ');
+
+  const highwaysSvg = PNW_VECTOR_CONTEXT.highways
+    .map(
+      (line) =>
+        `<polyline points="${latLonPolyPoints(line)}" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.85" />`
+    )
+    .join('');
+
+  const citiesSvg = PNW_VECTOR_CONTEXT.cities
+    .map((city) => {
+      const x = projectX(city.lon);
+      const y = projectY(city.lat);
+      if (x < 36 || x > width - 36 || y < mapTop + 18 || y > mapBottom - 16) return '';
+      return `<g>
+        <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="#0f172a" stroke="#ffffff" stroke-width="1.5" />
+        <text x="${(x + 8).toFixed(1)}" y="${(y + 4).toFixed(1)}" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700" fill="#1e293b" stroke="#ffffff" stroke-width="3" paint-order="stroke">${escapeTemplateText(city.name)}</text>
+      </g>`;
+    })
+    .join('');
 
   const style = getWeatherAlertStyle(alert.severity, alert.event);
   const polygonSvg = rings
-    .slice(0, 12)
+    .slice(0, 16)
     .map((ring) => {
       const pts = ring
         .map((pt) => `${projectX(Number(pt[0])).toFixed(1)},${projectY(Number(pt[1])).toFixed(1)}`)
         .join(' ');
-      return `<polygon points="${pts}" fill="${style.fillColor}" fill-opacity="0.28" stroke="${style.color}" stroke-width="2.5" />`;
+      return `
+        <polygon points="${pts}" fill="${style.fillColor}" fill-opacity="0.32" stroke="#ffffff" stroke-width="6" stroke-linejoin="round" />
+        <polygon points="${pts}" fill="none" stroke="${style.color}" stroke-width="3.5" stroke-linejoin="round" />`;
     })
     .join('');
 
-  const safeTitle = escapeTemplateText(`${alert.event} (${alert.severity})`);
-  const safeArea = escapeTemplateText(alert.areaDesc.slice(0, 76));
-  const boundsLabel = hasCoords
-    ? `${minLat.toFixed(2)}°N to ${maxLat.toFixed(2)}°N · ${Math.abs(maxLon).toFixed(2)}°W to ${Math.abs(minLon).toFixed(2)}°W`
-    : 'NWS Forecast Zone Area';
+  const overlaysSvg = renderResponseOverlaysSvg({
+    overlays,
+    customVectorFeatures,
+    minLat: boxMinLat,
+    maxLat: boxMaxLat,
+    minLon: boxMinLon,
+    maxLon: boxMaxLon,
+    mgrsZoneLabel: jurisdiction.mgrsZoneLabel,
+    mapTop,
+    mapBottom,
+    width,
+    projectX,
+    projectY,
+  });
+
+  const safeTitle = escapeTemplateText(
+    (options.customTitle || `NWS ADVISORY MAP · ${alert.event} (${alert.severity})`).slice(0, 92)
+  );
+  const safeArea = escapeTemplateText((options.customSubtitle || alert.areaDesc).slice(0, 96));
+  const overlaySummary = overlays.length > 0 ? ` · Overlays: ${overlays.length}` : '';
+  const boundsLabel = `${boxMinLat.toFixed(2)}°N–${boxMaxLat.toFixed(2)}°N · ${Math.abs(boxMaxLon).toFixed(2)}°W–${Math.abs(boxMinLon).toFixed(2)}°W${overlaySummary} · Offline Vector Base`;
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">
-    <rect x="0" y="0" width="${width}" height="${height}" fill="#f8fafc" stroke="#475569" stroke-width="2" />
-    <rect x="0" y="0" width="${width}" height="36" fill="#cccccc" />
-    <text x="14" y="23" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="800" fill="#0f172a">NWS ADVISORY AREA SNAPSHOT · ${safeTitle}</text>
-    <text x="${width - 14}" y="23" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="800" fill="#0f172a">N ↑</text>
-    <line x1="${mapLeft}" y1="94" x2="${mapRight}" y2="94" stroke="#cbd5e1" stroke-dasharray="4 4" />
-    <line x1="${mapLeft}" y1="144" x2="${mapRight}" y2="144" stroke="#cbd5e1" stroke-dasharray="4 4" />
-    <line x1="${mapLeft}" y1="194" x2="${mapRight}" y2="194" stroke="#cbd5e1" stroke-dasharray="4 4" />
-    <line x1="174" y1="${mapTop}" x2="174" y2="${mapBottom}" stroke="#cbd5e1" stroke-dasharray="4 4" />
-    <line x1="320" y1="${mapTop}" x2="320" y2="${mapBottom}" stroke="#cbd5e1" stroke-dasharray="4 4" />
-    <line x1="466" y1="${mapTop}" x2="466" y2="${mapBottom}" stroke="#cbd5e1" stroke-dasharray="4 4" />
-    ${polygonSvg}
-    <rect x="0" y="250" width="${width}" height="30" fill="#e2e8f0" />
-    <text x="14" y="269" font-family="Arial, Helvetica, sans-serif" font-size="10.5" font-weight="700" fill="#0f172a">${safeArea}</text>
-    <text x="${width - 14}" y="269" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="10" font-weight="700" fill="#334155">${escapeTemplateText(boundsLabel)}</text>
+    <defs>
+      <clipPath id="map-viewport-clip">
+        <rect x="${mapLeft}" y="${mapTop}" width="${mapW}" height="${mapH}" />
+      </clipPath>
+    </defs>
+    <rect x="0" y="0" width="${width}" height="${height}" fill="#dbeafe" />
+    <g clip-path="url(#map-viewport-clip)">
+      <polygon points="${latLonPolyPoints(PNW_VECTOR_CONTEXT.bcSouthCoast)}" fill="#e2e8f0" stroke="#64748b" stroke-width="2" />
+      <polygon points="${latLonPolyPoints(PNW_VECTOR_CONTEXT.vancouverIsland)}" fill="#e2e8f0" stroke="#64748b" stroke-width="2" />
+      <polygon points="${latLonPolyPoints(PNW_VECTOR_CONTEXT.oregonBorder)}" fill="#f1f5f9" stroke="#64748b" stroke-width="2" />
+      <polygon points="${latLonPolyPoints(PNW_VECTOR_CONTEXT.idahoBorder)}" fill="#f1f5f9" stroke="#64748b" stroke-width="2" />
+      <polygon points="${latLonPolyPoints(WASHINGTON_BORDER_POLYGON)}" fill="#ffffff" stroke="#334155" stroke-width="2.5" />
+      <polygon points="${latLonPolyPoints(PNW_VECTOR_CONTEXT.pugetSoundWater)}" fill="#bfdbfe" stroke="#60a5fa" stroke-width="1.2" />
+      ${highwaysSvg}
+      ${polygonSvg}
+      ${overlaysSvg}
+      ${citiesSvg}
+    </g>
+    <rect x="0" y="0" width="${width}" height="${mapTop}" fill="#cccccc" />
+    <line x1="0" y1="${mapTop}" x2="${width}" y2="${mapTop}" stroke="#475569" stroke-width="2" />
+    <text x="18" y="33" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="800" fill="#0f172a">${safeTitle}</text>
+    <text x="${width - 18}" y="33" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="800" fill="#0f172a">N ↑</text>
+    <rect x="0" y="${mapBottom}" width="${width}" height="${height - mapBottom}" fill="#e2e8f0" />
+    <line x1="0" y1="${mapBottom}" x2="${width}" y2="${mapBottom}" stroke="#475569" stroke-width="2" />
+    <text x="18" y="622" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700" fill="#0f172a">${safeArea}</text>
+    <text x="${width - 18}" y="622" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="13.5" font-weight="700" fill="#334155">${escapeTemplateText(boundsLabel)}</text>
   </svg>`;
 
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+/**
+ * Generates an offline-safe vector geographic base map for a selected Local Map Library
+ * jurisdiction (Municipal / County / Regional) with selected response overlays & KML/GeoJSON layers.
+ */
+export function renderLocalLibrarySvgDataUrl(options: ReportMapRenderOptions = {}): string {
+  const jurisdiction = getJurisdictionBounds(options.jurisdictionId || 'MUNICIPAL_EDMONDS_SHORELINE');
+  const syntheticAlert: WeatherAlertFeature = {
+    id: `local-${jurisdiction.id}`,
+    event: options.customTitle || jurisdiction.label,
+    severity: 'Minor',
+    urgency: 'Expected',
+    certainty: 'Observed',
+    headline: jurisdiction.description,
+    description: jurisdiction.description,
+    instruction: '',
+    areaDesc: options.customSubtitle || jurisdiction.label,
+    senderName: 'Local EOC Map Library',
+    effective: new Date().toISOString(),
+    expires: new Date().toISOString(),
+    alertUrl: '',
+    geometry: null,
+  };
+  return renderNwsAlertSvgDataUrl(syntheticAlert, {
+    ...options,
+    jurisdictionId: jurisdiction.id,
+    customTitle:
+      options.customTitle ||
+      `LOCAL OPERATIONAL MAP · ${jurisdiction.scopeType.toUpperCase()} (${jurisdiction.mgrsZoneLabel})`,
+    customSubtitle: options.customSubtitle || jurisdiction.label,
+  });
+}
+
+function loadTileImage(url: string, timeoutMs = 4500): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const timer = window.setTimeout(() => {
+      img.onload = null;
+      img.onerror = null;
+      resolve(null);
+    }, timeoutMs);
+    img.onload = () => {
+      window.clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      window.clearTimeout(timer);
+      resolve(null);
+    };
+    img.src = url;
+  });
+}
+
+/**
+ * Composites real keyless geographic base map tiles (Esri World Topo with OSM fallback — roads,
+ * coastlines, terrain, and jurisdiction borders) underneath the NWS hazard polygon into a crisp
+ * 1280×640 high-DPI PNG for UI preview and print/PDF export.
+ * Automatically falls back to the built-in vector PNW base map SVG when offline or tiles fail.
+ */
+export async function renderNwsAlertMapSnapshotDataUrl(
+  alert: WeatherAlertFeature,
+  options: ReportMapRenderOptions = {}
+): Promise<{
+  dataUrl: string;
+  mimeType: 'image/png' | 'image/svg+xml';
+  usedLiveTiles: boolean;
+  baseSourceLabel: string;
+}> {
+  const vectorFallback = renderNwsAlertSvgDataUrl(alert, options);
+
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return {
+      dataUrl: vectorFallback,
+      mimeType: 'image/svg+xml',
+      usedLiveTiles: false,
+      baseSourceLabel: 'Offline Vector PNW Base',
+    };
+  }
+
+  const { rings, minLon, maxLon, minLat, maxLat, hasCoords } = extractAlertPolygonRings(alert);
+  const jurisdiction = getJurisdictionBounds(options.jurisdictionId || 'COUNTY_SNOHOMISH_KING');
+  const overlays = options.activeOverlays || [];
+  const customVectorFeatures = options.customVectorFeatures || [];
+
+  const boxMinLon = hasCoords ? minLon : jurisdiction.minLon;
+  const boxMaxLon = hasCoords ? maxLon : jurisdiction.maxLon;
+  const boxMinLat = hasCoords ? minLat : jurisdiction.minLat;
+  const boxMaxLat = hasCoords ? maxLat : jurisdiction.maxLat;
+
+  const width = 1280;
+  const height = 640;
+  const mapTop = 52;
+  const mapBottom = 592;
+  const mapW = width;
+  const mapH = mapBottom - mapTop;
+
+  const centerLon = (boxMinLon + boxMaxLon) / 2;
+  const centerLat = (boxMinLat + boxMaxLat) / 2;
+  const spanLon = Math.max((boxMaxLon - boxMinLon) * 1.4, 0.16);
+  const spanLat = Math.max((boxMaxLat - boxMinLat) * 1.4, 0.12);
+
+  let zoom = 11;
+  for (let z = 12; z >= 5; z--) {
+    const pxW = Math.abs(
+      lonToMercatorX(centerLon + spanLon / 2, z) - lonToMercatorX(centerLon - spanLon / 2, z)
+    );
+    const pxH = Math.abs(
+      latToMercatorY(centerLat - spanLat / 2, z) - latToMercatorY(centerLat + spanLat / 2, z)
+    );
+    if (pxW <= mapW * 0.92 && pxH <= mapH * 0.92) {
+      zoom = z;
+      break;
+    }
+    zoom = z;
+  }
+
+  const centerPxX = lonToMercatorX(centerLon, zoom);
+  const centerPxY = latToMercatorY(centerLat, zoom);
+  const topLeftPxX = centerPxX - mapW / 2;
+  const topLeftPxY = centerPxY - mapH / 2;
+
+  const minTileX = Math.floor(topLeftPxX / 256);
+  const maxTileX = Math.floor((topLeftPxX + mapW) / 256);
+  const minTileY = Math.floor(topLeftPxY / 256);
+  const maxTileY = Math.floor((topLeftPxY + mapH) / 256);
+  const maxIndex = Math.pow(2, zoom);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    return {
+      dataUrl: vectorFallback,
+      mimeType: 'image/svg+xml',
+      usedLiveTiles: false,
+      baseSourceLabel: 'Offline Vector PNW Base',
+    };
+  }
+
+  ctx.fillStyle = '#dbeafe';
+  ctx.fillRect(0, 0, width, height);
+
+  const localTemplate = options.localTileUrlTemplate?.trim();
+  const tileTasks: Array<
+    Promise<{ img: HTMLImageElement | null; drawX: number; drawY: number; fromLocal: boolean }>
+  > = [];
+
+  for (let tx = minTileX; tx <= maxTileX; tx++) {
+    for (let ty = minTileY; ty <= maxTileY; ty++) {
+      if (ty < 0 || ty >= maxIndex) continue;
+      const wrappedX = ((tx % maxIndex) + maxIndex) % maxIndex;
+      const drawX = tx * 256 - topLeftPxX;
+      const drawY = mapTop + (ty * 256 - topLeftPxY);
+
+      const localUrl = localTemplate
+        ? localTemplate
+            .replace('{z}', String(zoom))
+            .replace('{x}', String(wrappedX))
+            .replace('{y}', String(ty))
+        : null;
+      const esriUrl = ESRI_TOPO_TILE_URL.replace('{z}', String(zoom))
+        .replace('{y}', String(ty))
+        .replace('{x}', String(wrappedX));
+      const osmUrl = OSM_KEYLESS_TILE_URL.replace('{z}', String(zoom))
+        .replace('{x}', String(wrappedX))
+        .replace('{y}', String(ty));
+
+      tileTasks.push(
+        (async () => {
+          if (localUrl) {
+            const localImg = await loadTileImage(localUrl, 1200);
+            if (localImg) return { img: localImg, drawX, drawY, fromLocal: true };
+          }
+          const esriImg = await loadTileImage(esriUrl, 4000);
+          if (esriImg) return { img: esriImg, drawX, drawY, fromLocal: false };
+          const osmImg = await loadTileImage(osmUrl, 3000);
+          return { img: osmImg, drawX, drawY, fromLocal: false };
+        })()
+      );
+    }
+  }
+
+  const loadedTiles = await Promise.all(tileTasks);
+  let tileCount = 0;
+  let localTileCount = 0;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, mapTop, mapW, mapH);
+  ctx.clip();
+
+  for (const tile of loadedTiles) {
+    if (tile.img) {
+      ctx.drawImage(tile.img, tile.drawX, tile.drawY, 256, 256);
+      tileCount += 1;
+      if (tile.fromLocal) localTileCount += 1;
+    }
+  }
+
+  if (tileCount === 0) {
+    return {
+      dataUrl: vectorFallback,
+      mimeType: 'image/svg+xml',
+      usedLiveTiles: false,
+      baseSourceLabel: 'Offline Vector PNW Base',
+    };
+  }
+
+  const projectX = (lon: number) => lonToMercatorX(lon, zoom) - topLeftPxX;
+  const projectY = (lat: number) => mapTop + (latToMercatorY(lat, zoom) - topLeftPxY);
+
+  const style = getWeatherAlertStyle(alert.severity, alert.event);
+  for (const ring of rings.slice(0, 16)) {
+    if (ring.length < 3) continue;
+    ctx.beginPath();
+    ring.forEach((pt, idx) => {
+      const px = projectX(Number(pt[0]));
+      const py = projectY(Number(pt[1]));
+      if (idx === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+
+    ctx.save();
+    ctx.globalAlpha = 0.3;
+    ctx.fillStyle = style.fillColor;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.stroke();
+
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = style.color;
+    ctx.stroke();
+  }
+
+  drawResponseOverlaysCanvas(ctx, {
+    overlays,
+    customVectorFeatures,
+    minLat: boxMinLat,
+    maxLat: boxMaxLat,
+    minLon: boxMinLon,
+    maxLon: boxMaxLon,
+    mgrsZoneLabel: jurisdiction.mgrsZoneLabel,
+    mapTop,
+    mapBottom,
+    width,
+    projectX,
+    projectY,
+  });
+  ctx.restore();
+
+  ctx.fillStyle = '#cccccc';
+  ctx.fillRect(0, 0, width, mapTop);
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, mapTop);
+  ctx.lineTo(width, mapTop);
+  ctx.stroke();
+
+  const headerTitle = options.customTitle || `NWS ADVISORY MAP · ${alert.event} (${alert.severity})`;
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '800 20px Arial, Helvetica, sans-serif';
+  ctx.fillText(headerTitle.slice(0, 92), 18, 33);
+  ctx.textAlign = 'right';
+  ctx.font = '800 16px Arial, Helvetica, sans-serif';
+  ctx.fillText('N ↑', width - 18, 33);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(0, mapBottom, width, height - mapBottom);
+  ctx.beginPath();
+  ctx.moveTo(0, mapBottom);
+  ctx.lineTo(width, mapBottom);
+  ctx.stroke();
+
+  const baseSourceLabel =
+    localTileCount > 0 ? 'Local Tile Vault (.mbtiles)' : 'Esri World Topo / OSM';
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '700 15px Arial, Helvetica, sans-serif';
+  ctx.fillText((options.customSubtitle || alert.areaDesc).slice(0, 88), 18, 622);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#334155';
+  ctx.font = '700 13.5px Arial, Helvetica, sans-serif';
+  const boundsLabel = `${boxMinLat.toFixed(2)}°N–${boxMaxLat.toFixed(2)}°N · ${Math.abs(boxMaxLon).toFixed(2)}°W–${Math.abs(boxMinLon).toFixed(2)}°W · Base: ${baseSourceLabel}`;
+  ctx.fillText(boundsLabel, width - 18, 622);
+
+  try {
+    const pngDataUrl = canvas.toDataURL('image/png');
+    return { dataUrl: pngDataUrl, mimeType: 'image/png', usedLiveTiles: true, baseSourceLabel };
+  } catch {
+    return {
+      dataUrl: vectorFallback,
+      mimeType: 'image/svg+xml',
+      usedLiveTiles: false,
+      baseSourceLabel: 'Offline Vector PNW Base',
+    };
+  }
+}
+
+export async function renderLocalLibraryMapSnapshotDataUrl(
+  options: ReportMapRenderOptions = {}
+): Promise<{
+  dataUrl: string;
+  mimeType: 'image/png' | 'image/svg+xml';
+  usedLiveTiles: boolean;
+  baseSourceLabel: string;
+}> {
+  const jurisdiction = getJurisdictionBounds(options.jurisdictionId || 'MUNICIPAL_EDMONDS_SHORELINE');
+  const syntheticAlert: WeatherAlertFeature = {
+    id: `local-${jurisdiction.id}`,
+    event: options.customTitle || jurisdiction.label,
+    severity: 'Minor',
+    urgency: 'Expected',
+    certainty: 'Observed',
+    headline: jurisdiction.description,
+    description: jurisdiction.description,
+    instruction: '',
+    areaDesc: options.customSubtitle || jurisdiction.label,
+    senderName: 'Local EOC Map Library',
+    effective: new Date().toISOString(),
+    expires: new Date().toISOString(),
+    alertUrl: '',
+    geometry: null,
+  };
+  return renderNwsAlertMapSnapshotDataUrl(syntheticAlert, {
+    ...options,
+    jurisdictionId: jurisdiction.id,
+    customTitle:
+      options.customTitle ||
+      `LOCAL OPERATIONAL MAP · ${jurisdiction.scopeType.toUpperCase()} (${jurisdiction.mgrsZoneLabel})`,
+    customSubtitle: options.customSubtitle || jurisdiction.label,
+  });
 }
 
 export function buildIcs201BriefingSectionHtml(header: Ics201BriefingHeader): string {
@@ -282,7 +975,9 @@ export function buildOptionalMapSectionHtml(map: OptionalReportMapAttachment): s
   const modeLabel =
     map.attachmentMode === 'UPLOAD_IMAGE_FILE'
       ? `UPLOADED MAP FILE${map.uploadedFileName ? ` · ${escapeTemplateText(map.uploadedFileName)}` : ''}`
-      : `MAP / FEED SNAPSHOT · ${escapeTemplateText(map.presetKind.replaceAll('_', ' '))}`;
+      : map.attachmentMode === 'LOCAL_MAP_LIBRARY'
+        ? 'LOCAL MAP LIBRARY SNAPSHOT'
+        : `MAP / FEED SNAPSHOT · ${escapeTemplateText(map.presetKind.replaceAll('_', ' '))}`;
 
   const mediaBlock = isImageData && map.imageDataUrl
     ? `<div class="map-image-frame"><img src="${escapeTemplateText(map.imageDataUrl)}" alt="${safeTitle}" /></div>`
@@ -299,7 +994,6 @@ export function buildOptionalMapSectionHtml(map: OptionalReportMapAttachment): s
     <div class="map-meta">
       <div><strong>Caption:</strong> ${safeCaption}</div>
       <div><strong>Source Attribution:</strong> ${safeSource} · <strong>Map Timestamp:</strong> ${safeTime}</div>
-      ${safeRef && isImageData ? `<div><strong>Reference URL:</strong> ${safeRef}</div>` : ''}
     </div>
   </section>`;
 }
@@ -316,18 +1010,20 @@ export function buildWatchReportGoogleDocTokens(params: {
   const { header, map, entries, reportTitle, missionNumber, opPeriod, preparedBy } = params;
   const meta = WATCH_REPORT_LABELS[header.reportType];
   const entriesText = entries
-    .map(
-      (item, idx) =>
-        `${idx + 1}. ${item.verified ? '' : '[UNCONFIRMED] '}${item.text} (Source: ${item.source} · ${item.timestamp})`
-    )
+    .map((item, idx) => {
+      const { cleanText } = splitEntryTextAndUrl(item.text, item.url);
+      return `${idx + 1}. ${item.verified ? '' : '[UNCONFIRMED] '}${cleanText} (Source: ${item.source} · ${item.timestamp})`;
+    })
     .join('\n');
 
   const situationValue = header.factsVerified
     ? header.currentSituationAndImpacts
     : `[UNCONFIRMED] ${header.currentSituationAndImpacts}`;
 
+  const cleanReportTitle = deduplicateTitleDateStamp(reportTitle) || reportTitle;
+
   return {
-    REPORT_TITLE: reportTitle,
+    REPORT_TITLE: cleanReportTitle,
     REPORT_TYPE_LABEL: meta.title,
     REPORT_ID: header.reportId,
     INCIDENT_NAME: header.incidentEventName,

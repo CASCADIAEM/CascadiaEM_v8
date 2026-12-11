@@ -5,7 +5,7 @@ import {
   mergeAppendOnlyRows,
   resolveLwwWithAudit,
 } from './conflictPolicy';
-import { createInitialSeedSnapshot, DEFAULT_TENANT_ID } from './seedData';
+import { createInitialSeedSnapshot, DEFAULT_LIVE_INCIDENT_ID, DEFAULT_TENANT_ID } from './seedData';
 import type {
   AuditTrailRecord,
   CostEntryRecord,
@@ -82,7 +82,14 @@ export class LocalPowerSyncLedger {
         if (raw) {
           const parsed = JSON.parse(raw) as Partial<Wave1DatabaseSnapshot>;
           if (parsed.tenants && parsed.fema_thresholds && parsed.incidents) {
-            return { ...createInitialSeedSnapshot(), ...parsed } as Wave1DatabaseSnapshot;
+            const merged = { ...createInitialSeedSnapshot(), ...parsed } as Wave1DatabaseSnapshot;
+            merged.incidents = merged.incidents.map((inc) =>
+              inc.id === DEFAULT_LIVE_INCIDENT_ID &&
+              inc.name === 'Cascadia Watch Center — Steady State Monitoring'
+                ? { ...inc, name: 'Cascadia Watch Center' }
+                : inc
+            );
+            return merged;
           }
         }
       } catch {

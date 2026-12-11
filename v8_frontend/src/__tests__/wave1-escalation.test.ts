@@ -65,7 +65,7 @@ describe('Wave 1 Guided Escalation, ERT P>A>C>E Briefing & Google Workspace Payl
     });
     expect(bundle.lockedLayoutPolicy).toBe('POPULATE_TOKENS_ONLY');
     expect(bundle.tokens['{{INCIDENT_NAME}}']).toBe('98026 Windstorm Outage');
-    expect(bundle.tokens['{{BRAND_AUTHORITY}}']).toBe('Michael B. Fearnehough');
+    expect(bundle.tokens['{{BRAND_AUTHORITY}}']).toBe('Michael B. Fearnehough, Chief');
 
     const triaged = parseGmailSignalDraft(
       'Utility Outage Warning — 98026 Feeder 4',

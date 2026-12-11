@@ -1,4 +1,5 @@
 import { CEM_BRANDING } from '../../config/branding';
+import { deduplicateTitleDateStamp } from '../watchOfficer/ics201ReportModel';
 import type { HazardSignal } from '../watchOfficer/types';
 import type { ErtBriefingPacket } from './types';
 
@@ -95,7 +96,7 @@ export function buildErtCalendarMeetPayload(
     `E (Emergency): ${packet.paceComms.emergency}`,
     '',
     `Approved for release by: ${packet.humanSignOffBy}`,
-    `${CEM_BRANDING.copyright} | ${CEM_BRANDING.framework}`,
+    CEM_BRANDING.copyright,
   ].join('\n');
 
   return {
@@ -255,9 +256,12 @@ export function buildSeniorLeadershipBriefing(params: {
     .map((a, idx) => `${idx + 1}. ${a.text}`)
     .join('\n');
 
-  const subject = `${prefix}Senior Leadership Briefing — ${params.incidentName} (${verifiedFlagLabel})`;
+  const cleanIncidentName = deduplicateTitleDateStamp(params.incidentName);
+  const subject = deduplicateTitleDateStamp(
+    `${prefix}Senior Leadership Briefing — ${cleanIncidentName} (${verifiedFlagLabel})`
+  );
   const bodyText = [
-    `${prefix}SENIOR / LEADERSHIP BRIEFING — ${params.incidentName}`,
+    `${prefix}SENIOR / LEADERSHIP BRIEFING — ${cleanIncidentName}`,
     `Verification Status: ${verifiedFlagLabel} | Posture: ${params.activationLevelLabel} · ${params.activationPhaseLabel}`,
     '',
     '1. SITUATION & IMPACT (SPOT REPORT):',
@@ -271,7 +275,7 @@ export function buildSeniorLeadershipBriefing(params: {
     `Alternate: ${params.packet.paceComms.alternate} | Contingency: ${params.packet.paceComms.contingency} | Emergency: ${params.packet.paceComms.emergency}`,
     '',
     `Prepared & Reviewed By: ${params.packet.humanSignOffBy}`,
-    `${CEM_BRANDING.copyright} | ${CEM_BRANDING.framework}`,
+    CEM_BRANDING.copyright,
   ].join('\n');
 
   return {

@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  classifySeismicRegion,
   dedupeSignals,
   DEFAULT_TRIAGE_SETTINGS,
   evaluateSignalTriage,
+  mergeSignalsInPlace,
   selectPrioritizedNwsAlerts,
   selectPrioritizedUsgsQuakes,
   sortEvaluatedSignals,
 } from '../modules/watchOfficer/signalTriageEngine';
+import { evaluatePnwPriorityZoneCoords } from '../modules/watchOfficer/pnwGeoZone';
 import type { HazardSignal } from '../modules/watchOfficer/types';
 
 describe('Hazard Signal Sorting, Full-Card Severity & Puget Sound / Client Triage Rules', () => {
@@ -264,5 +267,231 @@ describe('Hazard Signal Sorting, Full-Card Severity & Puget Sound / Client Triag
     expect(selected).toHaveLength(12);
     expect(selected[0].id).toBe('coastal-extreme');
     expect(selected[1].id).toBe('puget-severe');
+  });
+
+  it('groups US and Canadian earthquakes together and separates International earthquakes', () => {
+    const base: Omit<HazardSignal, 'id' | 'title' | 'region' | 'lat' | 'lon'> = {
+      source: 'USGS',
+      severity: 'WARNING',
+      summary: 'Seismic event',
+      timestamp: '2026-12-10T18:00:00Z',
+      magnitude: 4.5,
+      depthKm: 15,
+    };
+
+    expect(
+      classifySeismicRegion({
+        ...base,
+        id: 'us-ak',
+        title: 'M4.9 Earthquake — 269 km ESE of Attu Station, Alaska',
+        region: '269 km ESE of Attu Station, Alaska',
+        lat: 52.1,
+        lon: 176.8,
+      })
+    ).toBe('US_CANADA');
+
+    expect(
+      classifySeismicRegion({
+        ...base,
+        id: 'ca-bc',
+        title: 'M4.6 Earthquake — 120 km W of Port Hardy, Canada',
+        region: '120 km W of Port Hardy, Canada',
+        lat: 50.7,
+        lon: -129.1,
+      })
+    ).toBe('US_CANADA');
+
+    expect(
+      classifySeismicRegion({
+        ...base,
+        id: 'ca-vi',
+        title: 'M3.9 Earthquake — Vancouver Island, BC',
+        region: 'Vancouver Island, BC',
+        lat: 49.4,
+        lon: -126.2,
+      })
+    ).toBe('US_CANADA');
+
+    expect(
+      classifySeismicRegion({
+        ...base,
+        id: 'intl-ec',
+        title: 'M4.9 Earthquake — 110 km E of Gualaquiza, Ecuador',
+        region: '110 km E of Gualaquiza, Ecuador',
+        lat: -3.4,
+        lon: -77.6,
+      })
+    ).toBe('INTERNATIONAL');
+
+    expect(
+      classifySeismicRegion({
+        ...base,
+        id: 'intl-baja',
+        title: 'M4.3 Earthquake — 40 km S of Ensenada, Baja California, Mexico',
+        region: 'Baja California, Mexico',
+        lat: 31.5,
+        lon: -116.6,
+      })
+    ).toBe('INTERNATIONAL');
+
+    expect(
+      classifySeismicRegion({
+        ...base,
+        id: 'us-nm',
+        title: 'M3.2 Earthquake — 15 km N of Carlsbad, New Mexico',
+        region: 'Carlsbad, New Mexico',
+        lat: 32.5,
+        lon: -104.2,
+      })
+    ).toBe('US_CANADA');
+  });
+
+  it('flags any incident generating a tsunami message as URGENT with top priority', () => {
+    const tsunamiQuake: HazardSignal = {
+      id: 'eq-tsunami',
+      source: 'USGS',
+      severity: 'WARNING',
+      title: 'M7.4 Earthquake — 110 km SE of Sand Point, Alaska',
+      summary: 'USGS M7.4 near Sand Point, Alaska · Depth: 20.0 km · TSUNAMI MESSAGE ISSUED.',
+      timestamp: '2026-12-10T20:00:00Z',
+      region: 'Sand Point, Alaska',
+      magnitude: 7.4,
+      depthKm: 20,
+      lat: 54.6,
+      lon: -159.4,
+      tsunamiFlag: true,
+    };
+
+    const evaluated = evaluateSignalTriage(tsunamiQuake, DEFAULT_TRIAGE_SETTINGS);
+    expect(evaluated.hasTsunamiMessage).toBe(true);
+    expect(evaluated.tier).toBe('RED');
+    expect(evaluated.tierLabel).toContain('CRITICAL');
+    expect(evaluated.tierLabel).toContain('TSUNAMI');
+    expect(evaluated.isImmediateLifeSafety).toBe(true);
+    expect(evaluated.flags[0].code).toBe('TSUNAMI_URGENT');
+  });
+
+  it('computes WA State + 75-mile OR/ID/BC border buffer from Washington boundary geometry', () => {
+    // Inside Washington State (Seattle & Spokane)
+    const seattle = evaluatePnwPriorityZoneCoords(47.6062, -122.3321);
+    expect(seattle.inWashingtonState).toBe(true);
+    expect(seattle.inPnwPriorityZone).toBe(true);
+    expect(seattle.distanceToWaBorderMiles).toBe(0);
+
+    const spokane = evaluatePnwPriorityZoneCoords(47.6588, -117.426);
+    expect(spokane.inWashingtonState).toBe(true);
+    expect(spokane.inPnwPriorityZone).toBe(true);
+
+    // Within 75 miles of WA borders with OR, ID, and BC
+    const portlandOr = evaluatePnwPriorityZoneCoords(45.5152, -122.6784);
+    expect(portlandOr.inWashingtonState).toBe(false);
+    expect(portlandOr.inPnwPriorityZone).toBe(true);
+
+    const coeurDaleneId = evaluatePnwPriorityZoneCoords(47.6777, -116.7805);
+    expect(coeurDaleneId.inWashingtonState).toBe(false);
+    expect(coeurDaleneId.inPnwPriorityZone).toBe(true);
+
+    const vancouverBc = evaluatePnwPriorityZoneCoords(49.2827, -123.1207);
+    expect(vancouverBc.inWashingtonState).toBe(false);
+    expect(vancouverBc.inPnwPriorityZone).toBe(true);
+
+    const victoriaBc = evaluatePnwPriorityZoneCoords(48.4284, -123.3656);
+    expect(victoriaBc.inWashingtonState).toBe(false);
+    expect(victoriaBc.inPnwPriorityZone).toBe(true);
+
+    // Outside 75-mile WA border buffer
+    const eugeneOr = evaluatePnwPriorityZoneCoords(44.0521, -123.0868);
+    expect(eugeneOr.inPnwPriorityZone).toBe(false);
+
+    const boiseId = evaluatePnwPriorityZoneCoords(43.615, -116.2023);
+    expect(boiseId.inPnwPriorityZone).toBe(false);
+  });
+
+  it('suppresses offshore/international <= M6.0 quakes unless Tsunami or PAGER Yellow/Orange/Red is issued', () => {
+    const routineOffshore: HazardSignal = {
+      id: 'usgs-fiji-58',
+      source: 'USGS',
+      severity: 'CRITICAL',
+      title: 'M5.8 Earthquake — 289 km ESE of Levuka, Fiji',
+      summary: 'USGS M5.8 offshore Fiji.',
+      timestamp: '2026-12-10T18:00:00Z',
+      region: '289 km ESE of Levuka, Fiji',
+      magnitude: 5.8,
+      depthKm: 540,
+      lat: -18.5,
+      lon: -178.1,
+    };
+
+    const suppressed = evaluateSignalTriage(routineOffshore, DEFAULT_TRIAGE_SETTINGS);
+    expect(suppressed.isPnwPriorityZone).toBe(false);
+    expect(suppressed.isOffshoreOrInternational).toBe(true);
+    expect(suppressed.isFilteredLowPriority).toBe(true);
+    expect(suppressed.tier).toBe('NEUTRAL');
+    expect(suppressed.isImmediateLifeSafety).toBe(false);
+
+    // PAGER Yellow overrides suppression -> ORANGE
+    const withPagerYellow = evaluateSignalTriage(
+      { ...routineOffshore, id: 'usgs-fiji-py', pagerAlert: 'yellow' },
+      DEFAULT_TRIAGE_SETTINGS
+    );
+    expect(withPagerYellow.isFilteredLowPriority).toBe(false);
+    expect(withPagerYellow.tier).toBe('ORANGE');
+    expect(withPagerYellow.pagerTier).toBe('yellow');
+    expect(withPagerYellow.flags.some((f) => f.code === 'PAGER_REPORT')).toBe(true);
+
+    // PAGER Orange overrides suppression -> RED
+    const withPagerOrange = evaluateSignalTriage(
+      { ...routineOffshore, id: 'usgs-fiji-po', pagerAlert: 'orange' },
+      DEFAULT_TRIAGE_SETTINGS
+    );
+    expect(withPagerOrange.isFilteredLowPriority).toBe(false);
+    expect(withPagerOrange.tier).toBe('RED');
+    expect(withPagerOrange.isImmediateLifeSafety).toBe(true);
+
+    // Magnitude > 6.0 overrides suppression -> RED
+    const majorOffshore = evaluateSignalTriage(
+      { ...routineOffshore, id: 'usgs-fiji-64', magnitude: 6.4 },
+      DEFAULT_TRIAGE_SETTINGS
+    );
+    expect(majorOffshore.isFilteredLowPriority).toBe(false);
+    expect(majorOffshore.tier).toBe('RED');
+  });
+
+  it('updates existing events in place without duplicating alerts on feed refresh', () => {
+    const initial: HazardSignal[] = [
+      {
+        id: 'usgs-us7000abcd',
+        source: 'USGS',
+        severity: 'WARNING',
+        title: 'M3.8 Earthquake — 10 km W of Bellingham, WA',
+        summary: 'Initial preliminary magnitude.',
+        timestamp: '2026-12-10T18:00:00Z',
+        region: '10 km W of Bellingham, WA',
+        magnitude: 3.8,
+        depthKm: 15,
+        lat: 48.75,
+        lon: -122.6,
+      },
+    ];
+    const revised: HazardSignal[] = [
+      {
+        ...initial[0],
+        severity: 'CRITICAL',
+        title: 'M4.2 Earthquake — 10 km W of Bellingham, WA',
+        summary: 'Reviewed magnitude M4.2 · PAGER: GREEN.',
+        magnitude: 4.2,
+        depthKm: 12.4,
+        pagerAlert: 'green',
+        pagerUrl: 'https://earthquake.usgs.gov/earthquakes/eventpage/us7000abcd/pager',
+      },
+    ];
+
+    const merged = mergeSignalsInPlace(initial, revised);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].magnitude).toBe(4.2);
+    expect(merged[0].depthKm).toBe(12.4);
+    expect(merged[0].pagerAlert).toBe('green');
+    expect(merged[0].pagerUrl).toContain('/pager');
+    expect(merged[0].updatedAt).toBeTruthy();
   });
 });

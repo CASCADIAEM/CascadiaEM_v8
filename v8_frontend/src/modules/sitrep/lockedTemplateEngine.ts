@@ -1,4 +1,8 @@
 import { CEM_BRANDING } from '../../config/branding';
+import {
+  resolveReportBranding,
+  type ResolvedReportBranding,
+} from '../../config/clientBrandingStore';
 
 export function escapeTemplateText(input: string): string {
   return String(input)
@@ -35,18 +39,26 @@ export function assertLockedTemplateIntegrity(templateHtml: string): void {
 export function populateLockedTemplate(
   templateHtml: string,
   textSlots: Record<string, string>,
-  trustedFragments: Record<string, string> = {}
+  trustedFragments: Record<string, string> = {},
+  brandingOverride?: ResolvedReportBranding
 ): string {
   assertLockedTemplateIntegrity(templateHtml);
 
+  const brand = brandingOverride ?? resolveReportBranding();
+  const authorityBannerHtml = brand.operatingAuthorityLine
+    ? `<div class="authority-sub">${escapeTemplateText(brand.operatingAuthorityLine)}</div>`
+    : '';
+
   let output = templateHtml
-    .replaceAll('{{AGENCY_SEAL_PATH}}', CEM_BRANDING.logoPath)
-    .replaceAll('{{BRAND_ORG}}', escapeTemplateText(CEM_BRANDING.organization))
-    .replaceAll('{{BRAND_WEBSITE}}', escapeTemplateText(CEM_BRANDING.website))
-    .replaceAll('{{BRAND_EMAIL}}', escapeTemplateText(CEM_BRANDING.email))
-    .replaceAll('{{BRAND_AUTHORITY}}', escapeTemplateText(CEM_BRANDING.principalAuthority))
-    .replaceAll('{{BRAND_COPYRIGHT}}', escapeTemplateText(CEM_BRANDING.copyright))
-    .replaceAll('{{BRAND_FRAMEWORK}}', escapeTemplateText(CEM_BRANDING.framework));
+    .replaceAll('{{AGENCY_SEAL_PATH}}', escapeTemplateText(brand.logoPath))
+    .replaceAll('{{BRAND_ORG}}', escapeTemplateText(brand.headerOrganization))
+    .replaceAll('{{BRAND_WEBSITE}}', escapeTemplateText(brand.website))
+    .replaceAll('{{BRAND_EMAIL}}', escapeTemplateText(brand.email))
+    .replaceAll('{{BRAND_AUTHORITY}}', escapeTemplateText(brand.poc))
+    .replaceAll('{{BRAND_COPYRIGHT}}', escapeTemplateText(brand.copyright))
+    .replaceAll('{{BRAND_FRAMEWORK}}', escapeTemplateText(CEM_BRANDING.framework))
+    .replaceAll('{{OPERATING_AUTHORITY_LINE}}', escapeTemplateText(brand.operatingAuthorityLine))
+    .replaceAll('{{OPERATING_AUTHORITY_BANNER}}', authorityBannerHtml);
 
   for (const [key, value] of Object.entries(textSlots)) {
     output = output.replaceAll(`{{${key}}}`, escapeTemplateText(value));
@@ -55,6 +67,9 @@ export function populateLockedTemplate(
   for (const [key, fragment] of Object.entries(trustedFragments)) {
     output = output.replaceAll(`{{${key}}}`, fragment);
   }
+
+  // Strip any unpopulated placeholder tokens so literal {{TOKEN}} never appears in output
+  output = output.replace(/\(\{\{[A-Z0-9_]+\}\}\)/g, '').replace(/\{\{[A-Z0-9_]+\}\}/g, '');
 
   return output;
 }

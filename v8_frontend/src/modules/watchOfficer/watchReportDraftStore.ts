@@ -11,13 +11,61 @@ function getStorageKey(exerciseFlag: 0 | 1): string {
   return exerciseFlag === 1 ? STORAGE_KEY_EXERCISE : STORAGE_KEY_LIVE;
 }
 
+const INLINE_URL_PATTERN = /\(?\s*(https?:\/\/[^\s)]+)\s*\)?/gi;
+
+export function isSafeHttpUrl(url: string | undefined): url is string {
+  if (!url) return false;
+  return /^https?:\/\/[^\s]+$/i.test(url.trim());
+}
+
+/**
+ * Extracts any inline http(s) URL from report entry text into structured link metadata
+ * so long raw URLs never clutter entry rows.
+ */
+export function splitEntryTextAndUrl(
+  rawText: string,
+  explicitUrl?: string
+): { cleanText: string; url?: string } {
+  let extractedUrl: string | undefined = isSafeHttpUrl(explicitUrl) ? explicitUrl.trim() : undefined;
+
+  const stripped = rawText
+    .replace(INLINE_URL_PATTERN, (_match, captured: string) => {
+      const cleaned = captured.replace(/[.,;]+$/, '');
+      if (!extractedUrl && isSafeHttpUrl(cleaned)) {
+        extractedUrl = cleaned;
+      }
+      return '';
+    })
+    .replace(/\[\s*source\s+link\s*\]/gi, '')
+    .replace(/\(\s*\)/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+([.,;:])/g, '$1')
+    .trim();
+
+  return {
+    cleanText: stripped || rawText.trim(),
+    url: extractedUrl,
+  };
+}
+
+function normalizeWatchReportEntry(entry: WatchReportEntry): WatchReportEntry {
+  const { cleanText, url } = splitEntryTextAndUrl(entry.text, entry.url);
+  return {
+    ...entry,
+    text: cleanText,
+    url,
+  };
+}
+
 export function getWatchReportDraftEntries(exerciseFlag: 0 | 1): WatchReportEntry[] {
   if (typeof window === 'undefined') return [];
   try {
     const raw = window.localStorage.getItem(getStorageKey(exerciseFlag));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as WatchReportEntry[]) : [];
+    return Array.isArray(parsed)
+      ? (parsed as WatchReportEntry[]).map(normalizeWatchReportEntry)
+      : [];
   } catch {
     return [];
   }
@@ -41,7 +89,8 @@ export function addWatchReportDraftEntry(
   if (current.some((e) => e.id === entry.id)) {
     return current;
   }
-  const next = [entry, ...current];
+  const normalized = normalizeWatchReportEntry(entry);
+  const next = [normalized, ...current];
   saveWatchReportDraftEntries(exerciseFlag, next);
   return next;
 }
@@ -52,7 +101,7 @@ export function addWatchReportDraftEntries(
 ): number {
   const current = getWatchReportDraftEntries(exerciseFlag);
   const existingIds = new Set(current.map((e) => e.id));
-  const unique = additions.filter((a) => !existingIds.has(a.id));
+  const unique = additions.filter((a) => !existingIds.has(a.id)).map(normalizeWatchReportEntry);
   if (unique.length === 0) return 0;
   saveWatchReportDraftEntries(exerciseFlag, [...unique, ...current]);
   return unique.length;
@@ -60,6 +109,27 @@ export function addWatchReportDraftEntries(
 
 export function removeWatchReportDraftEntry(exerciseFlag: 0 | 1, id: string): WatchReportEntry[] {
   const next = getWatchReportDraftEntries(exerciseFlag).filter((e) => e.id !== id);
+  saveWatchReportDraftEntries(exerciseFlag, next);
+  return next;
+}
+
+export function updateWatchReportDraftEntry(
+  exerciseFlag: 0 | 1,
+  id: string,
+  patch: { text: string; source?: string; url?: string }
+): WatchReportEntry[] {
+  const trimmedText = patch.text.trim();
+  if (!trimmedText) return getWatchReportDraftEntries(exerciseFlag);
+  const next = getWatchReportDraftEntries(exerciseFlag).map((entry) => {
+    if (entry.id !== id) return entry;
+    const { cleanText, url: extractedUrl } = splitEntryTextAndUrl(trimmedText, patch.url);
+    return {
+      ...entry,
+      text: cleanText,
+      source: patch.source !== undefined ? patch.source.trim() || entry.source : entry.source,
+      url: extractedUrl ?? entry.url,
+    };
+  });
   saveWatchReportDraftEntries(exerciseFlag, next);
   return next;
 }
@@ -108,14 +178,19 @@ export function addHazardToWatchCenterReport(params: {
     params.incidentId ||
     (exerciseFlag === 1 ? DEFAULT_EXERCISE_INCIDENT_ID : DEFAULT_LIVE_INCIDENT_ID);
   const timestamp = hazard.timestamp || new Date().toISOString();
-  const entryText = `${hazard.title} — ${hazard.summary}${hazard.url ? ` (${hazard.url})` : ''}`;
+  const { cleanText: cleanSummary, url: extractedUrl } = splitEntryTextAndUrl(
+    hazard.summary,
+    hazard.url
+  );
+  const entryText = `${hazard.title} — ${cleanSummary}`;
+  const entryUrl = extractedUrl;
 
   const createdLog = localLedger.appendIncidentLog({
     tenant_id: localLedger.getTenantId(),
     incident_id: incidentId,
     is_exercise: exerciseFlag,
     entry_timestamp: timestamp,
-    summary: `[${hazard.source}] ${entryText}`,
+    summary: `[${hazard.source}] ${entryText}${entryUrl ? ` (${entryUrl})` : ''}`,
     source_attribution: `${hazard.source} (Added by ${actorId})`,
     source_type: 'Human-Verified',
     verification_status: 'VERIFIED',
@@ -134,6 +209,7 @@ export function addHazardToWatchCenterReport(params: {
     source: hazard.source,
     timestamp,
     verified: true,
+    url: entryUrl,
   });
 
   localLedger.appendAudit({

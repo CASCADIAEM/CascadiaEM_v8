@@ -6,7 +6,7 @@
   <style>
     @page {
       size: letter portrait;
-      margin: 0.55in;
+      margin: 0.7in 0.65in;
     }
     * { box-sizing: border-box; }
     body {
@@ -40,45 +40,61 @@
       border-radius: 8px;
       padding: 14px 16px;
       margin-bottom: 16px;
+      overflow: visible;
     }
     .header-top {
       display: flex;
       align-items: center;
       gap: 14px;
       border-bottom: 1.5px solid #64748b;
-      padding-bottom: 10px;
+      padding: 4px 0 10px 0;
       margin-bottom: 10px;
+      overflow: visible;
+    }
+    .header-top > div:last-child {
+      min-width: 0;
+      flex: 1;
+      overflow: visible;
     }
     .seal-frame {
-      width: 58px;
-      height: 58px;
-      border-radius: 8px;
-      background: #ffffff;
-      border: 2px solid #1e293b;
+      width: 76px;
+      height: 76px;
+      min-width: 76px;
+      min-height: 76px;
+      background: transparent;
+      border: none;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 4px;
+      padding: 6px;
+      overflow: visible;
       flex-shrink: 0;
     }
     .seal-frame img {
-      max-width: 100%;
-      max-height: 100%;
+      display: block;
+      width: 60px;
+      height: 60px;
+      max-width: 60px;
+      max-height: 60px;
       object-fit: contain;
     }
     .org-kicker {
       color: #78350f;
-      font-size: 9pt;
+      font-size: 9.5pt;
       font-weight: 800;
       letter-spacing: 0.04em;
       text-transform: uppercase;
       margin: 0 0 2px 0;
     }
     h1 {
-      font-size: 16pt;
+      font-size: clamp(11pt, 2vw, 14.5pt);
+      line-height: 1.25;
       margin: 0;
       color: #0f172a;
       font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     /* Ink-saving 20% gray section headers with crisp dark bold text */
     h2 {
@@ -191,6 +207,7 @@
     }
     @media print {
       body { padding: 0; background: #ffffff; }
+      h1 { font-size: 13pt; white-space: nowrap; }
     }
   </style>
 </head>
@@ -202,7 +219,7 @@
         <img src="{{AGENCY_SEAL_PATH}}" alt="Cascadia Emergency Management, LLC Seal" onerror="this.style.display='none'" />
       </div>
       <div>
-        <div class="org-kicker">{{BRAND_ORG}} · {{BRAND_FRAMEWORK}}</div>
+        <div class="org-kicker">{{BRAND_ORG}}</div>
         <h1>Executive Situation Report</h1>
       </div>
     </div>
@@ -263,8 +280,8 @@
   </main>
 
   <footer class="doc-footer" data-locked-slot="cem-footer">
-    <div><span class="footer-org">{{BRAND_ORG}}</span> ({{BRAND_WEBSITE}} | {{BRAND_EMAIL}}) · Principal Authority: <strong>{{BRAND_AUTHORITY}}</strong></div>
-    <div>{{BRAND_COPYRIGHT}} · {{BRAND_FRAMEWORK}}</div>
+    <div><span class="footer-org">{{BRAND_ORG}}</span> ({{BRAND_WEBSITE}} | {{BRAND_EMAIL}}) · POC: <strong>{{BRAND_AUTHORITY}}</strong></div>
+    <div>{{BRAND_COPYRIGHT}}</div>
   </footer>
 </body>
 </html>

@@ -52,7 +52,7 @@ export function createInitialSeedSnapshot(): Wave1DatabaseSnapshot {
         tenant_id: DEFAULT_TENANT_ID,
         is_exercise: 0,
         incident_number: `CEM-${fiscalYear}-0001`,
-        name: 'Cascadia Watch Center — Steady State Monitoring',
+        name: 'Cascadia Watch Center',
         phase: 'STEADY_STATE',
         status: 'MONITORING',
         nims_type: 'Type 5',

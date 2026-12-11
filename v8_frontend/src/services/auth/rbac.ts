@@ -207,6 +207,26 @@ export function getModuleAccess(role: IcsRole, moduleId: string): {
   return { level: 'READ_ONLY', reason: rule.restrictedReason };
 }
 
+export function resolveOperatorDisplayName(session: Pick<OperatorSession, 'displayName' | 'actorId'>): string {
+  const rawName = (session.displayName || '').trim();
+  const rawActor = (session.actorId || '').trim().toLowerCase();
+
+  // Expand single-first-name or default admin session to full operator name
+  if (
+    rawName.toLowerCase() === 'michael' ||
+    rawName.toLowerCase() === 'duty eoc administrator' ||
+    (!rawName &&
+      (rawActor.includes('michael') ||
+        rawActor === 'admin@cascadia-em.local' ||
+        rawActor === 'admin@cascadia-em.com' ||
+        rawActor === 'watchcenter@cascadia-em.com'))
+  ) {
+    return 'Michael Fearnehough';
+  }
+
+  return rawName || session.actorId.trim() || 'Michael Fearnehough';
+}
+
 export function getActiveOperatorSession(): OperatorSession {
   if (typeof window !== 'undefined') {
     try {
@@ -220,7 +240,7 @@ export function getActiveOperatorSession(): OperatorSession {
   }
   return {
     actorId: 'admin@cascadia-em.local',
-    displayName: 'Duty EOC Administrator',
+    displayName: 'Michael Fearnehough',
     role: 'ADMIN',
     authMethod: 'OIDC_SSO',
     authenticatedAt: new Date().toISOString(),
