@@ -152,8 +152,26 @@ export const SettingsWorkspaceGoogleSection: React.FC = () => {
             />
           </div>
           <p className="text-xs text-slate-300">
-            Filter used when the Watch Officer manually clicks Sync Workspace Signals. Keeps queries small and avoids background cloud polling.
+            Filter used when the Watch Officer syncs Gmail signals on demand across monitored mailboxes (zero cloud background polling).
           </p>
+          <div>
+            <label htmlFor="gws-gmail-mailboxes" className="block text-xs font-bold text-slate-200 mb-1">
+              Monitored Gmail Mailboxes (comma-separated)
+            </label>
+            <input
+              id="gws-gmail-mailboxes"
+              value={(config.gmailMailboxes || []).join(', ')}
+              onChange={(e) =>
+                updateConfig({
+                  gmailMailboxes: e.target.value
+                    .split(',')
+                    .map((s) => s.trim())
+                    .filter(Boolean),
+                })
+              }
+              className="eoc-input text-xs"
+            />
+          </div>
           <div>
             <label htmlFor="gws-gmail-filter" className="block text-xs font-bold text-slate-200 mb-1">
               Gmail Search Filter
@@ -165,6 +183,15 @@ export const SettingsWorkspaceGoogleSection: React.FC = () => {
               className="eoc-input text-xs"
             />
           </div>
+          <label className="flex items-start gap-2 text-xs font-bold text-slate-200 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={config.gmailIncludeAllMail}
+              onChange={(e) => updateConfig({ gmailIncludeAllMail: e.target.checked })}
+              className="mt-0.5 h-4 w-4 accent-[#FBBF24]"
+            />
+            <span>Include All Mail &amp; Non-Primary categories (Updates, Labels, Archive)</span>
+          </label>
           <div>
             <label htmlFor="gws-gmail-limit" className="block text-xs font-bold text-slate-200 mb-1">
               Max Messages Per Sync (1–50 Cap)

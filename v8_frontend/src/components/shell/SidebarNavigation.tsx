@@ -138,7 +138,7 @@ export const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
           <Menu size={20} aria-hidden="true" />
         </button>
 
-        <div className="flex-1 flex flex-col items-center space-y-2 overflow-y-auto custom-scroll w-full px-2">
+        <div className="flex-1 flex flex-col items-center space-y-2 overflow-y-auto overflow-x-hidden custom-scroll w-full px-2">
           {activeRegistry.map((module) => {
             const isCurrent = !isSettingsOpen && activeModuleId === module.id;
             return (
@@ -160,19 +160,22 @@ export const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          aria-label="Open Master Settings"
-          title="Master Settings"
-          className={`mt-2 h-11 w-11 shrink-0 flex items-center justify-center rounded-xl border transition-all cursor-pointer ${
-            isSettingsOpen
-              ? 'bg-[#FBBF24] border-[#F59E0B] text-[#05070a]'
-              : 'bg-[#0b0f19] border-[#243454] text-slate-300 hover:text-[#FBBF24]'
-          }`}
-        >
-          <Settings size={19} aria-hidden="true" />
-        </button>
+        {!sidebarOpen && (
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            aria-pressed={isSettingsOpen}
+            aria-label="Open Master Settings"
+            title="Master Settings"
+            className={`mt-2 h-11 w-11 shrink-0 flex items-center justify-center rounded-xl border transition-all cursor-pointer ${
+              isSettingsOpen
+                ? 'bg-[#FBBF24] border-[#F59E0B] text-[#05070a]'
+                : 'bg-[#0b0f19] border-[#243454] text-slate-300 hover:text-[#FBBF24]'
+            }`}
+          >
+            <Settings size={19} aria-hidden="true" />
+          </button>
+        )}
       </aside>
 
       {/* Collapsible Folder Tree Drawer */}
@@ -218,6 +221,7 @@ export const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
               <button
                 type="button"
                 onClick={onOpenSettings}
+                aria-pressed={isSettingsOpen}
                 className={isSettingsOpen ? 'eoc-button-primary adaptive-control w-full text-sm' : 'eoc-button adaptive-control w-full text-sm'}
               >
                 <Settings size={16} aria-hidden="true" />

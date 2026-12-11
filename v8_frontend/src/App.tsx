@@ -326,8 +326,8 @@ const App: React.FC = () => {
   const activeAccess = activeModule ? getModuleAccess(operatorSession.role, activeModule.id) : null;
 
   return (
-    <div className="flex h-[100dvh] bg-[#0B1120] overflow-hidden text-[#f8fafc] font-sans selection:bg-[#FBBF24] selection:text-[#05070a]">
-      <div className="flex-1 flex flex-col h-[100dvh] overflow-hidden min-w-0">
+    <div className="flex h-[100dvh] print:h-auto bg-[#0B1120] overflow-hidden print:overflow-visible text-[#f8fafc] font-sans selection:bg-[#FBBF24] selection:text-[#05070a]">
+      <div className="flex-1 flex flex-col h-[100dvh] print:h-auto overflow-hidden print:overflow-visible min-w-0">
         <OperationModeBanner
           actorId={operatorSession.actorId}
           operatorName={resolvedOperatorName}
@@ -357,7 +357,7 @@ const App: React.FC = () => {
           />
         )}
 
-        <div className="flex-1 flex overflow-hidden">
+        <div className="flex-1 min-h-0 flex overflow-hidden print:overflow-visible">
           <SidebarNavigation
             sidebarOpen={sidebarOpen}
             setSidebarOpen={setSidebarOpen}
@@ -372,11 +372,11 @@ const App: React.FC = () => {
             onOpenSettings={() => setIsSettingsOpen(true)}
           />
 
-          <div className="flex-1 min-w-0 flex flex-col overflow-hidden bg-[#0B1120]">
+          <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-y-auto print:overflow-visible bg-[#0B1120] custom-scroll">
             <main
               id="main-workspace"
               tabIndex={-1}
-              className="flex-1 min-w-0 overflow-y-auto bg-[#0B1120] p-4 sm:p-6 custom-scroll"
+              className="grow shrink-0 min-w-0 bg-[#0B1120] p-4 sm:p-6"
             >
               {isSettingsOpen ? (
                 <MasterSettingsView

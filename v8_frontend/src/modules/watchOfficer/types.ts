@@ -11,6 +11,7 @@ export type HazardSource =
   | 'GMAIL_INTAKE'
   | 'GOOGLE_CHAT'
   | 'CALENDAR_MEET'
+  | 'SOCIAL_LEAD'
   | 'MANUAL_WATCH';
 
 export interface HazardSignal {
@@ -23,6 +24,7 @@ export interface HazardSignal {
   region: string;
   url?: string;
   sourceUrl?: string;
+  usgsUrl?: string | null;
   pagerUrl?: string | null;
   tsunamiUrl?: string | null;
   magnitude?: number;
@@ -34,7 +36,26 @@ export interface HazardSignal {
   tsunamiFlag?: boolean;
   updatedAt?: string;
   verified?: boolean;
-  detectedAgency?: 'USGS' | 'NWS/NOAA' | 'PDC' | 'CISA' | 'FIELD_EMAIL' | 'OTHER';
+  isAuthoritativeOfficial?: boolean;
+  officialSourceBadge?: string;
+  verificationBadge?: string;
+  confirmedBySource?: string;
+  sourceLabel?: string;
+  mailbox?: string;
+  deliveredMailboxes?: string[];
+  inboxCategory?: string;
+  externalMessageId?: string;
+  detectedAgency?:
+    | 'USGS'
+    | 'NWS/NOAA'
+    | 'PDC'
+    | 'WA_EMD_EVERBRIDGE'
+    | 'KING_COUNTY_ALERTSENSE'
+    | 'CISA'
+    | 'FIELD_EMAIL'
+    | 'SOCIAL_FACEBOOK'
+    | 'SOCIAL_OTHER'
+    | 'OTHER';
   extractedLocation?: string;
 }
 

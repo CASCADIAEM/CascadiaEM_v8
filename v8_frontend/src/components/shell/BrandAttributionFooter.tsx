@@ -11,7 +11,7 @@ export const BrandAttributionFooter: React.FC<BrandAttributionFooterProps> = ({ 
   return (
     <footer
       aria-label="Organization Attribution and Copyright"
-      className={`bg-[#0b0f19] border-t border-[#F59E0B]/30 text-slate-300 ${
+      className={`shrink-0 bg-[#0b0f19] border-t border-[#F59E0B]/30 text-slate-300 ${
         compact ? 'px-4 py-2 text-xs' : 'px-5 py-3 text-xs'
       }`}
     >

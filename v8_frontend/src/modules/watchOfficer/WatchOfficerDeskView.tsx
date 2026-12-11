@@ -46,7 +46,9 @@ export const WatchOfficerDeskView: React.FC = () => {
     const isVerified =
       signal.verified !== undefined
         ? signal.verified
-        : signal.source !== 'MANUAL_WATCH' && signal.source !== 'GMAIL_INTAKE';
+        : signal.source !== 'MANUAL_WATCH' &&
+          signal.source !== 'GMAIL_INTAKE' &&
+          signal.source !== 'SOCIAL_LEAD';
     localLedger.appendIncidentLog({
       tenant_id: localLedger.getTenantId(),
       incident_id: incidentId,
@@ -75,7 +77,9 @@ export const WatchOfficerDeskView: React.FC = () => {
     const isVerified =
       signal.verified !== undefined
         ? signal.verified
-        : signal.source !== 'MANUAL_WATCH' && signal.source !== 'GMAIL_INTAKE';
+        : signal.source !== 'MANUAL_WATCH' &&
+          signal.source !== 'GMAIL_INTAKE' &&
+          signal.source !== 'SOCIAL_LEAD';
     addWatchReportDraftEntry(exerciseFlag, {
       id: signal.id,
       text: `${signal.title} — ${signal.summary}`,

@@ -1,14 +1,27 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildSeniorLeadershipBriefing,
+  buildSocialLeadSignal,
   parseCalendarMeetSignalDraft,
   parseGmailSignalDraft,
   parseGoogleChatSignalDraft,
 } from '../modules/escalation/workspacePayloads';
+import {
+  applySignalsToJurisdictionEocState,
+  createDefaultJurisdictionEocState,
+} from '../modules/watchOfficer/jurisdictionEocStatusStore';
+import {
+  DEFAULT_TRIAGE_SETTINGS,
+  evaluateSignalTriage,
+  mergeSignalsInPlace,
+} from '../modules/watchOfficer/signalTriageEngine';
 import { DEFAULT_PACE_COMMS, type ErtBriefingPacket } from '../modules/escalation/types';
 import {
+  buildEffectiveGmailQuery,
   buildLockedGoogleDocCopyWorkflow,
   dispatchGoogleWorkspaceAction,
+  fetchGmailSignalsOnDemand,
+  normalizeRawGmailBridgeMessage,
 } from '../services/googleWorkspace/workspaceConnectorClient';
 import { DEFAULT_GOOGLE_WORKSPACE_CONFIG } from '../services/googleWorkspace/workspaceConfigStore';
 
@@ -162,5 +175,314 @@ describe('Google Workspace Signal Triage, Senior Briefing & Locked Google Docs W
     });
     expect(res.deliveredLive).toBe(false);
     expect(res.message).toContain('Human-in-the-loop review and sign-off is required');
+  });
+
+  it('normalizes PDC DisasterAWARE, WA EMD / Everbridge, King County / AlertSense, and USGS ENS Gmail alerts with in-place deduplication', () => {
+    const usgsInitial = parseGmailSignalDraft(
+      'USGS ENS: M3.4 Earthquake — 4 km W of Edmonds, WA',
+      'ens@usgs.gov',
+      'Depth: 7.2 km at 47.810°N, 122.410°W. PAGER: GREEN. Event page: https://earthquake.usgs.gov/earthquakes/eventpage/uw62041234',
+      { corroborated: true, location: 'Edmonds, WA' }
+    );
+    expect(usgsInitial.detectedAgency).toBe('USGS');
+    expect(usgsInitial.sourceLabel).toBe('Gmail · USGS ENS');
+    expect(usgsInitial.magnitude).toBe(3.4);
+    expect(usgsInitial.depthKm).toBe(7.2);
+    expect(usgsInitial.pagerAlert).toBe('green');
+    expect(usgsInitial.usgsUrl).toBe(
+      'https://earthquake.usgs.gov/earthquakes/eventpage/uw62041234'
+    );
+    expect(usgsInitial.pagerUrl).toBe(
+      'https://earthquake.usgs.gov/earthquakes/eventpage/uw62041234/pager'
+    );
+
+    const usgsRevised = parseGmailSignalDraft(
+      'UPDATE: USGS ENS M4.1 Earthquake — 4 km W of Edmonds, WA',
+      'ens@usgs.gov',
+      'Revised magnitude M4.1, Depth: 6.8 km, PAGER: YELLOW. Tsunami Information Statement issued. https://earthquake.usgs.gov/earthquakes/eventpage/uw62041234',
+      { corroborated: true, location: 'Edmonds, WA' }
+    );
+    expect(usgsRevised.id).toBe(usgsInitial.id);
+    const merged = mergeSignalsInPlace([usgsInitial], [usgsRevised]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].magnitude).toBe(4.1);
+    expect(merged[0].pagerAlert).toBe('yellow');
+    expect(merged[0].tsunamiFlag).toBe(true);
+    expect(merged[0].tsunamiUrl).toBe('https://www.tsunami.gov/');
+
+    const waEmd = parseGmailSignalDraft(
+      'WA EMD Everbridge: Regional Coastal Flood Advisory',
+      'noreply@everbridge.net',
+      'WA SEOC Watch Desk notification for Puget Sound shoreline. https://mil.wa.gov/alerts/123',
+      { corroborated: true, location: 'Puget Sound, WA' }
+    );
+    expect(waEmd.detectedAgency).toBe('WA_EMD_EVERBRIDGE');
+    expect(waEmd.sourceLabel).toBe('Gmail · WA EMD / Everbridge');
+    expect(waEmd.sourceUrl).toBe('https://mil.wa.gov/alerts/123');
+
+    const kingCounty = parseGmailSignalDraft(
+      'ALERT King County — Roadway Washout Advisory',
+      'alerts@alertsense.com',
+      'King County OEM advises alternate routes near SR-202.',
+      { corroborated: true, location: 'King County, WA' }
+    );
+    expect(kingCounty.detectedAgency).toBe('KING_COUNTY_ALERTSENSE');
+    expect(kingCounty.sourceLabel).toBe('Gmail · King County / AlertSense');
+  });
+
+  it('captures small felt earthquakes from Facebook as UNVERIFIED · SOCIAL / FACEBOOK without mislabeling as confirmed official alerts', () => {
+    const fbLead = buildSocialLeadSignal({
+      platform: 'FACEBOOK',
+      headline: 'Small Felt Earthquake — Edmonds Bowl',
+      location: 'Edmonds, WA (98026)',
+      details: 'Multiple residents on Edmonds Facebook group report a brief jolt; checking PNSN/USGS.',
+      estimatedMagnitude: 1.9,
+      postUrl: 'https://www.facebook.com/groups/edmonds/posts/12345',
+    });
+
+    expect(fbLead.source).toBe('SOCIAL_LEAD');
+    expect(fbLead.verified).toBe(false);
+    expect(fbLead.verificationBadge).toBe('UNVERIFIED · SOCIAL / FACEBOOK');
+    expect(fbLead.sourceLabel).toBe('Social / Facebook');
+    expect(fbLead.sourceUrl).toBe('https://www.facebook.com/groups/edmonds/posts/12345');
+
+    const evaluated = evaluateSignalTriage(fbLead, DEFAULT_TRIAGE_SETTINGS);
+    expect(evaluated.isFilteredLowPriority).toBe(false);
+    expect(evaluated.isImmediateLifeSafety).toBe(false);
+    expect(evaluated.tier).not.toBe('RED');
+    expect(evaluated.flags.some((f) => f.code === 'UNVERIFIED_SOCIAL_LEAD')).toBe(true);
+  });
+
+  it('monitors Cascadia mailboxes across All Mail / non-Primary categories and never hides polygon-free email alerts', () => {
+    expect(DEFAULT_GOOGLE_WORKSPACE_CONFIG.gmailMailboxes).toEqual([
+      'watchcenter@cascadia-em.com',
+      'administrator@cascadia-em.com',
+      'michael.fearnehough@cascadia-em.com',
+    ]);
+    expect(DEFAULT_GOOGLE_WORKSPACE_CONFIG.gmailIncludeAllMail).toBe(true);
+
+    const query = buildEffectiveGmailQuery({
+      ...DEFAULT_GOOGLE_WORKSPACE_CONFIG,
+      gmailFilterQuery: 'from:pdc.org OR from:everbridge.net',
+      gmailIncludeAllMail: true,
+    });
+    expect(query).toContain('in:anywhere');
+
+    const nonPrimaryPdc = parseGmailSignalDraft(
+      'PDC DisasterAWARE Alert — Regional Coastal Wind & Utility Risk (M3.2 tremor noted)',
+      'notify@pdc.org',
+      'Alert delivered outside Primary inbox without polygon attachment.',
+      {
+        corroborated: true,
+        mailbox: 'administrator@cascadia-em.com',
+        inboxCategory: 'Updates',
+        messageId: 'gmail-non-primary-99',
+      }
+    );
+    expect(nonPrimaryPdc.source).toBe('GMAIL_INTAKE');
+    expect(nonPrimaryPdc.mailbox).toBe('administrator@cascadia-em.com');
+    expect(nonPrimaryPdc.inboxCategory).toBe('Updates');
+
+    const triaged = evaluateSignalTriage(nonPrimaryPdc, DEFAULT_TRIAGE_SETTINGS);
+    expect(triaged.isFilteredLowPriority).toBe(false);
+  });
+
+  it('recognizes nws.seattle@noaa.gov and noreply@everbridge.net as authoritative official sources, strips raw URLs, triggers SEOC AWC phone outage updates, and deduplicates across 3 Cascadia mailboxes', () => {
+    // 1. NWS Seattle weather/hazard briefing with inline URL stripped from body
+    const nwsBriefing = parseGmailSignalDraft(
+      'NWS Seattle Weather Briefing — Atmospheric River & Flood / Landslide Risk',
+      'nws.seattle@noaa.gov',
+      'Heavy rain and high winds expected across King County and Snohomish County. Full briefing: https://www.weather.gov/sew/briefing',
+      {
+        timestampIso: '2026-12-10T18:30:00Z',
+        mailbox: 'watchcenter@cascadia-em.com',
+        messageId: 'msg-watch-001',
+      }
+    );
+    expect(nwsBriefing.isAuthoritativeOfficial).toBe(true);
+    expect(nwsBriefing.verified).toBe(true);
+    expect(nwsBriefing.officialSourceBadge).toBe('OFFICIAL · NWS SEATTLE');
+    expect(nwsBriefing.summary).not.toContain('https://www.weather.gov');
+    expect(nwsBriefing.sourceUrl).toBe('https://www.weather.gov/sew/briefing');
+
+    const nwsEvaluated = evaluateSignalTriage(nwsBriefing, DEFAULT_TRIAGE_SETTINGS);
+    expect(nwsEvaluated.tier).toBe('ORANGE');
+    expect(nwsEvaluated.flags.some((f) => f.code === 'OFFICIAL_AUTHORITATIVE_SOURCE')).toBe(true);
+
+    // 2. Everbridge KCOEM Duty Officer + 3-mailbox cross-address deduplication
+    const kcoemCopy1 = parseGmailSignalDraft(
+      'KCOEM Duty Officer — Wind Advisory & Coastal Flood Watch',
+      'KCOEM Duty Officer <noreply@everbridge.net>',
+      'King County OEM monitoring wind gusts to 50 mph. Details: https://kingcounty.gov/emergency',
+      {
+        timestampIso: '2026-12-10T19:00:00Z',
+        mailbox: 'watchcenter@cascadia-em.com',
+        messageId: 'gmail-copy-watch',
+      }
+    );
+    const kcoemCopy2 = parseGmailSignalDraft(
+      'KCOEM Duty Officer — Wind Advisory & Coastal Flood Watch',
+      'KCOEM Duty Officer <noreply@everbridge.net>',
+      'King County OEM monitoring wind gusts to 50 mph. Details: https://kingcounty.gov/emergency',
+      {
+        timestampIso: '2026-12-10T19:00:05Z',
+        mailbox: 'administrator@cascadia-em.com',
+        messageId: 'gmail-copy-admin',
+      }
+    );
+    const kcoemCopy3 = parseGmailSignalDraft(
+      'KCOEM Duty Officer — Wind Advisory & Coastal Flood Watch',
+      'KCOEM Duty Officer <noreply@everbridge.net>',
+      'King County OEM monitoring wind gusts to 50 mph. Details: https://kingcounty.gov/emergency',
+      {
+        timestampIso: '2026-12-10T19:00:10Z',
+        mailbox: 'michael.fearnehough@cascadia-em.com',
+        messageId: 'gmail-copy-chief',
+      }
+    );
+
+    expect(kcoemCopy1.isAuthoritativeOfficial).toBe(true);
+    expect(kcoemCopy1.officialSourceBadge).toBe('OFFICIAL · KCOEM / EVERBRIDGE');
+    expect(kcoemCopy1.summary).not.toContain('https://kingcounty.gov');
+
+    const dedupedAcrossInboxes = mergeSignalsInPlace([], [kcoemCopy1, kcoemCopy2, kcoemCopy3]);
+    expect(dedupedAcrossInboxes).toHaveLength(1);
+    expect(dedupedAcrossInboxes[0].deliveredMailboxes).toEqual([
+      'watchcenter@cascadia-em.com',
+      'administrator@cascadia-em.com',
+      'michael.fearnehough@cascadia-em.com',
+    ]);
+
+    // 3. Everbridge WA EMD Alert & Warning Center phone outage triggers SEOC AWC + SEOC status update
+    const awcPhoneOutage = parseGmailSignalDraft(
+      'WA EMD Alert & Warning Center — Phone Outage / Alternate Numbers',
+      'Washington Emergency Management Division <noreply@everbridge.net>',
+      'SEOC Alert & Warning Center primary phone lines are experiencing a phone outage. Use alternate phone numbers until service restoration.',
+      {
+        timestampIso: '2026-12-10T19:15:00Z',
+        mailbox: 'watchcenter@cascadia-em.com',
+      }
+    );
+    expect(awcPhoneOutage.isAuthoritativeOfficial).toBe(true);
+    expect(awcPhoneOutage.officialSourceBadge).toBe('OFFICIAL · WA EMD / EVERBRIDGE');
+
+    const awcEval = evaluateSignalTriage(awcPhoneOutage, DEFAULT_TRIAGE_SETTINGS);
+    expect(awcEval.tier).toBe('RED');
+    expect(awcEval.flags.some((f) => f.code === 'SEOC_AWC_ALERT')).toBe(true);
+
+    const { state: eocAfterAwc } = applySignalsToJurisdictionEocState(
+      [awcPhoneOutage],
+      createDefaultJurisdictionEocState()
+    );
+    expect(eocAfterAwc.seocAwc.condition).toBe('OUTAGE');
+    expect(eocAfterAwc.jurisdictions.SEOC.status).toBe('MONITORING');
+    expect(eocAfterAwc.jurisdictions.SEOC.note).toContain('SEOC Alert & Warning Center');
+  });
+
+  it('connects to live local Gmail bridge with fallback discovery, normalizes Gmail API payloads, and recognizes info@pdc.org and ens@ens.usgs.gov', async () => {
+    const gmailApiStyle = normalizeRawGmailBridgeMessage({
+      id: '193a12bc',
+      threadId: 'thr-pdc-001',
+      internalDate: String(Date.parse('2026-12-10T19:20:00Z')),
+      snippet: 'PDC DisasterAWARE Tsunami / Storm advisory for WA coast.',
+      payload: {
+        headers: [
+          { name: 'From', value: 'PDC DisasterAWARE <info@pdc.org>' },
+          {
+            name: 'To',
+            value: 'administrator@cascadia-em.com, watchcenter@cascadia-em.com',
+          },
+          { name: 'Subject', value: 'PDC Advisory — Pacific Northwest Coastal Storm' },
+        ],
+      },
+    });
+    expect(gmailApiStyle).not.toBeNull();
+    expect(gmailApiStyle?.deliveredMailboxes).toEqual([
+      'administrator@cascadia-em.com',
+      'watchcenter@cascadia-em.com',
+    ]);
+
+    const pdcSignal = parseGmailSignalDraft(
+      gmailApiStyle!.subject,
+      gmailApiStyle!.sender,
+      gmailApiStyle!.body,
+      {
+        timestampIso: gmailApiStyle!.receivedAt,
+        threadId: gmailApiStyle!.threadId,
+        deliveredMailboxes: gmailApiStyle!.deliveredMailboxes,
+      }
+    );
+    expect(pdcSignal.detectedAgency).toBe('PDC');
+    expect(pdcSignal.isAuthoritativeOfficial).toBe(true);
+    expect(pdcSignal.officialSourceBadge).toBe('OFFICIAL · PDC DISASTERAWARE');
+    expect(pdcSignal.deliveredMailboxes).toEqual([
+      'administrator@cascadia-em.com',
+      'watchcenter@cascadia-em.com',
+    ]);
+
+    const ensSignal = parseGmailSignalDraft(
+      'USGS ENS: M3.1 Earthquake — 5 km NE of Edmonds, WA',
+      'USGS ENS <ens@ens.usgs.gov>',
+      'Depth: 9.1 km. https://earthquake.usgs.gov/earthquakes/eventpage/uw62099999',
+      { timestampIso: '2026-12-10T19:25:00Z' }
+    );
+    expect(ensSignal.detectedAgency).toBe('USGS');
+    expect(ensSignal.isAuthoritativeOfficial).toBe(true);
+    expect(ensSignal.officialSourceBadge).toBe('OFFICIAL · USGS ENS');
+
+    // Verify fetchGmailSignalsOnDemand falls back from unreachable 5001 to live same-origin bridge
+    vi.stubGlobal('window', {
+      location: { origin: 'http://localhost:8080' },
+      localStorage: {
+        getItem: () => null,
+        setItem: () => undefined,
+      },
+      dispatchEvent: () => true,
+    });
+    vi.stubGlobal('CustomEvent', class {
+      type: string;
+      detail: unknown;
+      constructor(type: string, init?: { detail?: unknown }) {
+        this.type = type;
+        this.detail = init?.detail;
+      }
+    });
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.startsWith('http://127.0.0.1:5001')) {
+        throw new Error('ECONNREFUSED');
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          connected: true,
+          messages: [
+            {
+              id: 'm-live-1',
+              threadId: 'thr-nws-1',
+              from: 'nws.seattle@noaa.gov',
+              to: 'watchcenter@cascadia-em.com, administrator@cascadia-em.com',
+              subject: 'NWS Seattle Wind Advisory — Puget Sound',
+              text: 'Gusts to 48 mph expected through midnight.',
+              date: '2026-12-10T19:30:00Z',
+            },
+          ],
+        }),
+      } as unknown as Response;
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      const liveRes = await fetchGmailSignalsOnDemand(DEFAULT_GOOGLE_WORKSPACE_CONFIG);
+      expect(liveRes.connected).toBe(true);
+      expect(liveRes.bridgeUrlUsed).toBe('http://localhost:8080/api/v1/workspace');
+      expect(liveRes.messages).toHaveLength(1);
+      expect(liveRes.messages[0].sender).toBe('nws.seattle@noaa.gov');
+      expect(liveRes.messages[0].deliveredMailboxes).toEqual([
+        'watchcenter@cascadia-em.com',
+        'administrator@cascadia-em.com',
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { calculateHaversineDistanceKm } from '../GisModule/utils/gisGeoUtils';
+import { SEOC_AWC_PATTERN } from './jurisdictionEocStatusStore';
 import { evaluatePnwPriorityZoneCoords } from './pnwGeoZone';
 import type { HazardSignal } from './types';
 
@@ -18,6 +19,9 @@ export interface TriageProfileSettings {
 export interface TriageFlag {
   code:
     | 'TSUNAMI_URGENT'
+    | 'SEOC_AWC_ALERT'
+    | 'OFFICIAL_AUTHORITATIVE_SOURCE'
+    | 'EARTHQUAKE_SWARM'
     | 'PAGER_REPORT'
     | 'PNW_PRIORITY_ZONE'
     | 'SPOT_ELIGIBLE'
@@ -26,10 +30,27 @@ export interface TriageFlag {
     | 'TRIBAL_DWELLING_CHECK'
     | 'URM_STRUCTURAL_REVIEW'
     | 'IMMEDIATE_LIFE_SAFETY'
+    | 'UNVERIFIED_SOCIAL_LEAD'
     | 'LOW_PRIORITY_SUPPRESSED';
   label: string;
   detail: string;
   tone: 'red' | 'orange' | 'yellow' | 'info';
+}
+
+export interface EarthquakeSwarmCluster {
+  id: string;
+  regionLabel: string;
+  eventIds: string[];
+  eventCount: number;
+  minMag: number;
+  maxMag: number;
+  centerLat: number;
+  centerLon: number;
+  windowHours: number;
+  earliestTimestamp: string;
+  latestTimestamp: string;
+  isPnwPriorityZone: boolean;
+  summary: string;
 }
 
 export interface EvaluatedSignal {
@@ -402,12 +423,27 @@ export function mergeSignalsInPlace(
         prev.severity !== next.severity ||
         prev.summary !== next.summary;
 
+      const mergedMailboxes = Array.from(
+        new Set([
+          ...(prev.deliveredMailboxes || (prev.mailbox ? [prev.mailbox] : [])),
+          ...(next.deliveredMailboxes || (next.mailbox ? [next.mailbox] : [])),
+        ])
+      );
+
       byId.set(next.id, {
         ...prev,
         ...next,
+        usgsUrl: next.usgsUrl ?? prev.usgsUrl,
         pagerUrl: next.pagerUrl ?? prev.pagerUrl,
         tsunamiUrl: next.tsunamiUrl ?? prev.tsunamiUrl,
         sourceUrl: next.sourceUrl ?? prev.sourceUrl,
+        sourceLabel: next.sourceLabel ?? prev.sourceLabel,
+        mailbox: next.mailbox ?? prev.mailbox,
+        deliveredMailboxes: mergedMailboxes.length > 0 ? mergedMailboxes : undefined,
+        inboxCategory: next.inboxCategory ?? prev.inboxCategory,
+        isAuthoritativeOfficial: next.isAuthoritativeOfficial ?? prev.isAuthoritativeOfficial,
+        officialSourceBadge: next.officialSourceBadge ?? prev.officialSourceBadge,
+        verificationBadge: next.verificationBadge ?? prev.verificationBadge,
         updatedAt: changed ? new Date().toISOString() : prev.updatedAt,
       });
     } else {
@@ -431,12 +467,22 @@ export function dedupeSignals(signals: HazardSignal[]): HazardSignal[] {
   for (const sig of signals) {
     if (byId.has(sig.id)) {
       const prev = byId.get(sig.id)!;
+      const mergedMailboxes = Array.from(
+        new Set([
+          ...(prev.deliveredMailboxes || (prev.mailbox ? [prev.mailbox] : [])),
+          ...(sig.deliveredMailboxes || (sig.mailbox ? [sig.mailbox] : [])),
+        ])
+      );
       byId.set(sig.id, {
         ...prev,
         ...sig,
+        usgsUrl: sig.usgsUrl ?? prev.usgsUrl,
         pagerUrl: sig.pagerUrl ?? prev.pagerUrl,
         tsunamiUrl: sig.tsunamiUrl ?? prev.tsunamiUrl,
         sourceUrl: sig.sourceUrl ?? prev.sourceUrl,
+        deliveredMailboxes: mergedMailboxes.length > 0 ? mergedMailboxes : undefined,
+        isAuthoritativeOfficial: sig.isAuthoritativeOfficial ?? prev.isAuthoritativeOfficial,
+        officialSourceBadge: sig.officialSourceBadge ?? prev.officialSourceBadge,
       });
       continue;
     }
@@ -540,6 +586,7 @@ export function evaluateSignalTriage(
     (seismicRegionGroup === 'INTERNATIONAL' || OFFSHORE_OVERSEAS_PATTERN.test(combinedText));
 
   const isSuppressedOffshoreIntl =
+    signal.source !== 'GMAIL_INTAKE' &&
     isOffshoreOrInternational &&
     mag !== null &&
     mag <= 6.0 &&
@@ -548,6 +595,8 @@ export function evaluateSignalTriage(
 
   const isRoutineNonPnwNoise =
     isSeismic &&
+    signal.source !== 'SOCIAL_LEAD' &&
+    signal.source !== 'GMAIL_INTAKE' &&
     !isPnwPriorityZone &&
     mag !== null &&
     mag < 4.0 &&
@@ -750,9 +799,27 @@ export function evaluateSignalTriage(
     });
   }
 
-  // 13. Immediate life-safety condition (NEVER triggered on suppressed offshore/international <= M6.0)
+  // 13. Immediate life-safety condition (NEVER triggered on suppressed offshore/international <= M6.0
+  // or unverified social/Facebook leads prior to authoritative agency corroboration)
+  const isUnverifiedSocialLead = signal.source === 'SOCIAL_LEAD' && signal.verified !== true;
+
+  if (isUnverifiedSocialLead) {
+    if (tier === 'RED' || tier === 'ORANGE') {
+      tier = 'YELLOW';
+      tierLabel = 'UNVERIFIED SOCIAL LEAD · VERIFY WITH USGS / WA EMD';
+    }
+    flags.unshift({
+      code: 'UNVERIFIED_SOCIAL_LEAD',
+      label: signal.verificationBadge || 'UNVERIFIED · SOCIAL / FACEBOOK',
+      detail:
+        'Community/social lead is unverified. Cross-check USGS, PNSN, NWS, or WA EMD before treating as an official agency event or issuing public alerts.',
+      tone: 'yellow',
+    });
+  }
+
   const isImmediateLifeSafety =
     !isFilteredLowPriority &&
+    !isUnverifiedSocialLead &&
     (hasTsunamiMessage ||
       pagerTier === 'red' ||
       pagerTier === 'orange' ||
@@ -782,10 +849,63 @@ export function evaluateSignalTriage(
     });
   }
 
+  // 13b. SEOC Alert & Warning Center outage / phone outage / degradation / restoration prominence
+  const isSeocAwcSignal = SEOC_AWC_PATTERN.test(combinedText);
+  if (isSeocAwcSignal) {
+    const presentText = combinedText.replace(/\b(?:until|pending|awaiting)\s+[^.,;]{0,40}/gi, '');
+    const isRestored =
+      /\b(restored|back\s*online|resolved|resumed\s*normal|fully\s*operational|service\s*restoration\s*(?:complete|confirmed)|phones?\s*(?:are\s*)?restored)\b/i.test(
+        presentText
+      );
+    const isOutage =
+      /\b(outage|offline|unavailable|down|failure|inoperable|unable\s*to\s*issue|phone\s*outage|phones?\s*(?:are\s*)?(?:down|out|offline)|alternate\s*(?:phone\s*)?numbers?)\b/i.test(
+        presentText
+      );
+    if (isOutage && !isRestored) {
+      tier = 'RED';
+      tierLabel = 'CRITICAL · SEOC AWC OUTAGE';
+    } else if (!isRestored && tier !== 'RED') {
+      tier = 'ORANGE';
+      tierLabel = 'HIGH · SEOC AWC IMPACT';
+    } else if (isRestored && tier === 'NEUTRAL') {
+      tier = 'YELLOW';
+      tierLabel = 'NOTICE · SEOC AWC RESTORED';
+    }
+    flags.unshift({
+      code: 'SEOC_AWC_ALERT',
+      label: isRestored
+        ? 'SEOC ALERT & WARNING CENTER — RESTORED'
+        : isOutage
+          ? 'SEOC ALERT & WARNING CENTER — OUTAGE'
+          : 'SEOC ALERT & WARNING CENTER — IMPACT / DEGRADED',
+      detail: isRestored
+        ? 'SEOC Alert & Warning Center operations reported restored. Verify partner alerting channels.'
+        : 'SEOC Alert & Warning Center impact/outage reported. Verify alternate phone numbers/PACE comms and monitor WA EMD updates.',
+      tone: isRestored ? 'info' : isOutage ? 'red' : 'orange',
+    });
+  }
+
+  // 13c. Authoritative Official Source Trigger (NWS Seattle & Everbridge KCOEM / WA EMD)
+  if (signal.isAuthoritativeOfficial) {
+    if (tier === 'NEUTRAL') {
+      tier = 'YELLOW';
+      tierLabel = 'OFFICIAL · ADVISORY / BRIEFING';
+    }
+    flags.push({
+      code: 'OFFICIAL_AUTHORITATIVE_SOURCE',
+      label: signal.officialSourceBadge || 'AUTHORITATIVE OFFICIAL SOURCE',
+      detail:
+        'Verified official source (NWS Seattle or Everbridge WA EMD / KCOEM). Elevated in watch queue for rapid Spot/Incident Report inclusion.',
+      tone: 'info',
+    });
+  }
+
   // 14. Operational Priority Score (Flagged/Tier -> Local PNW -> Magnitude/Impact -> Flags)
   const baseTierWeight = tier === 'RED' ? 4000 : tier === 'ORANGE' ? 3000 : tier === 'YELLOW' ? 2000 : 500;
   let priorityScore = baseTierWeight;
   if (hasTsunamiMessage) priorityScore += 1200;
+  if (isSeocAwcSignal) priorityScore += 900;
+  if (signal.isAuthoritativeOfficial) priorityScore += 450;
   if (pagerTier === 'red') priorityScore += 600;
   else if (pagerTier === 'orange') priorityScore += 450;
   else if (pagerTier === 'yellow') priorityScore += 250;
@@ -887,4 +1007,154 @@ export function sortEvaluatedSignals(
     if (magDiff !== 0) return magDiff;
     return timeB - timeA;
   });
+}
+
+interface SwarmPointInput {
+  id: string;
+  lat: number;
+  lon: number;
+  mag: number;
+  timeMs: number;
+  place: string;
+  tsunamiFlag?: boolean;
+}
+
+function clusterSwarmPoints(
+  points: SwarmPointInput[],
+  options?: { radiusKm?: number; windowHours?: number; minEvents?: number }
+): EarthquakeSwarmCluster[] {
+  const radiusKm = options?.radiusKm ?? 15;
+  const windowHours = options?.windowHours ?? 24;
+  const minEvents = options?.minEvents ?? 3;
+  const windowMs = windowHours * 60 * 60 * 1000;
+
+  if (points.length < minEvents) return [];
+
+  const visited = new Set<number>();
+  const clusters: EarthquakeSwarmCluster[] = [];
+
+  for (let i = 0; i < points.length; i++) {
+    if (visited.has(i)) continue;
+    const queue = [i];
+    visited.add(i);
+    const component: SwarmPointInput[] = [];
+
+    while (queue.length > 0) {
+      const idx = queue.shift()!;
+      const cur = points[idx];
+      component.push(cur);
+
+      for (let j = 0; j < points.length; j++) {
+        if (visited.has(j)) continue;
+        const cand = points[j];
+        if (Math.abs(cur.timeMs - cand.timeMs) > windowMs) continue;
+        const dist = calculateHaversineDistanceKm(cur.lat, cur.lon, cand.lat, cand.lon);
+        if (dist <= radiusKm) {
+          visited.add(j);
+          queue.push(j);
+        }
+      }
+    }
+
+    if (component.length < minEvents) continue;
+
+    const times = component.map((p) => p.timeMs);
+    const earliestMs = Math.min(...times);
+    const latestMs = Math.max(...times);
+    const spanHours = Math.max(0.1, Number(((latestMs - earliestMs) / (60 * 60 * 1000)).toFixed(1)));
+    const mags = component.map((p) => p.mag);
+    const minMag = Math.min(...mags);
+    const maxMag = Math.max(...mags);
+    const centerLat = component.reduce((sum, p) => sum + p.lat, 0) / component.length;
+    const centerLon = component.reduce((sum, p) => sum + p.lon, 0) / component.length;
+    const pnwCheck = evaluatePnwPriorityZoneCoords(centerLat, centerLon);
+    const largestEvent = component.reduce((best, p) => (p.mag > best.mag ? p : best), component[0]);
+    const isPnwPriorityZone =
+      pnwCheck.inPnwPriorityZone || PNW_BORDER_TEXT_PATTERN.test(largestEvent.place);
+    const hasTsunamiAlert = component.some((p) => Boolean(p.tsunamiFlag));
+
+    // Suppress distant non-PNW low-magnitude swarms (<= M4.0 with no tsunami alert)
+    // so distant clusters (e.g., Adak, Alaska) do not crowd active PNW/WA monitoring.
+    if (!isPnwPriorityZone && !hasTsunamiAlert && maxMag <= 4.0) continue;
+
+    const cleanRegion = largestEvent.place || `${centerLat.toFixed(2)}°N, ${Math.abs(centerLon).toFixed(2)}°W`;
+    clusters.push({
+      id: `swarm-${centerLat.toFixed(2)}-${centerLon.toFixed(2)}-${component.length}`,
+      regionLabel: cleanRegion,
+      eventIds: component.map((p) => p.id),
+      eventCount: component.length,
+      minMag,
+      maxMag,
+      centerLat,
+      centerLon,
+      windowHours: spanHours,
+      earliestTimestamp: new Date(earliestMs).toISOString(),
+      latestTimestamp: new Date(latestMs).toISOString(),
+      isPnwPriorityZone,
+      summary: `Earthquake swarm detected near ${cleanRegion}: ${component.length} earthquakes (M${minMag.toFixed(1)}–M${maxMag.toFixed(1)}) within ${radiusKm} km over ${spanHours} hr.`,
+    });
+  }
+
+  return clusters.sort(
+    (a, b) =>
+      Number(b.isPnwPriorityZone) - Number(a.isPnwPriorityZone) ||
+      b.eventCount - a.eventCount ||
+      b.maxMag - a.maxMag
+  );
+}
+
+/**
+ * Detects clustered small earthquake swarms in time and space from normalized HazardSignals.
+ */
+export function detectEarthquakeSwarms(
+  signals: HazardSignal[],
+  options?: { radiusKm?: number; windowHours?: number; minEvents?: number }
+): EarthquakeSwarmCluster[] {
+  const points: SwarmPointInput[] = [];
+  for (const sig of signals) {
+    if (sig.source !== 'USGS' && typeof sig.magnitude !== 'number') continue;
+    if (typeof sig.lat !== 'number' || typeof sig.lon !== 'number') continue;
+    const timeMs = Date.parse(sig.timestamp);
+    if (Number.isNaN(timeMs)) continue;
+    points.push({
+      id: sig.id,
+      lat: sig.lat,
+      lon: sig.lon,
+      mag: typeof sig.magnitude === 'number' ? sig.magnitude : 1.0,
+      timeMs,
+      place: sig.region || sig.title,
+      tsunamiFlag: Boolean(sig.tsunamiFlag),
+    });
+  }
+  return clusterSwarmPoints(points, options);
+}
+
+/**
+ * Detects clustered small earthquake swarms directly from raw USGS GeoJSON features
+ * (including M1.0–M1.9 PNW micro-quakes below the M2.0 individual card cutoff).
+ */
+export function detectRawUsgsSwarmClusters(
+  features: UsgsRawFeatureLike[],
+  options?: { radiusKm?: number; windowHours?: number; minEvents?: number }
+): EarthquakeSwarmCluster[] {
+  const points: SwarmPointInput[] = [];
+  for (const f of features) {
+    const coords = f.geometry?.coordinates;
+    const lon = typeof coords?.[0] === 'number' ? coords[0] : null;
+    const lat = typeof coords?.[1] === 'number' ? coords[1] : null;
+    const mag = Number(f.properties?.mag ?? NaN);
+    const timeMs = Number(f.properties?.time ?? NaN);
+    if (lat === null || lon === null || Number.isNaN(mag) || Number.isNaN(timeMs)) continue;
+    if (mag < 1.0) continue;
+    points.push({
+      id: `usgs-${String(f.id || `${lat}-${lon}-${timeMs}`)}`,
+      lat,
+      lon,
+      mag,
+      timeMs,
+      place: String(f.properties?.place || ''),
+      tsunamiFlag: Number(f.properties?.tsunami ?? 0) === 1,
+    });
+  }
+  return clusterSwarmPoints(points, options);
 }

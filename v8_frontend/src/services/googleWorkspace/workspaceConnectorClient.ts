@@ -139,49 +139,334 @@ export function buildLockedGoogleDocCopyWorkflow(params: {
 }
 
 export interface RawGmailBridgeMessage {
+  id?: string;
+  messageId?: string;
+  threadId?: string;
+  eventId?: string;
+  mailbox?: string;
+  deliveredMailboxes?: string[];
+  inboxCategory?: string;
+  labels?: string[];
   subject: string;
   sender: string;
   body: string;
   receivedAt?: string;
+  messageUrl?: string;
+  sourceUrl?: string;
+}
+
+export function normalizeRawGmailBridgeMessage(raw: unknown): RawGmailBridgeMessage | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+
+  // Support Gmail REST API payload.headers shape as well as flat bridge JSON
+  const payload = obj.payload as
+    | { headers?: Array<{ name?: string; value?: string }> }
+    | undefined;
+  const headers = Array.isArray(payload?.headers) ? payload.headers : [];
+  const getHeader = (name: string): string =>
+    headers.find((h) => h.name?.toLowerCase() === name.toLowerCase())?.value?.trim() || '';
+
+  const subject = String(obj.subject ?? getHeader('Subject') ?? '').trim();
+  const sender = String(obj.sender ?? obj.from ?? getHeader('From') ?? '').trim();
+  const body = String(
+    obj.body ?? obj.textPlain ?? obj.text ?? obj.snippet ?? obj.summary ?? ''
+  ).trim();
+
+  if (!subject && !body) return null;
+
+  const recipientBlob = [
+    obj.mailbox,
+    obj.to,
+    obj.deliveredTo,
+    obj.delivered_to,
+    getHeader('Delivered-To'),
+    getHeader('To'),
+    getHeader('Cc'),
+    ...(Array.isArray(obj.deliveredMailboxes) ? obj.deliveredMailboxes : []),
+    ...(Array.isArray(obj.recipients) ? obj.recipients : []),
+  ]
+    .filter((v) => typeof v === 'string' && v.trim())
+    .join(' ');
+
+  const detectedMailboxes = Array.from(
+    new Set(
+      (
+        recipientBlob.match(
+          /\b(?:administrator|watchcenter|michael\.fearnehough)@cascadia-em\.com\b/gi
+        ) || []
+      ).map((m) => m.toLowerCase())
+    )
+  );
+
+  const explicitMailbox =
+    typeof obj.mailbox === 'string' && obj.mailbox.trim() ? obj.mailbox.trim().toLowerCase() : undefined;
+  const deliveredMailboxes =
+    detectedMailboxes.length > 0
+      ? detectedMailboxes
+      : explicitMailbox
+        ? [explicitMailbox]
+        : undefined;
+
+  const messageId =
+    typeof obj.messageId === 'string'
+      ? obj.messageId
+      : typeof obj.id === 'string'
+        ? obj.id
+        : undefined;
+  const threadId = typeof obj.threadId === 'string' ? obj.threadId : undefined;
+  const eventId = typeof obj.eventId === 'string' ? obj.eventId : undefined;
+
+  const internalDateMs =
+    typeof obj.internalDate === 'string' || typeof obj.internalDate === 'number'
+      ? Number(obj.internalDate)
+      : NaN;
+  const receivedAt =
+    typeof obj.receivedAt === 'string' && obj.receivedAt.trim()
+      ? obj.receivedAt.trim()
+      : typeof obj.date === 'string' && obj.date.trim()
+        ? obj.date.trim()
+        : getHeader('Date')
+          ? new Date(getHeader('Date')).toISOString()
+          : Number.isFinite(internalDateMs) && internalDateMs > 0
+            ? new Date(internalDateMs).toISOString()
+            : undefined;
+
+  const rawLabels = Array.isArray(obj.labels)
+    ? obj.labels.map(String)
+    : Array.isArray(obj.labelIds)
+      ? obj.labelIds.map(String)
+      : undefined;
+
+  return {
+    id: messageId,
+    messageId,
+    threadId,
+    eventId,
+    mailbox: deliveredMailboxes?.[0] || explicitMailbox,
+    deliveredMailboxes,
+    inboxCategory:
+      typeof obj.inboxCategory === 'string' && obj.inboxCategory.trim()
+        ? obj.inboxCategory.trim()
+        : undefined,
+    labels: rawLabels,
+    subject: subject || 'Incoming Watch Email',
+    sender: sender || 'External Partner Email',
+    body: body || subject,
+    receivedAt,
+    messageUrl:
+      typeof obj.messageUrl === 'string' && obj.messageUrl.trim()
+        ? obj.messageUrl.trim()
+        : messageId
+          ? `https://mail.google.com/mail/u/0/#all/${encodeURIComponent(messageId)}`
+          : undefined,
+    sourceUrl:
+      typeof obj.sourceUrl === 'string' && obj.sourceUrl.trim()
+        ? obj.sourceUrl.trim()
+        : undefined,
+  };
+}
+
+function extractBridgeMessageArray(data: unknown): RawGmailBridgeMessage[] {
+  let rawList: unknown[] = [];
+  if (Array.isArray(data)) {
+    rawList = data;
+  } else if (data && typeof data === 'object') {
+    const obj = data as Record<string, unknown>;
+    if (Array.isArray(obj.messages)) rawList = obj.messages;
+    else if (Array.isArray(obj.emails)) rawList = obj.emails;
+    else if (Array.isArray(obj.items)) rawList = obj.items;
+  }
+  return rawList
+    .map(normalizeRawGmailBridgeMessage)
+    .filter((item): item is RawGmailBridgeMessage => item !== null);
+}
+
+function resolveBridgeCandidateUrls(configuredUrl: string): string[] {
+  const candidates: string[] = [];
+  const trimmed = (configuredUrl || '').trim().replace(/\/+$/, '');
+  if (trimmed) candidates.push(trimmed);
+
+  // Same-origin local Vite Gmail bridge (e.g., http://localhost:8080/api/v1/workspace)
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    const sameOrigin = `${window.location.origin}/api/v1/workspace`;
+    if (!candidates.includes(sameOrigin)) {
+      candidates.push(sameOrigin);
+    }
+  }
+  return candidates;
+}
+
+export function buildEffectiveGmailQuery(config: GoogleWorkspaceConfig): string {
+  const base = (config.gmailFilterQuery || '').trim();
+  if (!config.gmailIncludeAllMail) {
+    return base;
+  }
+  if (/\bin:anywhere\b/i.test(base)) {
+    return base;
+  }
+  return base ? `in:anywhere (${base})` : 'in:anywhere';
 }
 
 /**
- * On-demand Gmail watch queue pull via the configured Google Workspace MCP bridge.
+ * On-demand Gmail watch queue pull via the configured local Gmail bridge or same-origin Vite bridge.
+ * Covers all configured mailboxes (administrator@cascadia-em.com, watchcenter@cascadia-em.com, etc.)
+ * and includes non-Primary inbox categories (Updates, Forums, Labels, All Mail).
  * Enforces .limit() cap from Master Settings and zero setInterval cloud polling.
  */
 export async function fetchGmailSignalsOnDemand(
   config: GoogleWorkspaceConfig
-): Promise<{ messages: RawGmailBridgeMessage[]; statusMessage: string }> {
+): Promise<{
+  messages: RawGmailBridgeMessage[];
+  statusMessage: string;
+  connected: boolean;
+  bridgeReachable: boolean;
+  mailboxesChecked: string[];
+  bridgeUrlUsed?: string;
+}> {
+  const mailboxes =
+    config.gmailMailboxes?.length > 0
+      ? config.gmailMailboxes
+      : [
+          'watchcenter@cascadia-em.com',
+          'administrator@cascadia-em.com',
+          'michael.fearnehough@cascadia-em.com',
+        ];
+
   if (!config.gmailEnabled) {
     return {
       messages: [],
       statusMessage: 'Gmail Signal Intake is disabled in Master Settings.',
+      connected: false,
+      bridgeReachable: false,
+      mailboxesChecked: mailboxes,
     };
   }
-  try {
-    const res = await fetch(`${config.mcpBridgeUrl.replace(/\/+$/, '')}/gmail/fetch`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        query: config.gmailFilterQuery,
-        limit: Math.min(50, Math.max(1, config.gmailMaxResults)),
-      }),
-    });
-    if (res.ok) {
-      const data = (await res.json()) as { messages?: RawGmailBridgeMessage[] };
-      const list = Array.isArray(data.messages) ? data.messages.slice(0, config.gmailMaxResults) : [];
+  const effectiveQuery = buildEffectiveGmailQuery(config);
+  const limit = Math.min(50, Math.max(1, config.gmailMaxResults));
+  const candidateBases = resolveBridgeCandidateUrls(config.mcpBridgeUrl);
+  let anyBridgeReachable = false;
+  let reachableBaseUrl: string | undefined;
+
+  for (const baseUrl of candidateBases) {
+    try {
+      const res = await fetch(`${baseUrl}/gmail/fetch`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          query: effectiveQuery,
+          mailboxes,
+          includeAllMail: config.gmailIncludeAllMail,
+          includeNonPrimary: true,
+          limit,
+        }),
+      });
+      if (!res.ok) continue;
+
+      const data = (await res.json()) as Record<string, unknown>;
+      anyBridgeReachable = true;
+      reachableBaseUrl = baseUrl;
+
+      // Respect explicit connected: false (bridge responding in local standby without credentials/feed)
+      if (data && typeof data === 'object' && data.connected === false) {
+        continue;
+      }
+
+      const list = extractBridgeMessageArray(data).slice(0, limit);
+      if (config.connectionStatus !== 'CONNECTED') {
+        saveGoogleWorkspaceConfig({
+          ...config,
+          connectionStatus: 'CONNECTED',
+          lastTestedAt: new Date().toISOString(),
+        });
+      }
       return {
         messages: list,
-        statusMessage: `Pulled ${list.length} Gmail message(s) on demand (cap: ${config.gmailMaxResults}).`,
+        statusMessage: `Synced ${list.length} Gmail alert(s) across ${mailboxes.join(' & ')} (All Mail / Non-Primary included, cap: ${limit}).`,
+        connected: true,
+        bridgeReachable: true,
+        mailboxesChecked: mailboxes,
+        bridgeUrlUsed: baseUrl,
       };
+    } catch {
+      // Try next bridge candidate cleanly
     }
-  } catch {
-    // Graceful offline / local standby fallback
   }
+
   return {
     messages: [],
-    statusMessage:
-      'Local Standby: Gmail MCP bridge not connected yet. Paste or enter an agency/field email below to triage immediately.',
+    statusMessage: anyBridgeReachable
+      ? `Local Bridge Ready (${mailboxes.join(' & ')}): Auto-sync listening for incoming bridge messages.`
+      : `Bridge Unreachable (${mailboxes.join(' & ')}): No local Gmail bridge responding.`,
+    connected: false,
+    bridgeReachable: anyBridgeReachable,
+    mailboxesChecked: mailboxes,
+    bridgeUrlUsed: reachableBaseUrl,
+  };
+}
+
+export interface GmailBridgeStreamEvent {
+  connected: boolean;
+  bridgeReachable: boolean;
+  mode: string;
+  messages: RawGmailBridgeMessage[];
+}
+
+/**
+ * Subscribes to real-time local Gmail bridge Server-Sent Events (SSE) push
+ * at `/api/v1/workspace/gmail/stream` so ingested or bridge-file messages appear
+ * automatically in the Watch Officer Signals feed without manual paste or clicks.
+ */
+export function subscribeToGmailBridgeStream(
+  config: GoogleWorkspaceConfig,
+  callbacks: {
+    onSync: (payload: GmailBridgeStreamEvent) => void;
+    onError?: () => void;
+  }
+): () => void {
+  if (
+    !config.gmailEnabled ||
+    typeof window === 'undefined' ||
+    typeof window.EventSource === 'undefined' ||
+    !window.location?.origin
+  ) {
+    return () => {};
+  }
+
+  const limit = Math.min(50, Math.max(1, config.gmailMaxResults));
+  const streamUrl = `${window.location.origin}/api/v1/workspace/gmail/stream`;
+  let source: EventSource | null = null;
+  try {
+    source = new window.EventSource(streamUrl);
+  } catch {
+    callbacks.onError?.();
+    return () => {};
+  }
+
+  const handleSyncEvent = (event: Event) => {
+    try {
+      const msgEvent = event as MessageEvent<string>;
+      const parsed = JSON.parse(msgEvent.data) as Record<string, unknown>;
+      const list = extractBridgeMessageArray(parsed).slice(0, limit);
+      callbacks.onSync({
+        connected: Boolean(parsed.connected),
+        bridgeReachable: parsed.bridgeReachable !== false,
+        mode: typeof parsed.mode === 'string' ? parsed.mode : 'LOCAL_BRIDGE_FILE',
+        messages: list,
+      });
+    } catch {
+      // Ignore malformed SSE payloads
+    }
+  };
+
+  source.addEventListener('gmail_sync', handleSyncEvent);
+  source.onerror = () => {
+    callbacks.onError?.();
+  };
+
+  return () => {
+    source?.removeEventListener('gmail_sync', handleSyncEvent);
+    source?.close();
   };
 }
 
@@ -189,46 +474,47 @@ export async function testGoogleWorkspaceConnection(
   config: GoogleWorkspaceConfig
 ): Promise<{ status: WorkspaceConnectionStatus; message: string }> {
   const testedAt = new Date().toISOString();
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3500);
-    const res = await fetch(`${config.mcpBridgeUrl.replace(/\/+$/, '')}/status`, {
-      method: 'GET',
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
-    if (res.ok) {
-      saveGoogleWorkspaceConfig({
-        ...config,
-        connectionStatus: 'CONNECTED',
-        lastTestedAt: testedAt,
+  const candidateBases = resolveBridgeCandidateUrls(config.mcpBridgeUrl);
+
+  for (const baseUrl of candidateBases) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 3500);
+      const res = await fetch(`${baseUrl}/status`, {
+        method: 'GET',
+        signal: controller.signal,
       });
-      return {
-        status: 'CONNECTED',
-        message: 'Connected to Google Workspace MCP / local bridge service.',
-      };
+      clearTimeout(timeout);
+      if (res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { connected?: boolean; mode?: string };
+        if (data.connected === false) {
+          continue;
+        }
+        saveGoogleWorkspaceConfig({
+          ...config,
+          connectionStatus: 'CONNECTED',
+          lastTestedAt: testedAt,
+        });
+        return {
+          status: 'CONNECTED',
+          message: `Connected to live local Google Workspace / Gmail bridge (${baseUrl}).`,
+        };
+      }
+    } catch {
+      // Try next bridge candidate
     }
-    saveGoogleWorkspaceConfig({
-      ...config,
-      connectionStatus: 'STANDBY_LOCAL',
-      lastTestedAt: testedAt,
-    });
-    return {
-      status: 'STANDBY_LOCAL',
-      message: `Bridge responded HTTP ${res.status}. Operating in Local Standby mode (human-reviewed MCP payloads ready to copy/export).`,
-    };
-  } catch {
-    saveGoogleWorkspaceConfig({
-      ...config,
-      connectionStatus: 'STANDBY_LOCAL',
-      lastTestedAt: testedAt,
-    });
-    return {
-      status: 'STANDBY_LOCAL',
-      message:
-        'Google Workspace bridge not running locally yet. Offline/Standby mode active — all report payloads, locked Doc token bundles, and Meet briefings still generate cleanly.',
-    };
   }
+
+  saveGoogleWorkspaceConfig({
+    ...config,
+    connectionStatus: 'STANDBY_LOCAL',
+    lastTestedAt: testedAt,
+  });
+  return {
+    status: 'STANDBY_LOCAL',
+    message:
+      'No live Gmail bridge connected yet. Operating in Local Standby — paste intake (+ Email Alert) and all locked report exports remain ready.',
+  };
 }
 
 export async function dispatchGoogleWorkspaceAction(params: {

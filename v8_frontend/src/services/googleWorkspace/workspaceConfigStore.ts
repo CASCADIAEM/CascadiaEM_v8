@@ -15,6 +15,8 @@ export interface GoogleWorkspaceConfig {
   lastTestedAt: string | null;
   humanReviewRequired: true;
   gmailEnabled: boolean;
+  gmailMailboxes: string[];
+  gmailIncludeAllMail: boolean;
   gmailFilterQuery: string;
   gmailMaxResults: number;
   gmailAgencySources: string[];
@@ -35,9 +37,25 @@ export const DEFAULT_GOOGLE_WORKSPACE_CONFIG: GoogleWorkspaceConfig = {
   lastTestedAt: null,
   humanReviewRequired: true,
   gmailEnabled: true,
-  gmailFilterQuery: 'label:watch-center OR from:(usgs.gov OR weather.gov OR pdc.org OR cisa.gov) OR subject:(outage OR advisory OR earthquake OR spot)',
-  gmailMaxResults: 15,
-  gmailAgencySources: ['USGS', 'NWS/NOAA', 'PDC', 'CISA', 'Field/Spot Emails'],
+  gmailMailboxes: [
+    'watchcenter@cascadia-em.com',
+    'administrator@cascadia-em.com',
+    'michael.fearnehough@cascadia-em.com',
+  ],
+  gmailIncludeAllMail: true,
+  gmailFilterQuery:
+    'in:anywhere (label:watch-center OR from:(nws.seattle@noaa.gov OR noreply@everbridge.net OR info@pdc.org OR ens@ens.usgs.gov OR usgs.gov OR weather.gov OR noaa.gov OR pdc.org OR cisa.gov OR everbridge.net OR alertsense.com OR mil.wa.gov OR kingcounty.gov) OR subject:(outage OR advisory OR earthquake OR tsunami OR atmospheric river OR landslide OR flood OR storm OR briefing OR spot OR everbridge OR alertsense OR disasteraware))',
+  gmailMaxResults: 25,
+  gmailAgencySources: [
+    'NWS Seattle (nws.seattle@noaa.gov)',
+    'WA EMD / Everbridge (noreply@everbridge.net)',
+    'KCOEM Duty Officer (Everbridge)',
+    'PDC DisasterAWARE (info@pdc.org)',
+    'USGS ENS (ens@ens.usgs.gov)',
+    'King County / AlertSense',
+    'CISA',
+    'Field/Spot Emails',
+  ],
   gmailDefaultUnconfirmed: true,
   chatEnabled: true,
   chatSpaceId: 'spaces/watch-center-ops',
@@ -68,7 +86,15 @@ export function loadGoogleWorkspaceConfig(): GoogleWorkspaceConfig {
       ...DEFAULT_GOOGLE_WORKSPACE_CONFIG,
       ...parsed,
       humanReviewRequired: true,
-      gmailMaxResults: Math.min(50, Math.max(1, Number(parsed.gmailMaxResults ?? 15))),
+      gmailMailboxes:
+        Array.isArray(parsed.gmailMailboxes) && parsed.gmailMailboxes.length > 0
+          ? parsed.gmailMailboxes.map((m) => String(m).trim()).filter(Boolean)
+          : DEFAULT_GOOGLE_WORKSPACE_CONFIG.gmailMailboxes,
+      gmailIncludeAllMail:
+        parsed.gmailIncludeAllMail !== undefined
+          ? Boolean(parsed.gmailIncludeAllMail)
+          : DEFAULT_GOOGLE_WORKSPACE_CONFIG.gmailIncludeAllMail,
+      gmailMaxResults: Math.min(50, Math.max(1, Number(parsed.gmailMaxResults ?? 25))),
       templateDocIds: {
         ...DEFAULT_GOOGLE_WORKSPACE_CONFIG.templateDocIds,
         ...(parsed.templateDocIds || {}),

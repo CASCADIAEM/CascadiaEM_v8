@@ -1,0 +1,117 @@
+{
+  "schemaVersion": "1.0",
+  "updatedAt": "2026-12-10T20:15:00Z",
+  "mailboxes": [
+    "watchcenter@cascadia-em.com",
+    "administrator@cascadia-em.com",
+    "michael.fearnehough@cascadia-em.com"
+  ],
+  "messages": [
+    {
+      "id": "cem-bridge-waemd-awc-watch",
+      "messageId": "cem-bridge-waemd-awc-watch",
+      "threadId": "thr-waemd-awc-20261210",
+      "mailbox": "watchcenter@cascadia-em.com",
+      "inboxCategory": "Updates",
+      "labels": ["INBOX", "CATEGORY_UPDATES"],
+      "subject": "WA EMD Alert & Warning Center — Phone Disruption & Alternate Numbers",
+      "sender": "Washington Emergency Management Division <noreply@everbridge.net>",
+      "receivedAt": "2026-12-10T20:10:00Z",
+      "sourceUrl": "https://mil.wa.gov/emergency-management-division",
+      "body": "WA SEOC Alert & Warning Center reports primary phone line disruption at Camp Murray. Watch Desk remains in Level 4 Steady State Monitoring; partner agencies should use alternate phone numbers, radio, or email during carrier maintenance. Reference: https://mil.wa.gov/emergency-management-division"
+    },
+    {
+      "id": "cem-bridge-waemd-awc-admin",
+      "messageId": "cem-bridge-waemd-awc-admin",
+      "threadId": "thr-waemd-awc-20261210",
+      "mailbox": "administrator@cascadia-em.com",
+      "inboxCategory": "Updates",
+      "labels": ["INBOX", "CATEGORY_UPDATES"],
+      "subject": "WA EMD Alert & Warning Center — Phone Disruption & Alternate Numbers",
+      "sender": "Washington Emergency Management Division <noreply@everbridge.net>",
+      "receivedAt": "2026-12-10T20:10:04Z",
+      "sourceUrl": "https://mil.wa.gov/emergency-management-division",
+      "body": "WA SEOC Alert & Warning Center reports primary phone line disruption at Camp Murray. Watch Desk remains in Level 4 Steady State Monitoring; partner agencies should use alternate phone numbers, radio, or email during carrier maintenance. Reference: https://mil.wa.gov/emergency-management-division"
+    },
+    {
+      "id": "cem-bridge-waemd-awc-chief",
+      "messageId": "cem-bridge-waemd-awc-chief",
+      "threadId": "thr-waemd-awc-20261210",
+      "mailbox": "michael.fearnehough@cascadia-em.com",
+      "inboxCategory": "All Mail",
+      "labels": ["INBOX"],
+      "subject": "WA EMD Alert & Warning Center — Phone Disruption & Alternate Numbers",
+      "sender": "Washington Emergency Management Division <noreply@everbridge.net>",
+      "receivedAt": "2026-12-10T20:10:08Z",
+      "sourceUrl": "https://mil.wa.gov/emergency-management-division",
+      "body": "WA SEOC Alert & Warning Center reports primary phone line disruption at Camp Murray. Watch Desk remains in Level 4 Steady State Monitoring; partner agencies should use alternate phone numbers, radio, or email during carrier maintenance. Reference: https://mil.wa.gov/emergency-management-division"
+    },
+    {
+      "id": "cem-bridge-nws-seattle-001",
+      "messageId": "cem-bridge-nws-seattle-001",
+      "threadId": "thr-nws-seattle-20261210",
+      "mailbox": "watchcenter@cascadia-em.com",
+      "deliveredMailboxes": [
+        "watchcenter@cascadia-em.com",
+        "administrator@cascadia-em.com"
+      ],
+      "inboxCategory": "All Mail",
+      "labels": ["INBOX", "CATEGORY_UPDATES"],
+      "subject": "NWS Seattle Weather Briefing — Coastal Wind & River Flood Watch (Puget Sound)",
+      "sender": "NWS Seattle <nws.seattle@noaa.gov>",
+      "receivedAt": "2026-12-10T19:55:00Z",
+      "sourceUrl": "https://www.weather.gov/sew/",
+      "body": "Pacific frontal system brings southerly wind gusts of 35 to 45 mph and periods of heavy rainfall across King County and Snohomish County including Edmonds (98026). Monitor urban drainage, river gauges, and isolated utility outages. Full briefing: https://www.weather.gov/sew/"
+    },
+    {
+      "id": "cem-bridge-kcoem-everbridge-001",
+      "messageId": "cem-bridge-kcoem-everbridge-001",
+      "threadId": "thr-kcoem-20261210",
+      "mailbox": "watchcenter@cascadia-em.com",
+      "deliveredMailboxes": [
+        "watchcenter@cascadia-em.com",
+        "administrator@cascadia-em.com",
+        "michael.fearnehough@cascadia-em.com"
+      ],
+      "inboxCategory": "Updates",
+      "labels": ["INBOX", "CATEGORY_UPDATES"],
+      "subject": "KCOEM Duty Officer — Regional Weather Monitoring & Watch Coordination",
+      "sender": "KCOEM Duty Officer <noreply@everbridge.net>",
+      "receivedAt": "2026-12-10T19:40:00Z",
+      "sourceUrl": "https://kingcounty.gov/en/dept/executive-services/health-safety/emergency-management",
+      "body": "King County OEM Duty Officer is maintaining Enhanced Monitoring posture during the regional wind and rainfall period. Snohomish County EOC watch desk is monitoring local river gauges and road drainage. Reference: https://kingcounty.gov/en/dept/executive-services/health-safety/emergency-management"
+    },
+    {
+      "id": "cem-bridge-pdc-001",
+      "messageId": "cem-bridge-pdc-001",
+      "threadId": "thr-pdc-20261210",
+      "eventId": "pdc-20261210-pnw",
+      "mailbox": "administrator@cascadia-em.com",
+      "deliveredMailboxes": ["administrator@cascadia-em.com"],
+      "inboxCategory": "Updates",
+      "labels": ["CATEGORY_UPDATES"],
+      "subject": "PDC DisasterAWARE Advisory — Pacific Northwest Coastal Storm & High Wind",
+      "sender": "PDC DisasterAWARE <info@pdc.org>",
+      "receivedAt": "2026-12-10T19:25:00Z",
+      "sourceUrl": "https://www.pdc.org/",
+      "body": "Pacific Disaster Center DisasterAWARE advisory (PDC-20261210) tracking coastal wind gusts, heavy precipitation, and localized river flood potential across western Washington and northwest Oregon. Details: https://www.pdc.org/"
+    },
+    {
+      "id": "cem-bridge-usgs-ens-001",
+      "messageId": "cem-bridge-usgs-ens-001",
+      "threadId": "thr-usgs-ens-uw62099120",
+      "mailbox": "watchcenter@cascadia-em.com",
+      "deliveredMailboxes": [
+        "watchcenter@cascadia-em.com",
+        "michael.fearnehough@cascadia-em.com"
+      ],
+      "inboxCategory": "All Mail",
+      "labels": ["INBOX"],
+      "subject": "USGS ENS: M3.1 Earthquake — 5 km NE of Edmonds, WA",
+      "sender": "USGS ENS <ens@ens.usgs.gov>",
+      "receivedAt": "2026-12-10T19:12:00Z",
+      "sourceUrl": "https://earthquake.usgs.gov/earthquakes/eventpage/uw62099120",
+      "body": "Preliminary M3.1 earthquake near Edmonds, WA (47.84°N, 122.33°W), Depth: 9.2 km, PAGER: GREEN. No tsunami message issued. Review older dwellings and unreinforced masonry districts if local felt reports increase. https://earthquake.usgs.gov/earthquakes/eventpage/uw62099120"
+    }
+  ]
+}

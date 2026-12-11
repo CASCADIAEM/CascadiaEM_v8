@@ -500,6 +500,113 @@
   color: #0f172a !important;
 }
 
+/* Distinct Signal Category Accents (Seismic, EM/SEOC, Weather/Flood, Advisory, Wildfire) */
+.cem-signal-card--cat-seoc {
+  background-color: rgba(127, 29, 29, 0.34);
+  border-color: rgba(239, 68, 68, 0.8);
+  border-left-color: #EF4444;
+}
+
+.cem-signal-card--cat-seismic {
+  background-color: rgba(120, 53, 15, 0.2);
+  border-color: rgba(245, 158, 11, 0.42);
+  border-left-color: #F59E0B;
+}
+
+.cem-signal-card--cat-em {
+  background-color: rgba(49, 46, 129, 0.28);
+  border-color: rgba(129, 140, 248, 0.48);
+  border-left-color: #818CF8;
+}
+
+.cem-signal-card--cat-weather {
+  background-color: rgba(12, 74, 110, 0.3);
+  border-color: rgba(56, 189, 248, 0.48);
+  border-left-color: #38BDF8;
+}
+
+.cem-signal-card--cat-advisory {
+  background-color: rgba(19, 78, 74, 0.28);
+  border-color: rgba(45, 212, 191, 0.48);
+  border-left-color: #2DD4BF;
+}
+
+.cem-signal-card--cat-wildfire {
+  background-color: rgba(124, 45, 18, 0.28);
+  border-color: rgba(251, 146, 60, 0.5);
+  border-left-color: #FB923C;
+}
+
+.cem-signal-cat-label--seoc { color: #fecaca; }
+.cem-signal-cat-label--seismic { color: #fcd34d; }
+.cem-signal-cat-label--em { color: #c7d2fe; }
+.cem-signal-cat-label--weather { color: #bae6fd; }
+.cem-signal-cat-label--advisory { color: #99f6e4; }
+.cem-signal-cat-label--wildfire { color: #fed7aa; }
+.cem-signal-cat-label--watch { color: #cbd5e1; }
+
+.cem-gmail-pill {
+  background-color: #0c4a6e;
+  color: #e0f2fe;
+  border-color: rgba(56, 189, 248, 0.75);
+}
+
+:root[data-theme="light"] .cem-signal-card--cat-seoc {
+  background-color: #fef2f2 !important;
+  border-color: #dc2626 !important;
+  border-left-color: #b91c1c !important;
+  color: #0f172a !important;
+}
+
+:root[data-theme="light"] .cem-signal-card--cat-seismic {
+  background-color: #fffbeb !important;
+  border-color: #d97706 !important;
+  border-left-color: #b45309 !important;
+  color: #0f172a !important;
+}
+
+:root[data-theme="light"] .cem-signal-card--cat-em {
+  background-color: #eef2ff !important;
+  border-color: #6366f1 !important;
+  border-left-color: #4338ca !important;
+  color: #0f172a !important;
+}
+
+:root[data-theme="light"] .cem-signal-card--cat-weather {
+  background-color: #f0f9ff !important;
+  border-color: #0284c7 !important;
+  border-left-color: #0369a1 !important;
+  color: #0f172a !important;
+}
+
+:root[data-theme="light"] .cem-signal-card--cat-advisory {
+  background-color: #f0fdfa !important;
+  border-color: #0d9488 !important;
+  border-left-color: #0f766e !important;
+  color: #0f172a !important;
+}
+
+:root[data-theme="light"] .cem-signal-card--cat-wildfire {
+  background-color: #fff7ed !important;
+  border-color: #ea580c !important;
+  border-left-color: #c2410c !important;
+  color: #0f172a !important;
+}
+
+:root[data-theme="light"] .cem-signal-cat-label--seoc { color: #991b1b !important; }
+:root[data-theme="light"] .cem-signal-cat-label--seismic { color: #92400e !important; }
+:root[data-theme="light"] .cem-signal-cat-label--em { color: #3730a3 !important; }
+:root[data-theme="light"] .cem-signal-cat-label--weather { color: #075985 !important; }
+:root[data-theme="light"] .cem-signal-cat-label--advisory { color: #115e59 !important; }
+:root[data-theme="light"] .cem-signal-cat-label--wildfire { color: #9a3412 !important; }
+:root[data-theme="light"] .cem-signal-cat-label--watch { color: #334155 !important; }
+
+:root[data-theme="light"] .cem-gmail-pill {
+  background-color: #e0f2fe !important;
+  color: #0c4a6e !important;
+  border-color: #0284c7 !important;
+}
+
 @keyframes cemLifeSafetyPulse {
   0%, 100% {
     box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45);
