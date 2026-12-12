@@ -25,6 +25,9 @@ export interface ReportMapRenderOptions {
   activeOverlays?: ResponseOverlayId[];
   customVectorFeatures?: LocalVectorFeature[];
   localTileUrlTemplate?: string;
+  customBounds?: [number, number, number, number] | null;
+  minZoom?: number;
+  maxZoom?: number;
   customTitle?: string;
   customSubtitle?: string;
 }
@@ -471,10 +474,11 @@ export function renderNwsAlertSvgDataUrl(
   const mapW = mapRight - mapLeft;
   const mapH = mapBottom - mapTop;
 
-  const boxMinLon = hasCoords ? minLon : jurisdiction.minLon;
-  const boxMaxLon = hasCoords ? maxLon : jurisdiction.maxLon;
-  const boxMinLat = hasCoords ? minLat : jurisdiction.minLat;
-  const boxMaxLat = hasCoords ? maxLat : jurisdiction.maxLat;
+  const customBounds = options.customBounds;
+  const boxMinLon = hasCoords ? minLon : customBounds ? customBounds[0] : jurisdiction.minLon;
+  const boxMaxLon = hasCoords ? maxLon : customBounds ? customBounds[2] : jurisdiction.maxLon;
+  const boxMinLat = hasCoords ? minLat : customBounds ? customBounds[1] : jurisdiction.minLat;
+  const boxMaxLat = hasCoords ? maxLat : customBounds ? customBounds[3] : jurisdiction.maxLat;
 
   const centerLon = (boxMinLon + boxMaxLon) / 2;
   const centerLat = (boxMinLat + boxMaxLat) / 2;
@@ -670,10 +674,11 @@ export async function renderNwsAlertMapSnapshotDataUrl(
   const overlays = options.activeOverlays || [];
   const customVectorFeatures = options.customVectorFeatures || [];
 
-  const boxMinLon = hasCoords ? minLon : jurisdiction.minLon;
-  const boxMaxLon = hasCoords ? maxLon : jurisdiction.maxLon;
-  const boxMinLat = hasCoords ? minLat : jurisdiction.minLat;
-  const boxMaxLat = hasCoords ? maxLat : jurisdiction.maxLat;
+  const customBounds = options.customBounds;
+  const boxMinLon = hasCoords ? minLon : customBounds ? customBounds[0] : jurisdiction.minLon;
+  const boxMaxLon = hasCoords ? maxLon : customBounds ? customBounds[2] : jurisdiction.maxLon;
+  const boxMinLat = hasCoords ? minLat : customBounds ? customBounds[1] : jurisdiction.minLat;
+  const boxMaxLat = hasCoords ? maxLat : customBounds ? customBounds[3] : jurisdiction.maxLat;
 
   const width = 1280;
   const height = 640;
@@ -684,11 +689,13 @@ export async function renderNwsAlertMapSnapshotDataUrl(
 
   const centerLon = (boxMinLon + boxMaxLon) / 2;
   const centerLat = (boxMinLat + boxMaxLat) / 2;
-  const spanLon = Math.max((boxMaxLon - boxMinLon) * 1.4, 0.16);
-  const spanLat = Math.max((boxMaxLat - boxMinLat) * 1.4, 0.12);
+  const spanLon = Math.max((boxMaxLon - boxMinLon) * 1.4, 0.08);
+  const spanLat = Math.max((boxMaxLat - boxMinLat) * 1.4, 0.06);
 
-  let zoom = 11;
-  for (let z = 12; z >= 5; z--) {
+  const maxAllowedZoom = Math.min(15, Math.max(5, options.maxZoom ?? 12));
+  const minAllowedZoom = Math.min(maxAllowedZoom, Math.max(4, options.minZoom ?? 5));
+  let zoom = Math.min(11, maxAllowedZoom);
+  for (let z = maxAllowedZoom; z >= minAllowedZoom; z--) {
     const pxW = Math.abs(
       lonToMercatorX(centerLon + spanLon / 2, z) - lonToMercatorX(centerLon - spanLon / 2, z)
     );
@@ -757,7 +764,7 @@ export async function renderNwsAlertMapSnapshotDataUrl(
       tileTasks.push(
         (async () => {
           if (localUrl) {
-            const localImg = await loadTileImage(localUrl, 1200);
+            const localImg = await loadTileImage(localUrl, 2500);
             if (localImg) return { img: localImg, drawX, drawY, fromLocal: true };
           }
           const esriImg = await loadTileImage(esriUrl, 4000);

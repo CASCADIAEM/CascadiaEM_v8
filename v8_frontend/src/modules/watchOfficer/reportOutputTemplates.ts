@@ -603,6 +603,9 @@ export function buildFormattedEmailReport(input: WatchReportPackageInput): Forma
     plainLines.push(`Title: ${input.map.title}`);
     plainLines.push(`Caption: ${input.map.caption}`);
     plainLines.push(`Source: ${input.map.sourceAttribution}`);
+    if (input.map.referenceUrl?.trim()) {
+      plainLines.push(`Reference URL: ${input.map.referenceUrl.trim()}`);
+    }
     plainLines.push('');
   }
 
@@ -656,7 +659,11 @@ export function buildFormattedEmailReport(input: WatchReportPackageInput): Forma
             ? `<img src="${escapeTemplateText(input.map.imageDataUrl)}" alt="${escapeTemplateText(input.map.title)}" style="display:block;width:100%;height:auto;border:1px solid #94a3b8;border-radius:4px;margin-bottom:6px;" />`
             : ''
         }
-        <div style="font-size:12px;color:#1e293b;"><strong>Caption:</strong> ${escapeTemplateText(input.map.caption)} · <strong>Source:</strong> ${escapeTemplateText(input.map.sourceAttribution)}</div>
+        <div style="font-size:12px;color:#1e293b;"><strong>Caption:</strong> ${escapeTemplateText(input.map.caption)} · <strong>Source:</strong> ${escapeTemplateText(input.map.sourceAttribution)}${
+          input.map.referenceUrl?.trim()
+            ? ` · <strong>Reference:</strong> ${escapeTemplateText(input.map.referenceUrl.trim())}`
+            : ''
+        }</div>
       </div>`
     : '';
 

@@ -412,6 +412,18 @@
   color: #78350f !important;
 }
 
+:root[data-theme="light"] .text-sky-100,
+:root[data-theme="light"] .text-sky-200,
+:root[data-theme="light"] .text-sky-300 {
+  color: #0369a1 !important;
+}
+
+:root[data-theme="light"] .text-cyan-100,
+:root[data-theme="light"] .text-cyan-200,
+:root[data-theme="light"] .text-cyan-300 {
+  color: #0e7490 !important;
+}
+
 :root[data-theme="light"] .cem-exercise-stripe {
   background: repeating-linear-gradient(
     -45deg,
@@ -545,10 +557,130 @@
 .cem-signal-cat-label--wildfire { color: #fed7aa; }
 .cem-signal-cat-label--watch { color: #cbd5e1; }
 
-.cem-gmail-pill {
-  background-color: #0c4a6e;
-  color: #e0f2fe;
-  border-color: rgba(56, 189, 248, 0.75);
+/* Subtle right-edge accent for Gmail-sourced hazard cards */
+.cem-signal-card--gmail-source {
+  border-right-width: 4px;
+  border-right-color: rgba(56, 189, 248, 0.72);
+}
+
+/* Borderless WCAG 2.1 AA (>= 4.5:1) severity & key hazard tags on signal cards */
+.cem-severity-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.4375rem;
+  border-radius: 4px;
+  border: 0;
+  font-size: 10px;
+  line-height: 1.3;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.cem-severity-tag--critical {
+  background-color: #b91c1c;
+  color: #ffffff;
+}
+
+.cem-severity-tag--high {
+  background-color: #c2410c;
+  color: #ffffff;
+}
+
+.cem-severity-tag--moderate {
+  background-color: #ca8a04;
+  color: #05070a;
+}
+
+.cem-severity-tag--moderate-muted {
+  background-color: rgba(245, 158, 11, 0.2);
+  color: #fde68a;
+}
+
+.cem-severity-tag--low {
+  background-color: rgba(148, 163, 184, 0.18);
+  color: #e2e8f0;
+}
+
+.cem-hazard-tag--tsunami {
+  background-color: #0e7490;
+  color: #ffffff;
+}
+
+.cem-hazard-tag--pager-red {
+  background-color: #991b1b;
+  color: #ffffff;
+}
+
+.cem-hazard-tag--pager-orange {
+  background-color: #9a3412;
+  color: #ffffff;
+}
+
+.cem-hazard-tag--unverified {
+  background-color: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
+}
+
+/* Quiet, borderless Regional EOC status labels (non-button styling) */
+.cem-eoc-status-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 10px;
+  line-height: 1.3;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border: 0;
+  border-radius: 4px;
+}
+
+.cem-eoc-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.cem-eoc-status-label--unreported {
+  color: #cbd5e1;
+  font-weight: 700;
+}
+.cem-eoc-status-label--unreported .cem-eoc-status-dot {
+  background-color: #64748b;
+}
+
+.cem-eoc-status-label--stale {
+  color: #fcd34d;
+}
+.cem-eoc-status-label--stale .cem-eoc-status-dot {
+  background-color: #fbbf24;
+}
+
+.cem-eoc-status-label--monitoring {
+  color: #6ee7b7;
+}
+.cem-eoc-status-label--monitoring .cem-eoc-status-dot {
+  background-color: #10b981;
+}
+
+.cem-eoc-status-label--standby {
+  color: #fdba74;
+}
+.cem-eoc-status-label--standby .cem-eoc-status-dot {
+  background-color: #f97316;
+}
+
+.cem-eoc-status-label--activated {
+  color: #fecaca;
+  background-color: rgba(220, 38, 38, 0.22);
+  padding: 0.125rem 0.375rem;
+}
+.cem-eoc-status-label--activated .cem-eoc-status-dot {
+  background-color: #ef4444;
 }
 
 :root[data-theme="light"] .cem-signal-card--cat-seoc {
@@ -593,6 +725,11 @@
   color: #0f172a !important;
 }
 
+:root[data-theme="light"] .cem-signal-card--gmail-source {
+  border-right-width: 4px !important;
+  border-right-color: #0284c7 !important;
+}
+
 :root[data-theme="light"] .cem-signal-cat-label--seoc { color: #991b1b !important; }
 :root[data-theme="light"] .cem-signal-cat-label--seismic { color: #92400e !important; }
 :root[data-theme="light"] .cem-signal-cat-label--em { color: #3730a3 !important; }
@@ -601,10 +738,193 @@
 :root[data-theme="light"] .cem-signal-cat-label--wildfire { color: #9a3412 !important; }
 :root[data-theme="light"] .cem-signal-cat-label--watch { color: #334155 !important; }
 
-:root[data-theme="light"] .cem-gmail-pill {
-  background-color: #e0f2fe !important;
-  color: #0c4a6e !important;
-  border-color: #0284c7 !important;
+:root[data-theme="light"] .cem-severity-tag--critical {
+  background-color: #b91c1c !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme="light"] .cem-severity-tag--high {
+  background-color: #c2410c !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme="light"] .cem-severity-tag--moderate {
+  background-color: #f59e0b !important;
+  color: #05070a !important;
+}
+
+:root[data-theme="light"] .cem-severity-tag--moderate-muted {
+  background-color: #fef3c7 !important;
+  color: #92400e !important;
+}
+
+:root[data-theme="light"] .cem-severity-tag--low {
+  background-color: #e2e8f0 !important;
+  color: #334155 !important;
+}
+
+:root[data-theme="light"] .cem-hazard-tag--tsunami {
+  background-color: #0e7490 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme="light"] .cem-hazard-tag--pager-red {
+  background-color: #991b1b !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme="light"] .cem-hazard-tag--pager-orange {
+  background-color: #9a3412 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme="light"] .cem-hazard-tag--unverified {
+  background-color: #fef3c7 !important;
+  color: #92400e !important;
+}
+
+:root[data-theme="light"] .cem-eoc-status-label--unreported {
+  color: #475569 !important;
+}
+:root[data-theme="light"] .cem-eoc-status-label--unreported .cem-eoc-status-dot {
+  background-color: #64748b !important;
+}
+
+:root[data-theme="light"] .cem-eoc-status-label--stale {
+  color: #92400e !important;
+}
+:root[data-theme="light"] .cem-eoc-status-label--stale .cem-eoc-status-dot {
+  background-color: #d97706 !important;
+}
+
+:root[data-theme="light"] .cem-eoc-status-label--monitoring {
+  color: #065f46 !important;
+}
+:root[data-theme="light"] .cem-eoc-status-label--monitoring .cem-eoc-status-dot {
+  background-color: #059669 !important;
+}
+
+:root[data-theme="light"] .cem-eoc-status-label--standby {
+  color: #9a3412 !important;
+}
+:root[data-theme="light"] .cem-eoc-status-label--standby .cem-eoc-status-dot {
+  background-color: #ea580c !important;
+}
+
+:root[data-theme="light"] .cem-eoc-status-label--activated {
+  color: #991b1b !important;
+  background-color: #fee2e2 !important;
+}
+:root[data-theme="light"] .cem-eoc-status-label--activated .cem-eoc-status-dot {
+  background-color: #dc2626 !important;
+}
+
+/* Unified Hazard Card Action Strip: Logical Groups, Subtle Dividers & 48px Touch Targets */
+.cem-signal-action-strip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.cem-signal-action-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.cem-action-divider {
+  display: inline-block;
+  width: 1px;
+  height: 1.125rem;
+  margin-inline: 0.25rem;
+  background-color: rgba(148, 163, 184, 0.35);
+  flex-shrink: 0;
+  align-self: center;
+}
+
+.cem-signal-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-inline-size: 2rem;
+  min-block-size: 2rem;
+  padding: 0.3125rem;
+  border-radius: 0.5rem;
+  border: 0;
+  background-color: transparent;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.cem-signal-action-btn:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.cem-signal-action-btn--added {
+  padding-inline: 0.5rem;
+  background-color: rgba(6, 78, 59, 0.9);
+  color: #d1fae5;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.cem-signal-action-btn--added:hover {
+  background-color: #065f46;
+}
+
+.cem-signal-action-btn--ack {
+  background-color: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+}
+
+.cem-signal-action-btn--ack:hover {
+  background-color: rgba(16, 185, 129, 0.28);
+}
+
+:root[data-density="touch"] .cem-signal-action-btn {
+  min-inline-size: 3rem;
+  min-block-size: 3rem;
+  padding: 0.625rem;
+}
+
+@media (pointer: coarse) {
+  :root:not([data-density="compact"]) .cem-signal-action-btn {
+    min-inline-size: 3rem;
+    min-block-size: 3rem;
+    padding: 0.625rem;
+  }
+}
+
+:root[data-density="touch"] .cem-signal-action-group {
+  gap: 0.25rem;
+}
+
+:root[data-theme="light"] .cem-action-divider {
+  background-color: #cbd5e1 !important;
+}
+
+:root[data-theme="light"] .cem-signal-action-btn:hover {
+  background-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+:root[data-theme="light"] .cem-signal-action-btn--added {
+  background-color: #dcfce7 !important;
+  color: #14532d !important;
+}
+
+:root[data-theme="light"] .cem-signal-action-btn--added:hover {
+  background-color: #bbf7d0 !important;
+}
+
+:root[data-theme="light"] .cem-signal-action-btn--ack {
+  background-color: #dcfce7 !important;
+  color: #166534 !important;
+}
+
+:root[data-theme="light"] .cem-signal-action-btn--ack:hover {
+  background-color: #bbf7d0 !important;
 }
 
 @keyframes cemLifeSafetyPulse {

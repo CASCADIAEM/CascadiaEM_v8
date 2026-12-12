@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Map,
   Upload,
@@ -9,6 +9,8 @@ import {
   Layers,
   FolderOpen,
   Trash2,
+  CheckCircle2,
+  HardDrive,
 } from 'lucide-react';
 import {
   renderLocalLibraryMapSnapshotDataUrl,
@@ -24,6 +26,7 @@ import {
 } from '../GisModule/utils/hazardLayers';
 import { useSavedReportMapSnapshots } from './reportMapSnapshotStore';
 import {
+  computeVectorFeaturesBounds,
   getJurisdictionBounds,
   JURISDICTION_PRESETS,
   parseLocalGeoJson,
@@ -38,11 +41,24 @@ import {
   type LocalVectorFeature,
   type ResponseOverlayId,
 } from './localMapLibraryStore';
+import { extractKmzArchive } from './kmzExtractor';
+import {
+  fetchVaultMbtilesList,
+  rasterizePdfMapViaBackend,
+  uploadMbtilesToVault,
+  type VaultMbtilesInfo,
+} from './localMapBackendClient';
 
 interface OptionalMapAttachmentEditorProps {
   map: OptionalReportMapAttachment;
   onChange: (next: OptionalReportMapAttachment) => void;
 }
+
+type ActiveRenderSource =
+  | { kind: 'PRESET'; presetKind: ReportMapPresetKind }
+  | { kind: 'NWS_ALERT'; alert: WeatherAlertFeature }
+  | { kind: 'LOCAL_ITEM'; item: LocalMapLibraryItem }
+  | { kind: 'STATIC' };
 
 export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorProps> = ({
   map,
@@ -50,6 +66,8 @@ export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorPr
 }) => {
   const savedSnapshots = useSavedReportMapSnapshots();
   const localMapLibrary = useLocalMapLibrary();
+  const [vaultMbtiles, setVaultMbtiles] = useState<VaultMbtilesInfo[]>([]);
+  const [vaultMapsDir, setVaultMapsDir] = useState<string | null>(null);
   const [liveAlerts, setLiveAlerts] = useState<WeatherAlertFeature[]>([]);
   const [loadingAlerts, setLoadingAlerts] = useState(false);
   const [capturingId, setCapturingId] = useState<string | null>(null);
@@ -66,20 +84,274 @@ export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorPr
     localMapLibrary[0]?.id || 'builtin-pnw-local-topo'
   );
 
+  const mapRef = useRef(map);
+  mapRef.current = map;
+  const activeSourceRef = useRef<ActiveRenderSource>({
+    kind: 'PRESET',
+    presetKind: map.presetKind,
+  });
+
+  // Merge vault-discovered .mbtiles files into the Local Map Library list (deduped by fileName/id)
+  const combinedLibrary = useMemo<LocalMapLibraryItem[]>(() => {
+    const existingKeys = new Set(
+      localMapLibrary.map((i) => (i.fileName || i.id).toLowerCase())
+    );
+    const vaultItems: LocalMapLibraryItem[] = vaultMbtiles
+      .filter((m) => !existingKeys.has(m.fileName.toLowerCase()) && !existingKeys.has(m.id.toLowerCase()))
+      .map((m) => ({
+        id: `vault-mbtiles-${m.id}`,
+        name: `${m.name} (Vault MBTiles · Z${m.minzoom}–${m.maxzoom})`,
+        kind: 'MBTILES_LOCAL',
+        jurisdictionId: 'MUNICIPAL_EDMONDS_SHORELINE',
+        fileName: m.fileName,
+        mimeType: 'application/vnd.sqlite3',
+        tileUrlTemplate: m.tileUrlTemplate,
+        bounds: m.bounds,
+        minZoom: m.minzoom,
+        maxZoom: m.maxzoom,
+        sourceAttribution: `Local NVMe Vault MBTiles (${m.fileName})`,
+        addedAt: new Date().toISOString(),
+        isBuiltIn: true,
+      }));
+    return [...vaultItems, ...localMapLibrary];
+  }, [vaultMbtiles, localMapLibrary]);
+
   const selectedLibraryItem = useMemo(
-    () => localMapLibrary.find((item) => item.id === selectedLibraryId) || localMapLibrary[0],
-    [localMapLibrary, selectedLibraryId]
+    () => combinedLibrary.find((item) => item.id === selectedLibraryId) || combinedLibrary[0],
+    [combinedLibrary, selectedLibraryId]
   );
 
   const allImportedVectors = useMemo<LocalVectorFeature[]>(
-    () => localMapLibrary.flatMap((item) => item.vectorFeatures || []),
-    [localMapLibrary]
+    () => combinedLibrary.flatMap((item) => item.vectorFeatures || []),
+    [combinedLibrary]
   );
 
+  useEffect(() => {
+    if (!map.enabled) return;
+    let active = true;
+    fetchVaultMbtilesList().then((res) => {
+      if (!active) return;
+      setVaultMbtiles(res.maps);
+      setVaultMapsDir(res.vaultMapsDir);
+    });
+    return () => {
+      active = false;
+    };
+  }, [map.enabled]);
+
+  const renderAndAttachPreset = useCallback(
+    async (
+      kind: ReportMapPresetKind,
+      nextJurisdiction = jurisdictionId,
+      nextOverlays = activeOverlays
+    ) => {
+      const spec = REPORT_MAP_PRESETS.find((p) => p.kind === kind) || REPORT_MAP_PRESETS[0];
+      const scope = getJurisdictionBounds(nextJurisdiction);
+      activeSourceRef.current = { kind: 'PRESET', presetKind: kind };
+      setCapturingId(`preset-${kind}`);
+      setFeedMessage(`Rendering ${spec.label} (${scope.scopeType})...`);
+      try {
+        const rendered = await renderLocalLibraryMapSnapshotDataUrl({
+          jurisdictionId: nextJurisdiction,
+          activeOverlays: nextOverlays,
+          customVectorFeatures: allImportedVectors,
+          localTileUrlTemplate: selectedLibraryItem?.tileUrlTemplate,
+          customTitle: `${spec.defaultTitle.toUpperCase()} · ${scope.mgrsZoneLabel}`,
+          customSubtitle: `${scope.label}`,
+        });
+        onChange({
+          ...mapRef.current,
+          enabled: true,
+          attachmentMode: 'MAP_FEED_SNAPSHOT',
+          presetKind: kind,
+          title: spec.defaultTitle,
+          caption: spec.defaultCaption,
+          sourceAttribution: `${spec.defaultSource} (${rendered.baseSourceLabel})`,
+          referenceUrl: spec.defaultReferenceUrl,
+          timestampIso: new Date().toISOString(),
+          imageDataUrl: rendered.dataUrl,
+          uploadedFileName: null,
+          uploadedFileMime: rendered.mimeType,
+        });
+        setFeedMessage(`Attached "${spec.defaultTitle}" (${rendered.baseSourceLabel}) to this report.`);
+      } finally {
+        setCapturingId(null);
+      }
+    },
+    [jurisdictionId, activeOverlays, allImportedVectors, selectedLibraryItem, onChange]
+  );
+
+  const handleCaptureNwsAlertSnapshot = useCallback(
+    async (
+      alert: WeatherAlertFeature,
+      nextJurisdiction = jurisdictionId,
+      nextOverlays = activeOverlays
+    ) => {
+      activeSourceRef.current = { kind: 'NWS_ALERT', alert };
+      setCapturingId(alert.id);
+      setFeedMessage(`Rendering geographic base map & overlays for "${alert.event}"...`);
+      try {
+        const rendered = await renderNwsAlertMapSnapshotDataUrl(alert, {
+          jurisdictionId: nextJurisdiction,
+          activeOverlays: nextOverlays,
+          customVectorFeatures: allImportedVectors,
+          localTileUrlTemplate: selectedLibraryItem?.tileUrlTemplate,
+        });
+        onChange({
+          ...mapRef.current,
+          enabled: true,
+          attachmentMode: 'MAP_FEED_SNAPSHOT',
+          presetKind: 'NWS_ADVISORY_AREA',
+          title: `NWS ${alert.event} — ${alert.areaDesc.slice(0, 60)}`,
+          caption: alert.headline || `${alert.event} (${alert.severity}) for ${alert.areaDesc}.`,
+          sourceAttribution: `${alert.senderName} (NWS / NOAA · ${rendered.baseSourceLabel})`,
+          timestampIso: alert.effective || new Date().toISOString(),
+          referenceUrl: alert.alertUrl,
+          imageDataUrl: rendered.dataUrl,
+          uploadedFileName: null,
+          uploadedFileMime: rendered.mimeType,
+        });
+        setFeedMessage(
+          `Attached NWS polygon over ${rendered.baseSourceLabel} for "${alert.event}".`
+        );
+      } finally {
+        setCapturingId(null);
+      }
+    },
+    [jurisdictionId, activeOverlays, allImportedVectors, selectedLibraryItem, onChange]
+  );
+
+  const handleAttachLocalLibraryMap = useCallback(
+    async (
+      item: LocalMapLibraryItem,
+      nextJurisdiction = jurisdictionId,
+      nextOverlays = activeOverlays
+    ) => {
+      setSelectedLibraryId(item.id);
+      const scope = getJurisdictionBounds(nextJurisdiction);
+      const overlaysLabel = nextOverlays
+        .map((id) => RESPONSE_OVERLAY_SPECS.find((s) => s.id === id)?.shortLabel)
+        .filter(Boolean)
+        .join(', ');
+
+      // Direct local PNG/JPG/WebP/SVG map export (or pre-rasterized PDF / KMZ GroundOverlay)
+      if (item.imageDataUrl && item.imageDataUrl.startsWith('data:image/')) {
+        activeSourceRef.current = { kind: 'STATIC' };
+        onChange({
+          ...mapRef.current,
+          enabled: true,
+          attachmentMode: 'LOCAL_MAP_LIBRARY',
+          presetKind: 'REGIONAL_COP_SNAPSHOT',
+          title: item.name,
+          caption: `${scope.label}${overlaysLabel ? ` · Active Overlays: ${overlaysLabel}` : ''}.`,
+          sourceAttribution: item.sourceAttribution,
+          timestampIso: new Date().toISOString(),
+          referenceUrl: '',
+          imageDataUrl: item.imageDataUrl,
+          uploadedFileName: item.fileName || null,
+          uploadedFileMime: item.mimeType || 'image/png',
+        });
+        setFeedMessage(`Attached local map image "${item.name}" to this report.`);
+        return;
+      }
+
+      activeSourceRef.current = { kind: 'LOCAL_ITEM', item };
+      setCapturingId(item.id);
+      setFeedMessage(`Rendering "${item.name}" with active overlays...`);
+      try {
+        const effectiveOverlays: ResponseOverlayId[] =
+          item.kind === 'TREX_MGRS_TOPO' && !nextOverlays.includes('MGRS_USNG_GRID')
+            ? [...nextOverlays, 'MGRS_USNG_GRID']
+            : nextOverlays;
+
+        const vectors = [
+          ...(item.vectorFeatures || []),
+          ...allImportedVectors.filter(
+            (v) => !(item.vectorFeatures || []).some((iv) => iv.id === v.id)
+          ),
+        ];
+
+        const customBounds =
+          item.bounds ||
+          (item.vectorFeatures && item.vectorFeatures.length > 0
+            ? computeVectorFeaturesBounds(item.vectorFeatures)
+            : null);
+
+        const rendered = await renderLocalLibraryMapSnapshotDataUrl({
+          jurisdictionId: nextJurisdiction,
+          activeOverlays: effectiveOverlays,
+          customVectorFeatures: vectors,
+          localTileUrlTemplate: item.tileUrlTemplate,
+          customBounds,
+          minZoom: item.minZoom,
+          maxZoom: item.maxZoom,
+          customTitle: `${item.name.toUpperCase()} · ${scope.mgrsZoneLabel}`,
+          customSubtitle: `${scope.label}${overlaysLabel ? ` · ${overlaysLabel}` : ''}`,
+        });
+
+        onChange({
+          ...mapRef.current,
+          enabled: true,
+          attachmentMode: 'LOCAL_MAP_LIBRARY',
+          presetKind: 'REGIONAL_COP_SNAPSHOT',
+          title: `${item.name} (${scope.scopeType})`,
+          caption: `${scope.description}${overlaysLabel ? ` Layers: ${overlaysLabel}.` : ''}`,
+          sourceAttribution: `${item.sourceAttribution} (${rendered.baseSourceLabel})`,
+          timestampIso: new Date().toISOString(),
+          referenceUrl: '',
+          imageDataUrl: rendered.dataUrl,
+          uploadedFileName: item.fileName || null,
+          uploadedFileMime: rendered.mimeType,
+        });
+        setFeedMessage(`Attached "${item.name}" (${rendered.baseSourceLabel}) to this report.`);
+      } finally {
+        setCapturingId(null);
+      }
+    },
+    [jurisdictionId, activeOverlays, allImportedVectors, onChange]
+  );
+
+  const rerenderActiveIfDynamic = (
+    nextJurisdiction: JurisdictionScopeId,
+    nextOverlays: ResponseOverlayId[]
+  ) => {
+    if (!mapRef.current.enabled) return;
+    const src = activeSourceRef.current;
+    if (src.kind === 'NWS_ALERT') {
+      void handleCaptureNwsAlertSnapshot(src.alert, nextJurisdiction, nextOverlays);
+    } else if (src.kind === 'LOCAL_ITEM') {
+      void handleAttachLocalLibraryMap(src.item, nextJurisdiction, nextOverlays);
+    } else if (src.kind === 'PRESET' && mapRef.current.attachmentMode === 'MAP_FEED_SNAPSHOT') {
+      void renderAndAttachPreset(src.presetKind, nextJurisdiction, nextOverlays);
+    }
+  };
+
   const toggleOverlay = (id: ResponseOverlayId) => {
-    setActiveOverlays((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
+    const nextOverlays = activeOverlays.includes(id)
+      ? activeOverlays.filter((item) => item !== id)
+      : [...activeOverlays, id];
+    setActiveOverlays(nextOverlays);
+    rerenderActiveIfDynamic(jurisdictionId, nextOverlays);
+  };
+
+  const handleJurisdictionChange = (nextJurisdiction: JurisdictionScopeId) => {
+    setJurisdictionId(nextJurisdiction);
+    rerenderActiveIfDynamic(nextJurisdiction, activeOverlays);
+  };
+
+  const handleToggleEnabled = (enabled: boolean) => {
+    if (!enabled) {
+      onChange({ ...map, enabled: false });
+      return;
+    }
+    onChange({ ...map, enabled: true });
+    if (!map.imageDataUrl) {
+      if (map.attachmentMode === 'LOCAL_MAP_LIBRARY' && selectedLibraryItem) {
+        void handleAttachLocalLibraryMap(selectedLibraryItem);
+      } else if (map.attachmentMode === 'MAP_FEED_SNAPSHOT') {
+        void renderAndAttachPreset(map.presetKind);
+      }
+    }
   };
 
   const handleModeChange = (mode: ReportMapAttachmentMode) => {
@@ -91,19 +363,7 @@ export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorPr
   };
 
   const handleSelectPreset = (kind: ReportMapPresetKind) => {
-    const spec = REPORT_MAP_PRESETS.find((p) => p.kind === kind) || REPORT_MAP_PRESETS[0];
-    onChange({
-      ...map,
-      attachmentMode: 'MAP_FEED_SNAPSHOT',
-      presetKind: kind,
-      title: spec.defaultTitle,
-      caption: spec.defaultCaption,
-      sourceAttribution: spec.defaultSource,
-      referenceUrl: spec.defaultReferenceUrl,
-      timestampIso: new Date().toISOString(),
-      uploadedFileName: null,
-      uploadedFileMime: null,
-    });
+    void renderAndAttachPreset(kind);
   };
 
   const handleLoadActiveNwsAdvisories = async () => {
@@ -114,7 +374,7 @@ export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorPr
       setLiveAlerts(alerts.slice(0, 12));
       setFeedMessage(
         alerts.length > 0
-          ? `Loaded ${alerts.length} active NWS advisory/warning polygon(s). Select one below to capture over a geographic base map.`
+          ? `Loaded ${alerts.length} active NWS advisory/warning polygon(s). Click any alert below to capture & attach.`
           : 'No active NWS polygons currently issued for WA/OR/ID.'
       );
     } catch {
@@ -124,216 +384,253 @@ export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorPr
     }
   };
 
-  const handleCaptureNwsAlertSnapshot = async (alert: WeatherAlertFeature) => {
-    setCapturingId(alert.id);
-    setFeedMessage(`Rendering geographic base map & overlays for "${alert.event}"...`);
-    try {
-      const rendered = await renderNwsAlertMapSnapshotDataUrl(alert, {
-        jurisdictionId,
-        activeOverlays,
-        customVectorFeatures: allImportedVectors,
-        localTileUrlTemplate: selectedLibraryItem?.tileUrlTemplate,
-      });
-      onChange({
-        ...map,
-        enabled: true,
-        attachmentMode: 'MAP_FEED_SNAPSHOT',
-        presetKind: 'NWS_ADVISORY_AREA',
-        title: `NWS ${alert.event} — ${alert.areaDesc.slice(0, 60)}`,
-        caption: alert.headline || `${alert.event} (${alert.severity}) for ${alert.areaDesc}.`,
-        sourceAttribution: `${alert.senderName} (NWS / NOAA · ${rendered.baseSourceLabel})`,
-        timestampIso: alert.effective || new Date().toISOString(),
-        referenceUrl: alert.alertUrl,
-        imageDataUrl: rendered.dataUrl,
-        uploadedFileName: null,
-        uploadedFileMime: rendered.mimeType,
-      });
-      setFeedMessage(
-        `Captured NWS polygon over ${rendered.baseSourceLabel} for "${alert.event}".`
-      );
-    } finally {
-      setCapturingId(null);
-    }
-  };
-
-  const handleAttachLocalLibraryMap = async (item: LocalMapLibraryItem) => {
-    const scope = getJurisdictionBounds(jurisdictionId);
-    const overlaysLabel = activeOverlays
-      .map((id) => RESPONSE_OVERLAY_SPECS.find((s) => s.id === id)?.shortLabel)
-      .filter(Boolean)
-      .join(', ');
-
-    // Direct local PNG/JPG/WebP/SVG/PDF map export (e.g. T.REX / MGRS / local image)
-    if (item.imageDataUrl) {
-      onChange({
-        ...map,
-        enabled: true,
-        attachmentMode: 'LOCAL_MAP_LIBRARY',
-        presetKind: 'REGIONAL_COP_SNAPSHOT',
-        title: item.name,
-        caption: `${scope.label}${overlaysLabel ? ` · Active Overlays: ${overlaysLabel}` : ''}.`,
-        sourceAttribution: item.sourceAttribution,
-        timestampIso: new Date().toISOString(),
-        referenceUrl: '',
-        imageDataUrl: item.imageDataUrl,
-        uploadedFileName: item.fileName || null,
-        uploadedFileMime: item.mimeType || 'image/png',
-      });
-      setFeedMessage(`Attached local map asset "${item.name}" to this report.`);
-      return;
-    }
-
-    setCapturingId(item.id);
-    setFeedMessage(`Composing ${scope.scopeType} local map snapshot with selected overlays...`);
-    try {
-      const effectiveOverlays: ResponseOverlayId[] =
-        item.kind === 'TREX_MGRS_TOPO' && !activeOverlays.includes('MGRS_USNG_GRID')
-          ? [...activeOverlays, 'MGRS_USNG_GRID']
-          : activeOverlays;
-
-      const vectors = [
-        ...(item.vectorFeatures || []),
-        ...allImportedVectors.filter(
-          (v) => !(item.vectorFeatures || []).some((iv) => iv.id === v.id)
-        ),
-      ];
-
-      const rendered = await renderLocalLibraryMapSnapshotDataUrl({
-        jurisdictionId,
-        activeOverlays: effectiveOverlays,
-        customVectorFeatures: vectors,
-        localTileUrlTemplate: item.tileUrlTemplate,
-        customTitle: `${item.name.toUpperCase()} · ${scope.mgrsZoneLabel}`,
-        customSubtitle: `${scope.label}${overlaysLabel ? ` · ${overlaysLabel}` : ''}`,
-      });
-
-      onChange({
-        ...map,
-        enabled: true,
-        attachmentMode: 'LOCAL_MAP_LIBRARY',
-        presetKind: 'REGIONAL_COP_SNAPSHOT',
-        title: `${item.name} (${scope.scopeType})`,
-        caption: `${scope.description}${overlaysLabel ? ` Layers: ${overlaysLabel}.` : ''}`,
-        sourceAttribution: `${item.sourceAttribution} (${rendered.baseSourceLabel})`,
-        timestampIso: new Date().toISOString(),
-        referenceUrl: '',
-        imageDataUrl: rendered.dataUrl,
-        uploadedFileName: item.fileName || null,
-        uploadedFileMime: rendered.mimeType,
-      });
-      setFeedMessage(`Attached "${item.name}" (${rendered.baseSourceLabel}) to this report.`);
-    } finally {
-      setCapturingId(null);
-    }
-  };
-
-  const handleImportToLocalLibrary = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const processImportedFile = async (file: File, saveToLibrary: boolean) => {
     const lower = file.name.toLowerCase();
     const baseName = file.name.replace(/\.[^.]+$/, '');
 
-    if (lower.endsWith('.kml') || lower.endsWith('.geojson') || lower.endsWith('.json')) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result !== 'string') return;
-        try {
-          const features = lower.endsWith('.kml')
-            ? parseLocalKml(reader.result, baseName)
-            : parseLocalGeoJson(reader.result, baseName);
+    // 1. KMZ (zipped KML + optional GroundOverlay raster image)
+    if (lower.endsWith('.kmz')) {
+      setCapturingId('import-kmz');
+      setFeedMessage(`Extracting KMZ archive "${file.name}"...`);
+      try {
+        const buffer = await file.arrayBuffer();
+        const extracted = await extractKmzArchive(buffer);
+        const features = extracted.kmlTexts.flatMap((kml) => parseLocalKml(kml, baseName));
+
+        if (features.length === 0 && extracted.embeddedImageDataUrl) {
           const created: LocalMapLibraryItem = {
-            id: `local-vec-${Date.now()}`,
-            name: baseName,
-            kind: 'KML_GEOJSON_LAYER',
+            id: `local-kmz-${Date.now()}`,
+            name: `${baseName} (KMZ Overlay)`,
+            kind: 'PDF_IMAGE_MAP',
             jurisdictionId,
             fileName: file.name,
-            mimeType: file.type || 'application/geo+json',
-            vectorFeatures: features,
-            sourceAttribution: `Local Vector Layer (${file.name})`,
+            mimeType: 'image/png',
+            imageDataUrl: extracted.embeddedImageDataUrl,
+            sourceAttribution: `Imported KMZ Overlay (${file.name})`,
             addedAt: new Date().toISOString(),
           };
-          saveLocalMapLibraryItem(created);
-          setSelectedLibraryId(created.id);
-          if (!activeOverlays.includes('HAZARD_POLYGONS')) {
-            setActiveOverlays((prev) => [...prev, 'HAZARD_POLYGONS']);
-          }
-          setFeedMessage(
-            `Imported ${features.length} feature(s) from "${file.name}" into Local Map Library.`
-          );
-        } catch {
-          setFeedMessage(`Could not parse "${file.name}" as valid KML or GeoJSON.`);
+          if (saveToLibrary) saveLocalMapLibraryItem(created);
+          await handleAttachLocalLibraryMap(created);
+          return;
         }
-      };
-      reader.readAsText(file);
+
+        if (features.length === 0) {
+          setFeedMessage(`"${file.name}" did not contain recognizable KML placemarks or overlay images.`);
+          return;
+        }
+
+        const nextOverlays = activeOverlays.includes('HAZARD_POLYGONS')
+          ? activeOverlays
+          : ([...activeOverlays, 'HAZARD_POLYGONS'] as ResponseOverlayId[]);
+        setActiveOverlays(nextOverlays);
+
+        const created: LocalMapLibraryItem = {
+          id: `local-kmz-${Date.now()}`,
+          name: `${baseName} (KMZ)`,
+          kind: 'KML_GEOJSON_LAYER',
+          jurisdictionId,
+          fileName: file.name,
+          mimeType: 'application/vnd.google-earth.kmz',
+          vectorFeatures: features,
+          bounds: computeVectorFeaturesBounds(features),
+          sourceAttribution: `Local KMZ Layer (${file.name})`,
+          addedAt: new Date().toISOString(),
+        };
+        if (saveToLibrary) saveLocalMapLibraryItem(created);
+        await handleAttachLocalLibraryMap(created, jurisdictionId, nextOverlays);
+      } catch (err) {
+        setFeedMessage(
+          `Could not read KMZ "${file.name}": ${err instanceof Error ? err.message : 'Invalid archive'}`
+        );
+      } finally {
+        setCapturingId(null);
+      }
       return;
     }
 
+    // 2. KML / GeoJSON vector files
+    if (lower.endsWith('.kml') || lower.endsWith('.geojson') || lower.endsWith('.json')) {
+      setCapturingId('import-vector');
+      try {
+        const text = await file.text();
+        const features = lower.endsWith('.kml')
+          ? parseLocalKml(text, baseName)
+          : parseLocalGeoJson(text, baseName);
+        const nextOverlays = activeOverlays.includes('HAZARD_POLYGONS')
+          ? activeOverlays
+          : ([...activeOverlays, 'HAZARD_POLYGONS'] as ResponseOverlayId[]);
+        setActiveOverlays(nextOverlays);
+
+        const created: LocalMapLibraryItem = {
+          id: `local-vec-${Date.now()}`,
+          name: baseName,
+          kind: 'KML_GEOJSON_LAYER',
+          jurisdictionId,
+          fileName: file.name,
+          mimeType: file.type || 'application/geo+json',
+          vectorFeatures: features,
+          bounds: computeVectorFeaturesBounds(features),
+          sourceAttribution: `Local Vector Layer (${file.name})`,
+          addedAt: new Date().toISOString(),
+        };
+        if (saveToLibrary) saveLocalMapLibraryItem(created);
+        await handleAttachLocalLibraryMap(created, jurisdictionId, nextOverlays);
+      } catch {
+        setFeedMessage(`Could not parse "${file.name}" as valid KML or GeoJSON.`);
+      } finally {
+        setCapturingId(null);
+      }
+      return;
+    }
+
+    // 3. MBTiles / PMTiles archive — upload to local SQLite tile server in v8_backend
     if (lower.endsWith('.mbtiles') || lower.endsWith('.pmtiles')) {
-      const created: LocalMapLibraryItem = {
-        id: `local-tiles-${Date.now()}`,
-        name: `${baseName} (Local Tile Archive)`,
-        kind: 'MBTILES_LOCAL',
-        jurisdictionId,
-        fileName: file.name,
-        mimeType: 'application/vnd.mapbox-vector-tile',
-        tileUrlTemplate: `/maps/${encodeURIComponent(baseName)}/{z}/{x}/{y}.png`,
-        sourceAttribution: `Local Tile Archive (${file.name})`,
-        addedAt: new Date().toISOString(),
-      };
-      saveLocalMapLibraryItem(created);
-      setSelectedLibraryId(created.id);
-      setFeedMessage(
-        `Registered "${file.name}" in Local Map Library (auto-falls back to local vector base if tile server is offline).`
-      );
+      setCapturingId('import-mbtiles');
+      setFeedMessage(`Uploading "${file.name}" to local NVMe tile server...`);
+      try {
+        const res = lower.endsWith('.mbtiles')
+          ? await uploadMbtilesToVault(file)
+          : { ok: false, error: 'PMTiles registered with vector fallback.' };
+
+        const created: LocalMapLibraryItem = {
+          id: `local-tiles-${Date.now()}`,
+          name: res.ok && res.map ? res.map.name : `${baseName} (Local Tile Archive)`,
+          kind: 'MBTILES_LOCAL',
+          jurisdictionId,
+          fileName: file.name,
+          mimeType: 'application/vnd.sqlite3',
+          tileUrlTemplate:
+            res.ok && res.map
+              ? res.map.tileUrlTemplate
+              : `/maps/${encodeURIComponent(baseName)}/{z}/{x}/{y}.png`,
+          bounds: res.ok && res.map ? res.map.bounds : null,
+          minZoom: res.ok && res.map ? res.map.minzoom : undefined,
+          maxZoom: res.ok && res.map ? res.map.maxzoom : undefined,
+          sourceAttribution:
+            res.ok && res.map
+              ? `Local Vault MBTiles (${res.map.fileName} · Z${res.map.minzoom}–${res.map.maxzoom})`
+              : `Local Tile Archive (${file.name})`,
+          addedAt: new Date().toISOString(),
+        };
+        if (saveToLibrary) saveLocalMapLibraryItem(created);
+        if (res.ok && res.map) {
+          setVaultMbtiles((prev) => [
+            res.map!,
+            ...prev.filter((m) => m.id !== res.map!.id),
+          ]);
+        }
+        await handleAttachLocalLibraryMap(created);
+        if (!res.ok && res.error) {
+          setFeedMessage(`${res.error} Attached fallback map for "${file.name}".`);
+        }
+      } finally {
+        setCapturingId(null);
+      }
       return;
     }
 
-    // Image / T.REX export / PDF map file
+    // 4. PDF map — rasterize Page 1 to crisp PNG via local backend (sips / pdftoppm)
+    if (lower.endsWith('.pdf') || file.type === 'application/pdf') {
+      setCapturingId('import-pdf');
+      setFeedMessage(`Converting PDF map "${file.name}" (Page 1) to print-ready PNG...`);
+      try {
+        const res = await rasterizePdfMapViaBackend(file);
+        if (res.ok && res.dataUrl) {
+          const kind: LocalMapAssetKind = /trex|t\.rex|mgrs|usng|topo/i.test(file.name)
+            ? 'TREX_MGRS_TOPO'
+            : 'PDF_IMAGE_MAP';
+          const created: LocalMapLibraryItem = {
+            id: `local-pdf-${Date.now()}`,
+            name: baseName,
+            kind,
+            jurisdictionId,
+            fileName: file.name,
+            mimeType: 'image/png',
+            imageDataUrl: res.dataUrl,
+            sourceAttribution: `PDF Map Sheet (${file.name})`,
+            addedAt: new Date().toISOString(),
+          };
+          if (saveToLibrary) saveLocalMapLibraryItem(created);
+          activeSourceRef.current = { kind: 'STATIC' };
+          onChange({
+            ...mapRef.current,
+            enabled: true,
+            attachmentMode: saveToLibrary ? 'LOCAL_MAP_LIBRARY' : 'UPLOAD_IMAGE_FILE',
+            presetKind: saveToLibrary ? 'REGIONAL_COP_SNAPSHOT' : 'CUSTOM_UPLOAD',
+            title: baseName,
+            caption: `Page 1 map sheet rendered from ${file.name}.`,
+            sourceAttribution: `PDF Map Sheet (${file.name})`,
+            imageDataUrl: res.dataUrl,
+            uploadedFileName: file.name,
+            uploadedFileMime: 'image/png',
+            timestampIso: new Date().toISOString(),
+          });
+          setFeedMessage(`Rendered Page 1 of "${file.name}" and attached it to this report.`);
+        } else {
+          setFeedMessage(
+            res.error ||
+              `Could not rasterize "${file.name}". Make sure the local backend (127.0.0.1:5001) is running or export the map as PNG/JPG.`
+          );
+        }
+      } finally {
+        setCapturingId(null);
+      }
+      return;
+    }
+
+    // 5. Standard raster/SVG map image (PNG, JPG, WebP, GIF, SVG)
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result !== 'string') return;
       const kind: LocalMapAssetKind = /trex|t\.rex|mgrs|usng|topo/i.test(file.name)
         ? 'TREX_MGRS_TOPO'
         : 'PDF_IMAGE_MAP';
-      const created: LocalMapLibraryItem = {
-        id: `local-img-${Date.now()}`,
-        name: baseName,
-        kind,
-        jurisdictionId,
-        fileName: file.name,
-        mimeType: file.type || 'image/png',
+      if (saveToLibrary) {
+        const created: LocalMapLibraryItem = {
+          id: `local-img-${Date.now()}`,
+          name: baseName,
+          kind,
+          jurisdictionId,
+          fileName: file.name,
+          mimeType: file.type || 'image/png',
+          imageDataUrl: reader.result,
+          sourceAttribution: `Local Map Library (${file.name})`,
+          addedAt: new Date().toISOString(),
+        };
+        saveLocalMapLibraryItem(created);
+        setSelectedLibraryId(created.id);
+      }
+      activeSourceRef.current = { kind: 'STATIC' };
+      onChange({
+        ...mapRef.current,
+        enabled: true,
+        attachmentMode: saveToLibrary ? 'LOCAL_MAP_LIBRARY' : 'UPLOAD_IMAGE_FILE',
+        presetKind: saveToLibrary ? 'REGIONAL_COP_SNAPSHOT' : 'CUSTOM_UPLOAD',
+        title: baseName,
+        caption: mapRef.current.caption || `Operational map attached from ${file.name}.`,
+        sourceAttribution: `Uploaded Map (${file.name})`,
         imageDataUrl: reader.result,
-        sourceAttribution: `Local Map Library (${file.name})`,
-        addedAt: new Date().toISOString(),
-      };
-      saveLocalMapLibraryItem(created);
-      setSelectedLibraryId(created.id);
-      setFeedMessage(`Saved "${file.name}" to Local Map Library. Click "Render & Attach" to include in report.`);
+        uploadedFileName: file.name,
+        uploadedFileMime: file.type || 'image/png',
+        timestampIso: new Date().toISOString(),
+      });
+      setFeedMessage(`Attached "${file.name}" directly to this report.`);
     };
     reader.readAsDataURL(file);
   };
 
+  const handleImportToLocalLibrary = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    void processImportedFile(file, true);
+  };
+
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        onChange({
-          ...map,
-          enabled: true,
-          attachmentMode: 'UPLOAD_IMAGE_FILE',
-          presetKind: 'CUSTOM_UPLOAD',
-          title: map.title || file.name.replace(/\.[^.]+$/, ''),
-          sourceAttribution: map.sourceAttribution || `Uploaded File (${file.name})`,
-          imageDataUrl: reader.result,
-          uploadedFileName: file.name,
-          uploadedFileMime: file.type || 'application/octet-stream',
-          timestampIso: new Date().toISOString(),
-        });
-      }
-    };
-    reader.readAsDataURL(file);
+    void processImportedFile(file, false);
   };
 
   const isPreviewableImage = Boolean(
@@ -355,7 +652,7 @@ export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorPr
           <input
             type="checkbox"
             checked={map.enabled}
-            onChange={(e) => onChange({ ...map, enabled: e.target.checked })}
+            onChange={(e) => handleToggleEnabled(e.target.checked)}
             className="h-4 w-4 accent-[#FBBF24]"
           />
           <span>{map.enabled ? 'Map Included in Report' : 'Include Optional Map Block'}</span>
@@ -364,7 +661,7 @@ export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorPr
 
       {!map.enabled ? (
         <p className="text-xs text-slate-300">
-          Map block is omitted. Toggle on to attach a live NWS/COP snapshot, a zero-cost Local Map Library asset (KML, GeoJSON, .mbtiles, T.REX/MGRS topo, response overlays), or an uploaded image/PDF.
+          Map block is omitted. Toggle on to attach a live NWS/COP snapshot, a Local Map Library asset (.mbtiles, .kmz, .kml, GeoJSON, T.REX/MGRS topo, response overlays), or a PDF / image map.
         </p>
       ) : (
         <div className="space-y-3 pt-1">
@@ -431,7 +728,9 @@ export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorPr
                 <select
                   aria-label="Select jurisdiction map bounds"
                   value={jurisdictionId}
-                  onChange={(e) => setJurisdictionId(e.target.value as JurisdictionScopeId)}
+                  onChange={(e) =>
+                    handleJurisdictionChange(e.target.value as JurisdictionScopeId)
+                  }
                   className="eoc-input py-1 px-2 text-xs font-bold w-full sm:w-auto"
                 >
                   {JURISDICTION_PRESETS.map((j) => (
@@ -503,7 +802,7 @@ export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorPr
                       key={alert.id}
                       type="button"
                       disabled={capturingId !== null}
-                      onClick={() => handleCaptureNwsAlertSnapshot(alert)}
+                      onClick={() => void handleCaptureNwsAlertSnapshot(alert)}
                       className="w-full text-left p-2 rounded bg-[#0b0f19] border border-[#2c3e66] hover:border-[#FBBF24] text-xs cursor-pointer flex items-center justify-between gap-2 disabled:opacity-60"
                     >
                       <span className="truncate font-bold text-slate-100">
@@ -527,7 +826,8 @@ export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorPr
                       <button
                         key={snap.id}
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          activeSourceRef.current = { kind: 'STATIC' };
                           onChange({
                             ...map,
                             enabled: true,
@@ -541,8 +841,9 @@ export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorPr
                             imageDataUrl: snap.imageDataUrl,
                             uploadedFileName: null,
                             uploadedFileMime: 'image/png',
-                          })
-                        }
+                          });
+                          setFeedMessage(`Attached saved COP snapshot "${snap.title}" to this report.`);
+                        }}
                         className="eoc-button adaptive-control px-2.5 py-1 text-xs"
                       >
                         <Camera size={13} className="text-[#FBBF24]" aria-hidden="true" />
@@ -555,28 +856,41 @@ export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorPr
             </div>
           )}
 
-          {/* OPTION 2: LOCAL MAP LIBRARY (.mbtiles, KML/GeoJSON, T.REX/MGRS, PDF/Images) */}
+          {/* OPTION 2: LOCAL MAP LIBRARY (.mbtiles, .kmz, .kml, GeoJSON, T.REX/MGRS, PDF/Images) */}
           {map.attachmentMode === 'LOCAL_MAP_LIBRARY' && (
             <div className="p-3 rounded-lg bg-[#131B2F] border border-[#2c3e66] space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-extrabold text-[#FBBF24]">
-                  Local Map Library (Zero Subscription Cost)
+                  Local Map Library — Click Any Map to Render &amp; Attach
                 </span>
                 <label className="eoc-button adaptive-control px-2.5 py-1 text-xs cursor-pointer">
                   <Upload size={13} className="text-[#FBBF24]" aria-hidden="true" />
-                  <span>Import KML / GeoJSON / .mbtiles / T.REX / PDF</span>
+                  <span>Import KMZ / KML / GeoJSON / .mbtiles / PDF / Image</span>
                   <input
                     type="file"
-                    accept=".kml,.geojson,.json,.mbtiles,.pmtiles,image/png,image/jpeg,image/webp,image/svg+xml,application/pdf"
+                    accept=".kmz,.kml,.geojson,.json,.mbtiles,.pmtiles,image/png,image/jpeg,image/webp,image/svg+xml,application/pdf"
                     onChange={handleImportToLocalLibrary}
                     className="sr-only"
                   />
                 </label>
               </div>
 
-              <div className="space-y-1.5 max-h-44 overflow-y-auto custom-scroll pr-1">
-                {localMapLibrary.map((item) => {
+              {vaultMapsDir && (
+                <div className="text-[11px] text-slate-300 flex items-center gap-1.5">
+                  <HardDrive size={12} className="text-[#FBBF24] shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    Offline MBTiles vault folder: <code className="text-sky-200">{vaultMapsDir}</code>
+                  </span>
+                </div>
+              )}
+
+              <div className="space-y-1.5 max-h-48 overflow-y-auto custom-scroll pr-1">
+                {combinedLibrary.map((item) => {
                   const isSelected = selectedLibraryItem?.id === item.id;
+                  const isAttachedInReport =
+                    isSelected &&
+                    map.attachmentMode === 'LOCAL_MAP_LIBRARY' &&
+                    Boolean(map.imageDataUrl);
                   return (
                     <div
                       key={item.id}
@@ -588,8 +902,9 @@ export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorPr
                     >
                       <button
                         type="button"
-                        onClick={() => setSelectedLibraryId(item.id)}
-                        className="text-left min-w-0 flex-1 cursor-pointer bg-transparent border-0 p-0"
+                        disabled={capturingId !== null}
+                        onClick={() => void handleAttachLocalLibraryMap(item)}
+                        className="text-left min-w-0 flex-1 cursor-pointer bg-transparent border-0 p-0 disabled:opacity-60"
                       >
                         <div className="font-extrabold text-slate-100 truncate">{item.name}</div>
                         <div className="text-[11px] text-slate-300 truncate">
@@ -603,10 +918,23 @@ export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorPr
                         <button
                           type="button"
                           disabled={capturingId !== null}
-                          onClick={() => handleAttachLocalLibraryMap(item)}
-                          className="eoc-button-primary px-2.5 py-1 text-[11px] disabled:opacity-60"
+                          onClick={() => void handleAttachLocalLibraryMap(item)}
+                          className={`px-2.5 py-1 text-[11px] rounded font-extrabold cursor-pointer disabled:opacity-60 inline-flex items-center gap-1 ${
+                            isAttachedInReport
+                              ? 'bg-emerald-950 border border-emerald-500 text-emerald-100'
+                              : 'eoc-button-primary'
+                          }`}
                         >
-                          {capturingId === item.id ? 'Rendering...' : 'Render & Attach'}
+                          {capturingId === item.id ? (
+                            <span>Rendering...</span>
+                          ) : isAttachedInReport ? (
+                            <>
+                              <CheckCircle2 size={12} aria-hidden="true" />
+                              <span>Attached</span>
+                            </>
+                          ) : (
+                            <span>Attach Map</span>
+                          )}
                         </button>
                         {!item.isBuiltIn && (
                           <button
@@ -627,19 +955,25 @@ export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorPr
             </div>
           )}
 
-          {/* OPTION 3: UPLOAD MAP IMAGE / FILE */}
+          {/* OPTION 3: UPLOAD MAP IMAGE / PDF / KMZ / MBTILES */}
           {map.attachmentMode === 'UPLOAD_IMAGE_FILE' && (
             <div className="p-3 rounded-lg bg-[#131B2F] border border-[#2c3e66] space-y-2.5">
               <div className="text-xs text-slate-200">
-                Attach a downloaded utility outage map, T.REX/MGRS topo graphic, regional hazard PNG/JPG, or PDF briefing map from this device.
+                Attach a local PDF map sheet (Page 1 auto-renders to PNG), PNG/JPG graphic, KMZ/KML overlay, or `.mbtiles` pack from this device.
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <label className="eoc-button-primary adaptive-control text-xs cursor-pointer">
                   <Upload size={14} aria-hidden="true" />
-                  <span>{map.uploadedFileName ? 'Replace Map Image / File' : 'Choose Map Image / File'}</span>
+                  <span>
+                    {capturingId
+                      ? 'Processing Map File...'
+                      : map.uploadedFileName
+                        ? 'Replace Map File'
+                        : 'Choose Map File (PDF, PNG/JPG, KMZ, MBTiles)'}
+                  </span>
                   <input
                     type="file"
-                    accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,application/pdf"
+                    accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,application/pdf,.kmz,.kml,.geojson,.json,.mbtiles"
                     onChange={handleFileUpload}
                     className="sr-only"
                   />
@@ -667,19 +1001,21 @@ export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorPr
               <div className="flex items-center justify-between text-[11px] font-bold text-slate-300 px-1">
                 <span>
                   {isPreviewableImage
-                    ? 'Attached Map Preview (Full-Width in Report)'
+                    ? 'Attached Map Preview (Embedded Full-Width in Report)'
                     : `Attached File: ${map.uploadedFileName || 'Map Document'}`}
                 </span>
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    activeSourceRef.current = { kind: 'STATIC' };
                     onChange({
                       ...map,
                       imageDataUrl: null,
                       uploadedFileName: null,
                       uploadedFileMime: null,
-                    })
-                  }
+                    });
+                    setFeedMessage('Cleared attached map image.');
+                  }}
                   className="inline-flex items-center gap-1 text-red-300 hover:text-red-100 cursor-pointer border-0 bg-transparent"
                 >
                   <X size={13} aria-hidden="true" />

@@ -10,10 +10,19 @@ import {
   classifySignalCardCategory,
   HazardSignalsPanel,
 } from '../modules/watchOfficer/HazardSignalsPanel';
-import { JurisdictionEocStatusBoard } from '../modules/watchOfficer/JurisdictionEocStatusBoard';
+import {
+  describeSignalMapFlyTo,
+  resolveSignalMapTarget,
+} from '../modules/watchOfficer/signalMapTarget';
+import type { HazardSignal } from '../modules/watchOfficer/types';
+import {
+  buildJurisdictionStatusTooltip,
+  JurisdictionEocStatusBoard,
+} from '../modules/watchOfficer/JurisdictionEocStatusBoard';
 import {
   applySignalsToJurisdictionEocState,
   createDefaultJurisdictionEocState,
+  STATUS_STALE_THRESHOLD_MS,
 } from '../modules/watchOfficer/jurisdictionEocStatusStore';
 import { parseGmailSignalDraft } from '../modules/escalation/workspacePayloads';
 import {
@@ -471,5 +480,258 @@ describe('Layout Deduplication: Signals Feed & Sidebar Master Settings', () => {
       catPdc.cardAccentClass,
     ]);
     expect(uniqueAccents.size).toBe(5);
+  });
+
+  it('uses a subtle right-edge Gmail accent, caps top-right pills to severity + at most one key hazard tag, and renders secondary metadata as muted text with tooltips', () => {
+    const gmailEnsElevated = parseGmailSignalDraft(
+      'USGS ENS: M4.4 Earthquake — 6 km W of Edmonds, WA',
+      'USGS ENS <ens@ens.usgs.gov>',
+      'Depth: 11.4 km at 47.810°N, 122.410°W. PAGER: GREEN. https://earthquake.usgs.gov/earthquakes/eventpage/uw62099901',
+      {
+        mailbox: 'watchcenter@cascadia-em.com',
+        deliveredMailboxes: [
+          'watchcenter@cascadia-em.com',
+          'administrator@cascadia-em.com',
+        ],
+        sourceUrl: 'https://earthquake.usgs.gov/earthquakes/eventpage/uw62099901',
+      }
+    );
+
+    const tsunamiQuake = parseGmailSignalDraft(
+      'USGS ENS: M7.1 Earthquake — Offshore Washington Coast (Tsunami Warning)',
+      'USGS ENS <ens@ens.usgs.gov>',
+      'Depth: 15.0 km at 47.400°N, 125.100°W. PAGER: ORANGE. Tsunami Warning issued. https://earthquake.usgs.gov/earthquakes/eventpage/uw62099902',
+      {
+        mailbox: 'watchcenter@cascadia-em.com',
+        sourceUrl: 'https://earthquake.usgs.gov/earthquakes/eventpage/uw62099902',
+      }
+    );
+
+    const html = renderToStaticMarkup(
+      React.createElement(HazardSignalsPanel, {
+        addedReportSignalIds: [],
+        initialSignals: [gmailEnsElevated, tsunamiQuake],
+        onLogSignal: () => {},
+        onPullIntoReport: () => {},
+        onPromoteToAdvisory: () => {},
+      })
+    );
+
+    // GMAIL / EMAIL appears only once (in the top Gmail intake bar), never duplicated as a card pill
+    expect(countMatches(html, /GMAIL \/ EMAIL/g)).toBe(1);
+    expect(html).not.toContain('cem-gmail-pill');
+
+    // Gmail cards carry the subtle right-edge vertical accent + Source: Gmail inbox feed tooltip
+    expect(countMatches(html, /cem-signal-card--gmail-source/g)).toBe(2);
+    expect(html).toContain('Source: Gmail inbox feed');
+
+    // Non-tsunami elevated Gmail card has ONLY severity in top-right (no OFFICIAL / PAGER GREEN / PNW pills)
+    // Tsunami card has severity + single key hazard tag (TSUNAMI) -> total 2 severity + 1 hazard = 3 top-right tags across 2 cards
+    expect(countMatches(html, /data-signal-tag="severity"/g)).toBe(2);
+    expect(countMatches(html, /data-signal-tag="hazard"/g)).toBe(1);
+    expect(html).toContain('>TSUNAMI<');
+
+    // Secondary metadata renders as plain muted metadata text with hover tooltips
+    expect(html).toContain('Official');
+    expect(html).toContain('Authoritative official source: OFFICIAL · USGS ENS');
+    expect(html).toContain('PAGER Green');
+    expect(html).toContain('USGS PAGER Green');
+    expect(html).toContain('PNW · Puget Sound');
+    expect(html).toContain('2 Cascadia inboxes (deduped)');
+    expect(html).not.toContain('>OFFICIAL · USGS ENS<');
+    expect(html).not.toContain('>PAGER GREEN<');
+    expect(html).not.toContain('>PNW · PUGET SOUND<');
+  });
+
+  it('renders quiet borderless Regional EOC status labels with staleness and unreported hover tooltips', () => {
+    const baseState = createDefaultJurisdictionEocState();
+    const staleTimestamp = new Date(Date.now() - STATUS_STALE_THRESHOLD_MS - 3_600_000).toISOString();
+    const stateWithStale = {
+      ...baseState,
+      jurisdictions: {
+        ...baseState.jurisdictions,
+        SEOC: {
+          ...baseState.jurisdictions.SEOC,
+          status: 'MONITORING' as const,
+          sourceChannel: 'SEOC_REPORT' as const,
+          sourceLabel: 'SEOC Report',
+          updatedAt: staleTimestamp,
+          updatedBy: 'Watch Officer',
+          verified: true,
+        },
+      },
+    };
+
+    const html = renderToStaticMarkup(
+      React.createElement(JurisdictionEocStatusBoard, {
+        state: stateWithStale,
+        swarms: [],
+        onUpdateJurisdiction: () => {},
+        onUpdateAwc: () => {},
+      })
+    );
+
+    expect(html).toContain('MONITORING · STALE');
+    expect(html).toContain('UNREPORTED');
+    expect(html).toContain('cem-eoc-status-label--stale');
+    expect(html).toContain('cem-eoc-status-label--unreported');
+    // Heavy pill borders removed from status labels
+    expect(html).not.toContain('border-slate-500');
+    expect(html).not.toContain('border-[#FBBF24]/80');
+
+    // Hover tooltips explain staleness and unreported states
+    const staleTip = buildJurisdictionStatusTooltip(stateWithStale.jurisdictions.SEOC, true);
+    const unreportedTip = buildJurisdictionStatusTooltip(
+      stateWithStale.jurisdictions.SNOHOMISH,
+      false
+    );
+    expect(staleTip).toContain('over 12 hours old (stale)');
+    expect(unreportedTip).toContain('No EOC status report has been received yet');
+    expect(html).toContain('over 12 hours old (stale)');
+    expect(html).toContain('No EOC status report has been received yet');
+  });
+
+  it('resolves exact coordinates (with Pacific 180° normalization) and sensible regional fallbacks for all threat types', () => {
+    const localQuake: HazardSignal = {
+      id: 'usgs-edmonds-1',
+      source: 'USGS',
+      severity: 'WARNING',
+      title: 'M3.8 Earthquake — 5 km W of Edmonds, WA',
+      summary: 'Depth 10 km.',
+      timestamp: '2026-12-11T20:00:00.000Z',
+      region: '5 km W of Edmonds, WA',
+      lat: 47.81,
+      lon: -122.41,
+      magnitude: 3.8,
+    };
+    const quakeTarget = resolveSignalMapTarget(localQuake);
+    expect(quakeTarget.hasExactCoordinates).toBe(true);
+    expect(quakeTarget.lat).toBe(47.81);
+    expect(quakeTarget.lon).toBe(-122.41);
+    expect(quakeTarget.pacificLon).toBeCloseTo(237.59, 4);
+    expect(describeSignalMapFlyTo(quakeTarget).title).toContain('47.8100° N, 122.4100° W');
+
+    const westPacificQuake: HazardSignal = {
+      id: 'usgs-japan-1',
+      source: 'USGS',
+      severity: 'CRITICAL',
+      title: 'M6.8 Earthquake — Off East Coast of Honshu, Japan',
+      summary: 'Tsunami information statement.',
+      timestamp: '2026-12-11T20:00:00.000Z',
+      region: 'Off East Coast of Honshu, Japan',
+      lat: 38.2,
+      lon: 142.4,
+      tsunamiFlag: true,
+    };
+    const japanTarget = resolveSignalMapTarget(westPacificQuake);
+    expect(japanTarget.pacificLon).toBe(142.4);
+    expect(japanTarget.enableLayers).toContain('tsunami');
+
+    const weatherAlert: HazardSignal = {
+      id: 'nws-wind-1',
+      source: 'NWS_NOAA',
+      severity: 'WARNING',
+      title: 'High Wind Warning',
+      summary: 'Gusts to 55 mph across Snohomish County and Edmonds 98026.',
+      timestamp: '2026-12-11T20:05:00.000Z',
+      region: 'Snohomish County; Edmonds, WA',
+    };
+    const weatherTarget = resolveSignalMapTarget(weatherAlert);
+    expect(weatherTarget.hasExactCoordinates).toBe(false);
+    expect(weatherTarget.locationLabel).toBe('Edmonds / South Snohomish, WA');
+    expect(weatherTarget.pacificLon).toBeCloseTo(237.6226, 3);
+    expect(describeSignalMapFlyTo(weatherTarget).title).toContain(
+      'Edmonds / South Snohomish, WA region view'
+    );
+
+    const genericManual: HazardSignal = {
+      id: 'manual-generic-1',
+      source: 'MANUAL_WATCH',
+      severity: 'ADVISORY',
+      title: 'Routine Utility Liaison Check',
+      summary: 'Monitoring local power substation telemetry.',
+      timestamp: '2026-12-11T20:10:00.000Z',
+      region: 'Local Watch Area',
+    };
+    const fallbackTarget = resolveSignalMapTarget(genericManual);
+    expect(fallbackTarget.hasExactCoordinates).toBe(false);
+    expect(fallbackTarget.locationLabel).toBe('Puget Sound, WA');
+  });
+
+  it('renders Globe fly-to on all threat cards and unifies bottom-right actions into divided logical groups with accessible tooltips', () => {
+    const tsunamiQuake: HazardSignal = {
+      id: 'usgs-tsunami-1',
+      source: 'USGS',
+      severity: 'CRITICAL',
+      title: 'M7.2 Earthquake — Offshore Washington Coast',
+      summary: 'Tsunami Warning issued; PAGER Orange.',
+      timestamp: '2026-12-11T20:00:00.000Z',
+      region: 'Offshore Washington Coast',
+      lat: 47.4,
+      lon: -125.1,
+      magnitude: 7.2,
+      pagerAlert: 'orange',
+      tsunamiFlag: true,
+      url: 'https://earthquake.usgs.gov/earthquakes/eventpage/uw62100001',
+      sourceUrl: 'https://earthquake.usgs.gov/earthquakes/eventpage/uw62100001',
+      pagerUrl: 'https://earthquake.usgs.gov/earthquakes/eventpage/uw62100001/pager',
+      tsunamiUrl: 'https://www.tsunami.gov/',
+    };
+    const weatherAlert: HazardSignal = {
+      id: 'nws-flood-1',
+      source: 'NWS_NOAA',
+      severity: 'WARNING',
+      title: 'Flood Watch',
+      summary: 'Heavy rainfall expected in King County.',
+      timestamp: '2026-12-11T20:05:00.000Z',
+      region: 'King County, WA',
+      sourceUrl: 'https://alerts.weather.gov/cap/wa.php',
+    };
+    const manualSignal: HazardSignal = {
+      id: 'manual-watch-1',
+      source: 'MANUAL_WATCH',
+      severity: 'ADVISORY',
+      title: 'Substation Feeder Monitoring',
+      summary: 'Utility partner monitoring feeder load.',
+      timestamp: '2026-12-11T20:10:00.000Z',
+      region: 'Snohomish County, WA',
+      verified: false,
+    };
+
+    const html = renderToStaticMarkup(
+      React.createElement(HazardSignalsPanel, {
+        addedReportSignalIds: ['nws-flood-1'],
+        initialSignals: [tsunamiQuake, weatherAlert, manualSignal],
+        onLogSignal: () => {},
+        onPullIntoReport: () => {},
+        onPromoteToAdvisory: () => {},
+      })
+    );
+
+    // All 3 threat cards (seismic, weather, and manual) get a Globe fly-to button
+    expect(countMatches(html, /data-action="fly-to-map"/g)).toBe(3);
+    expect(html).toContain('Fly to Offshore Washington Coast (47.4000° N, 125.1000° W) on Regional Hazard Map');
+    expect(html).toContain('Fly to King County / Seattle Metro, WA region view on Regional Hazard Map');
+    expect(html).toContain('Fly to Snohomish County, WA region view on Regional Hazard Map');
+
+    // Logical groups & subtle vertical dividers present across cards
+    expect(countMatches(html, /data-action-group="threat-map"/g)).toBe(3);
+    expect(countMatches(html, /data-action-group="source-link"/g)).toBe(2); // 2 cards have sourceUrl
+    expect(countMatches(html, /data-action-group="copy"/g)).toBe(3);
+    expect(countMatches(html, /data-action-group="report"/g)).toBe(3);
+    // Dividers: 3 on each of the 2 URL cards + 2 on the manual card without URL = 8 total
+    expect(countMatches(html, /class="cem-action-divider"/g)).toBe(8);
+
+    // Existing tsunami, PAGER, and USGS detail icons preserved inside Threat & Map group
+    expect(html).toContain('Open Tsunami Message / Bulletin (NOAA / NTWC)');
+    expect(html).toContain('Open USGS PAGER Impact Report (ORANGE)');
+    expect(html).toContain('Open USGS Earthquake Event &amp; Telemetry Page');
+
+    // Report group includes Add-to-report, Verify/Acknowledge, and Overflow menu on every card
+    expect(countMatches(html, /data-action="add-to-report"/g)).toBe(3);
+    expect(countMatches(html, /data-action="verify-acknowledge"/g)).toBe(3);
+    expect(countMatches(html, /data-action="overflow-menu"/g)).toBe(3);
+    expect(html).toContain('Verify and mark signal confirmed after authoritative agency cross-check');
+    expect(html).toContain('Acknowledge and mark threat signal reviewed');
   });
 });

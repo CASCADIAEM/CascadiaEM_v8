@@ -47,8 +47,12 @@ export interface LocalMapLibraryItem {
   jurisdictionId: JurisdictionScopeId;
   fileName?: string;
   mimeType?: string;
-  /** Optional local tile template (e.g. /maps/tiles/{z}/{x}/{y}.png or local mbtiles proxy) */
+  /** Optional local tile template (e.g. http://127.0.0.1:5001/api/v1/maps/mbtiles/<id>/{z}/{x}/{y}.png) */
   tileUrlTemplate?: string;
+  /** Optional geographic bounds [minLon, minLat, maxLon, maxLat] for MBTiles / KMZ framing */
+  bounds?: [number, number, number, number] | null;
+  minZoom?: number;
+  maxZoom?: number;
   /** Optional data URL for local PNG/JPG/WebP/SVG/PDF map exports (including T.REX / MGRS exports) */
   imageDataUrl?: string | null;
   /** Parsed local KML/GeoJSON vector geometries */
@@ -200,6 +204,29 @@ export const BUILT_IN_LOCAL_MAPS: LocalMapLibraryItem[] = [
 
 const STORAGE_KEY = 'cem_v8_local_map_library_items';
 const CHANGE_EVENT = 'cem:local-map-library-changed';
+
+export function computeVectorFeaturesBounds(
+  features: LocalVectorFeature[]
+): [number, number, number, number] | null {
+  let minLon = Infinity;
+  let maxLon = -Infinity;
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+
+  for (const feat of features) {
+    for (const [lon, lat] of feat.coordinates) {
+      if (Number.isFinite(lon) && Number.isFinite(lat)) {
+        if (lon < minLon) minLon = lon;
+        if (lon > maxLon) maxLon = lon;
+        if (lat < minLat) minLat = lat;
+        if (lat > maxLat) maxLat = lat;
+      }
+    }
+  }
+
+  if (!Number.isFinite(minLon) || !Number.isFinite(minLat)) return null;
+  return [minLon, minLat, maxLon, maxLat];
+}
 
 export function getJurisdictionBounds(id: JurisdictionScopeId): JurisdictionBounds {
   return JURISDICTION_PRESETS.find((j) => j.id === id) || JURISDICTION_PRESETS[0];

@@ -32,7 +32,6 @@ import {
 } from './types';
 import {
   buildWatchReportGoogleDocTokens,
-  createDefaultMapAttachment,
   deduplicateTitleDateStamp,
   formatWatchReportTitle,
   generateWatchReportId,
@@ -40,8 +39,8 @@ import {
   syncReportTitleForTypeSwitch,
   syncReportTitleUrgencyAndDate,
   type Ics201BriefingHeader,
-  type OptionalReportMapAttachment,
 } from './ics201ReportModel';
+import { useWatchReportMapDraft } from './reportMapAttachmentStore';
 import {
   buildCombinationReportPackage,
   buildFormattedEmailReport,
@@ -137,9 +136,7 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
     createDefaultReportSchemaData(levelMeta.title)
   );
   const [factsVerified, setFactsVerified] = useState(true);
-  const [mapAttachment, setMapAttachment] = useState<OptionalReportMapAttachment>(
-    createDefaultMapAttachment
-  );
+  const [mapAttachment, setMapAttachment] = useWatchReportMapDraft(isExerciseMode ? 1 : 0);
   const [showPreview, setShowPreview] = useState(false);
 
   const [entryText, setEntryText] = useState('');
@@ -386,9 +383,27 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
       win.document.write(printableHtml);
       win.document.close();
       win.focus();
-      window.setTimeout(() => {
-        win.print();
-      }, 220);
+
+      const imgs = Array.from(win.document.images || []);
+      const waitForImages = Promise.all(
+        imgs.map((img) => {
+          if (img.complete && img.naturalWidth > 0) {
+            return typeof img.decode === 'function' ? img.decode().catch(() => undefined) : Promise.resolve();
+          }
+          return new Promise<void>((resolve) => {
+            img.addEventListener('load', () => resolve(), { once: true });
+            img.addEventListener('error', () => resolve(), { once: true });
+          });
+        })
+      );
+      const maxWait = new Promise<void>((resolve) => {
+        window.setTimeout(resolve, 1500);
+      });
+      Promise.race([waitForImages, maxWait]).finally(() => {
+        window.setTimeout(() => {
+          win.print();
+        }, 120);
+      });
     }
   };
 

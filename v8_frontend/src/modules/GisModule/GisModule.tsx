@@ -16,6 +16,11 @@ import {
   type HazardReportPayload,
 } from '../watchOfficer/watchReportDraftStore';
 import {
+  consumePendingSignalMapFlyTo,
+  SIGNAL_MAP_FLY_TO_EVENT,
+  type SignalMapFlyToTarget,
+} from '../watchOfficer/signalMapTarget';
+import {
   addDisciplineCopItem,
   DEFAULT_DISCIPLINE_LAYERS,
   removeDisciplineCopItem,
@@ -255,6 +260,59 @@ export const GisModule: React.FC = () => {
       mapInstance.setView([47.3, toPacificLon(-120.5)], 7, { animate: true });
     }
   };
+
+  const applySignalMapFlyTo = useCallback(
+    (target: SignalMapFlyToTarget) => {
+      if (!mapInstance) return;
+      const reduceMotion =
+        typeof window !== 'undefined' &&
+        Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+      const center: [number, number] = [target.lat, target.pacificLon];
+
+      if (typeof mapInstance.flyTo === 'function' && !reduceMotion) {
+        mapInstance.flyTo(center, target.zoom, { animate: true, duration: 0.85 });
+      } else if (typeof mapInstance.setView === 'function') {
+        mapInstance.setView(center, target.zoom, { animate: false });
+      }
+
+      if (target.enableLayers.length > 0) {
+        setLayers((prev) => {
+          const next = { ...prev };
+          for (const key of target.enableLayers) {
+            next[key] = true;
+          }
+          return next;
+        });
+      }
+
+      setReportNotice(
+        `Focused map on ${target.locationLabel} (${
+          target.hasExactCoordinates ? 'exact coordinates' : 'regional view'
+        }) — ${target.title}`
+      );
+    },
+    [mapInstance]
+  );
+
+  // Consume any pending Watch Center Globe fly-to request once the Leaflet map mounts
+  useEffect(() => {
+    if (!mapInstance) return;
+    const pending = consumePendingSignalMapFlyTo();
+    if (pending) {
+      applySignalMapFlyTo(pending);
+    }
+    const handleFlyToEvent = (event: Event) => {
+      const detail = (event as CustomEvent<SignalMapFlyToTarget>).detail;
+      if (detail) {
+        consumePendingSignalMapFlyTo();
+        applySignalMapFlyTo(detail);
+      }
+    };
+    window.addEventListener(SIGNAL_MAP_FLY_TO_EVENT, handleFlyToEvent);
+    return () => {
+      window.removeEventListener(SIGNAL_MAP_FLY_TO_EVENT, handleFlyToEvent);
+    };
+  }, [mapInstance, applySignalMapFlyTo]);
 
   const handleAddHazardToReport = useCallback(
     (hazard: HazardReportPayload) => {

@@ -14,14 +14,34 @@ import {
 import {
   EOC_STATUS_LABELS,
   isJurisdictionStatusStale,
+  STATUS_STALE_THRESHOLD_MS,
   TRACKED_JURISDICTION_ORDER,
   type JurisdictionEocBoardState,
+  type JurisdictionEocRecord,
   type JurisdictionEocStatus,
   type SeocAwcCondition,
   type StatusUpdateChannel,
   type TrackedJurisdictionId,
 } from './jurisdictionEocStatusStore';
+import { HelpTip } from '../../components/ui/HelpTip';
 import type { EarthquakeSwarmCluster } from './signalTriageEngine';
+
+export function buildJurisdictionStatusTooltip(
+  rec: JurisdictionEocRecord,
+  stale: boolean
+): string {
+  const staleHours = Math.round(STATUS_STALE_THRESHOLD_MS / (60 * 60 * 1000));
+  if (rec.status === 'UNREPORTED') {
+    return `No EOC status report has been received yet for ${rec.name}. Status remains Unreported until an incoming SEOC/county report, Gmail alert, phone call, or radio update is logged.`;
+  }
+  const formattedTime = rec.updatedAt ? new Date(rec.updatedAt).toLocaleString() : 'unknown time';
+  if (stale) {
+    return `${rec.name} was last reported as ${EOC_STATUS_LABELS[rec.status]} (${formattedTime} via ${rec.sourceLabel}), which is over ${staleHours} hours old (stale). Confirm current posture via SEOC report, phone, or radio.`;
+  }
+  return `${rec.name}: ${EOC_STATUS_LABELS[rec.status]} (reported ${formattedTime} via ${rec.sourceLabel}).${
+    rec.note ? ` ${rec.note}` : ''
+  }`;
+}
 
 interface JurisdictionEocStatusBoardProps {
   state: JurisdictionEocBoardState;
@@ -130,20 +150,20 @@ export const JurisdictionEocStatusBoard: React.FC<JurisdictionEocStatusBoardProp
     setEditingAwc(false);
   };
 
-  const statusPillStyle = (status: JurisdictionEocStatus, stale: boolean): string => {
+  const statusLabelClass = (status: JurisdictionEocStatus, stale: boolean): string => {
     if (status === 'UNREPORTED') {
-      return 'bg-slate-800 text-slate-200 border-slate-500';
+      return 'cem-eoc-status-label cem-eoc-status-label--unreported';
     }
     if (stale) {
-      return 'bg-amber-950/90 text-amber-200 border-[#FBBF24]/80';
+      return 'cem-eoc-status-label cem-eoc-status-label--stale';
     }
     if (status === 'ACTIVATED') {
-      return 'bg-red-700 text-white border-red-400';
+      return 'cem-eoc-status-label cem-eoc-status-label--activated';
     }
     if (status === 'STANDBY') {
-      return 'bg-orange-700 text-white border-orange-300';
+      return 'cem-eoc-status-label cem-eoc-status-label--standby';
     }
-    return 'bg-emerald-800 text-emerald-50 border-emerald-400';
+    return 'cem-eoc-status-label cem-eoc-status-label--monitoring';
   };
 
   const showAwcBanner = state.seocAwc.condition !== 'NORMAL' && !state.seocAwc.acknowledged;
@@ -185,6 +205,7 @@ export const JurisdictionEocStatusBoard: React.FC<JurisdictionEocStatusBoardProp
                 <button
                   type="button"
                   onClick={onAddAwcToReport}
+                  title="Insert this SEOC Alert & Warning Center notice into your active Spot Report"
                   className="px-2 py-0.5 rounded bg-[#0b0f19]/70 hover:bg-[#0b0f19] text-[#FBBF24] text-[11px] font-bold border-0 cursor-pointer inline-flex items-center gap-1"
                 >
                   <FilePlus2 size={12} aria-hidden="true" />
@@ -194,6 +215,7 @@ export const JurisdictionEocStatusBoard: React.FC<JurisdictionEocStatusBoardProp
               <button
                 type="button"
                 onClick={() => onUpdateAwc({ acknowledged: true })}
+                title="Acknowledge and hide this SEOC Alert & Warning Center banner"
                 className="px-2 py-0.5 rounded bg-black/30 hover:bg-black/50 text-current text-[11px] font-bold border-0 cursor-pointer"
               >
                 Acknowledge
@@ -225,6 +247,7 @@ export const JurisdictionEocStatusBoard: React.FC<JurisdictionEocStatusBoardProp
                 type="button"
                 onClick={onClearAllSwarms}
                 aria-label="Clear all earthquake swarm alerts"
+                title="Dismiss all active earthquake swarm banners (can be restored from the EOC status bar)"
                 className="px-2 py-0.5 rounded bg-[#0b0f19]/85 hover:bg-[#0b0f19] text-slate-100 hover:text-white border border-amber-400/45 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1 shrink-0"
               >
                 <X size={12} aria-hidden="true" />
@@ -248,6 +271,7 @@ export const JurisdictionEocStatusBoard: React.FC<JurisdictionEocStatusBoardProp
                     <button
                       type="button"
                       onClick={() => onAddSwarmToReport(swarm)}
+                      title={`Add ${swarm.regionLabel} earthquake swarm summary to your active Spot Report`}
                       className="px-2 py-0.5 rounded bg-[#0b0f19]/80 hover:bg-[#0b0f19] text-[#FBBF24] text-[11px] font-bold border-0 cursor-pointer inline-flex items-center gap-1 shrink-0"
                     >
                       <FilePlus2 size={12} aria-hidden="true" />
@@ -281,12 +305,19 @@ export const JurisdictionEocStatusBoard: React.FC<JurisdictionEocStatusBoardProp
             <span className="text-xs font-extrabold uppercase tracking-wide text-[#FBBF24]">
               Regional EOC Status (Report-Driven)
             </span>
+            <HelpTip
+              label="Regional EOC Status & Staleness"
+              text="Jurisdiction EOC statuses remain Unreported until confirmed by an incoming SEOC/county report, Gmail alert, phone call, or radio update. Reported statuses older than 12 hours are flagged as Stale until reconfirmed. Click any jurisdiction tile to log an update."
+              floating
+              iconSize={16}
+            />
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {dismissedSwarmCount > 0 && onRestoreDismissedSwarms && (
               <button
                 type="button"
                 onClick={onRestoreDismissedSwarms}
+                title="Restore previously dismissed earthquake swarm banners"
                 className="px-2 py-0.5 rounded bg-[#162544] hover:bg-[#1f335c] text-[11px] font-bold text-amber-200 hover:text-[#FBBF24] border-0 cursor-pointer transition-colors"
               >
                 Show Dismissed Swarms ({dismissedSwarmCount})
@@ -301,6 +332,7 @@ export const JurisdictionEocStatusBoard: React.FC<JurisdictionEocStatusBoardProp
                 setAwcDetail(state.seocAwc.detail);
                 setEditingAwc((prev) => !prev);
               }}
+              title="Log or update WA SEOC Alert & Warning Center outage, degradation, or restoration status"
               className="px-2 py-0.5 rounded bg-[#162544] hover:bg-[#1f335c] text-[11px] font-bold text-slate-200 hover:text-[#FBBF24] border-0 cursor-pointer transition-colors"
             >
               SEOC Alert &amp; Warning Status
@@ -310,6 +342,7 @@ export const JurisdictionEocStatusBoard: React.FC<JurisdictionEocStatusBoardProp
               onClick={() => setCollapsed((c) => !c)}
               aria-expanded={!collapsed}
               aria-label={collapsed ? 'Expand Regional EOC Status' : 'Collapse Regional EOC Status'}
+              title={collapsed ? 'Expand Regional EOC Status panel' : 'Collapse Regional EOC Status panel'}
               className="p-1 rounded bg-transparent hover:bg-[#162544] text-slate-300 hover:text-[#FBBF24] border-0 cursor-pointer"
             >
               {collapsed ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronUp size={15} aria-hidden="true" />}
@@ -329,12 +362,13 @@ export const JurisdictionEocStatusBoard: React.FC<JurisdictionEocStatusBoardProp
                     : stale
                       ? `${rec.status} · STALE`
                       : rec.status;
+                const statusTooltip = buildJurisdictionStatusTooltip(rec, stale);
                 return (
                   <button
                     key={id}
                     type="button"
                     onClick={() => openEditor(id)}
-                    title={`${rec.name}: ${EOC_STATUS_LABELS[rec.status]} — Click to update via SEOC report, phone, or radio`}
+                    title={`${statusTooltip} Click to update via SEOC report, phone, or radio.`}
                     className={`text-left p-2 rounded-lg border transition-colors cursor-pointer space-y-1 ${
                       editingId === id
                         ? 'bg-[#162544] border-[#FBBF24]'
@@ -349,15 +383,15 @@ export const JurisdictionEocStatusBoard: React.FC<JurisdictionEocStatusBoardProp
                     </div>
                     <div>
                       <span
-                        className={`inline-block px-1.5 py-0.5 rounded border text-[10px] font-black uppercase tracking-wider ${statusPillStyle(
-                          rec.status,
-                          stale
-                        )}`}
+                        data-eoc-status-label={id}
+                        title={statusTooltip}
+                        className={statusLabelClass(rec.status, stale)}
                       >
-                        {statusText}
+                        <span className="cem-eoc-status-dot" aria-hidden="true" />
+                        <span>{statusText}</span>
                       </span>
                     </div>
-                    <div className="text-[10px] text-slate-300 truncate">
+                    <div className="text-[10px] text-slate-400 truncate">
                       {rec.updatedAt
                         ? `Upd: ${new Date(rec.updatedAt).toLocaleTimeString([], {
                             hour: '2-digit',

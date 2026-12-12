@@ -28,6 +28,7 @@ import {
   type OperatorSession,
 } from './services/auth/rbac';
 import { toggleNoticePin, useEocOpsState } from './modules/eocOperations/eocOpsStore';
+import { SIGNAL_MAP_FLY_TO_EVENT } from './modules/watchOfficer/signalMapTarget';
 
 const ParticipantPortalContainer = React.lazy(
   () => import('./modules/ParticipantPortal/ParticipantPortalContainer')
@@ -81,17 +82,27 @@ const App: React.FC = () => {
     const onOnline = () => setIsOnline(true);
     const onOffline = () => setIsOnline(false);
     const syncSession = () => setOperatorSession(getActiveOperatorSession());
+    const onFlyToSignalMap = () => {
+      const gisMod = EOC_MODULE_REGISTRY.find((m) => m.id === 'gis-cop-suite');
+      if (!gisMod) return;
+      setActiveModuleIds((prev) => (prev.includes(gisMod.id) ? prev : [...prev, gisMod.id]));
+      setIsSettingsOpen(false);
+      setActiveModule(gisMod);
+      closeHomeHub();
+    };
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     window.addEventListener(SESSION_CHANGE_EVENT, syncSession);
     window.addEventListener('storage', syncSession);
+    window.addEventListener(SIGNAL_MAP_FLY_TO_EVENT, onFlyToSignalMap);
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
       window.removeEventListener(SESSION_CHANGE_EVENT, syncSession);
       window.removeEventListener('storage', syncSession);
+      window.removeEventListener(SIGNAL_MAP_FLY_TO_EVENT, onFlyToSignalMap);
     };
-  }, []);
+  }, [closeHomeHub]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
