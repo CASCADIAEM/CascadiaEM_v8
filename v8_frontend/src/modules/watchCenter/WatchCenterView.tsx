@@ -46,6 +46,7 @@ export const WatchCenterView: React.FC = () => {
     sourceAttribution: string;
     sourceType: 'Human-Verified' | 'AI-Drafted';
     isProtectedTribalData: 0 | 1;
+    isAarObservation?: 0 | 1;
   }) => {
     const formattedSummary =
       logMode === 'UNIT_LOG' ? `${unitPrefix} ${data.summary}` : data.summary;
@@ -64,8 +65,8 @@ export const WatchCenterView: React.FC = () => {
       verification_status: 'UNCONFIRMED',
       verified_by: null,
       verified_at: null,
-      is_aar_observation: 0,
-      aar_category: null,
+      is_aar_observation: data.isAarObservation ?? 0,
+      aar_category: data.isAarObservation ? 'OPERATIONS' : null,
       is_protected_tribal_data: data.isProtectedTribalData,
       actor_id: session.actorId,
     });

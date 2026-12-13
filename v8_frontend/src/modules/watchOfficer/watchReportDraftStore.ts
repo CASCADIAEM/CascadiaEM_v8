@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { localLedger } from '../../db/localLedger';
 import { DEFAULT_EXERCISE_INCIDENT_ID, DEFAULT_LIVE_INCIDENT_ID } from '../../db/seedData';
 import type { WatchReportEntry } from './types';
+import type { StagedSitRepAutoDraft } from './reportAutoPopulate';
+
+export const NAVIGATE_MODULE_EVENT = 'cem:navigate-module';
 
 const STORAGE_KEY_LIVE = 'cem_v8_watch_report_draft_live';
 const STORAGE_KEY_EXERCISE = 'cem_v8_watch_report_draft_exercise';
@@ -116,18 +119,26 @@ export function removeWatchReportDraftEntry(exerciseFlag: 0 | 1, id: string): Wa
 export function updateWatchReportDraftEntry(
   exerciseFlag: 0 | 1,
   id: string,
-  patch: { text: string; source?: string; url?: string }
+  patch: {
+    text?: string;
+    source?: string;
+    url?: string;
+    verified?: boolean;
+    sourceType?: 'AI-Drafted' | 'Human-Verified';
+  }
 ): WatchReportEntry[] {
-  const trimmedText = patch.text.trim();
-  if (!trimmedText) return getWatchReportDraftEntries(exerciseFlag);
   const next = getWatchReportDraftEntries(exerciseFlag).map((entry) => {
     if (entry.id !== id) return entry;
-    const { cleanText, url: extractedUrl } = splitEntryTextAndUrl(trimmedText, patch.url);
+    const nextTextRaw = patch.text !== undefined ? patch.text.trim() : entry.text;
+    if (!nextTextRaw) return entry;
+    const { cleanText, url: extractedUrl } = splitEntryTextAndUrl(nextTextRaw, patch.url);
     return {
       ...entry,
       text: cleanText,
       source: patch.source !== undefined ? patch.source.trim() || entry.source : entry.source,
       url: extractedUrl ?? entry.url,
+      verified: patch.verified !== undefined ? patch.verified : entry.verified,
+      sourceType: patch.sourceType !== undefined ? patch.sourceType : entry.sourceType,
     };
   });
   saveWatchReportDraftEntries(exerciseFlag, next);
@@ -268,4 +279,40 @@ export function loadStagedPreIncidentAdvisory(
   } catch {
     return null;
   }
+}
+
+const SITREP_DRAFT_KEY_LIVE = 'cem_v8_sitrep_autodraft_live';
+const SITREP_DRAFT_KEY_EXERCISE = 'cem_v8_sitrep_autodraft_exercise';
+
+export function stageSitRepAutoDraft(
+  exerciseFlag: 0 | 1,
+  draft: StagedSitRepAutoDraft
+): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const key = exerciseFlag === 1 ? SITREP_DRAFT_KEY_EXERCISE : SITREP_DRAFT_KEY_LIVE;
+    window.sessionStorage?.setItem(key, JSON.stringify(draft));
+  } catch {
+    // Ignore restricted storage contexts
+  }
+}
+
+export function consumeSitRepAutoDraft(exerciseFlag: 0 | 1): StagedSitRepAutoDraft | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const key = exerciseFlag === 1 ? SITREP_DRAFT_KEY_EXERCISE : SITREP_DRAFT_KEY_LIVE;
+    const raw = window.sessionStorage?.getItem(key);
+    if (!raw) return null;
+    window.sessionStorage.removeItem(key);
+    return JSON.parse(raw) as StagedSitRepAutoDraft;
+  } catch {
+    return null;
+  }
+}
+
+export function requestNavigateToModule(moduleId: string): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(
+    new CustomEvent<{ moduleId: string }>(NAVIGATE_MODULE_EVENT, { detail: { moduleId } })
+  );
 }

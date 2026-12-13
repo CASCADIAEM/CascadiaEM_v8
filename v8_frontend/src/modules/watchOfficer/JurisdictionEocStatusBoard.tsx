@@ -10,6 +10,7 @@ import {
   FilePlus2,
   ChevronDown,
   ChevronUp,
+  Globe,
 } from 'lucide-react';
 import {
   EOC_STATUS_LABELS,
@@ -65,11 +66,13 @@ interface JurisdictionEocStatusBoardProps {
     acknowledged?: boolean;
   }) => void;
   onAddSwarmToReport?: (swarm: EarthquakeSwarmCluster) => void;
+  onFlyToSwarm?: (swarm: EarthquakeSwarmCluster) => void;
   onDismissSwarm?: (swarm: EarthquakeSwarmCluster) => void;
   onClearAllSwarms?: () => void;
   dismissedSwarmCount?: number;
   onRestoreDismissedSwarms?: () => void;
   onAddAwcToReport?: () => void;
+  onFlyToAwc?: () => void;
 }
 
 const CHANNEL_LABELS: Record<StatusUpdateChannel, string> = {
@@ -87,11 +90,13 @@ export const JurisdictionEocStatusBoard: React.FC<JurisdictionEocStatusBoardProp
   onUpdateJurisdiction,
   onUpdateAwc,
   onAddSwarmToReport,
+  onFlyToSwarm,
   onDismissSwarm,
   onClearAllSwarms,
   dismissedSwarmCount = 0,
   onRestoreDismissedSwarms,
   onAddAwcToReport,
+  onFlyToAwc,
 }) => {
   const [collapsed, setCollapsed] = useState(false);
   const [editingId, setEditingId] = useState<TrackedJurisdictionId | null>(null);
@@ -201,6 +206,18 @@ export const JurisdictionEocStatusBoard: React.FC<JurisdictionEocStatusBoardProp
               </span>
             </div>
             <div className="flex items-center gap-1.5">
+              {onFlyToAwc && (
+                <button
+                  type="button"
+                  onClick={onFlyToAwc}
+                  aria-label="Fly to Camp Murray / WA SEOC on Regional Hazard Map"
+                  title="Fly to Camp Murray / WA SEOC on Regional Hazard Map"
+                  className="px-2 py-0.5 rounded bg-[#0b0f19]/70 hover:bg-[#0b0f19] text-sky-200 hover:text-[#FBBF24] text-[11px] font-bold border-0 cursor-pointer inline-flex items-center gap-1"
+                >
+                  <Globe size={12} aria-hidden="true" />
+                  <span>Map</span>
+                </button>
+              )}
               {onAddAwcToReport && (
                 <button
                   type="button"
@@ -267,6 +284,18 @@ export const JurisdictionEocStatusBoard: React.FC<JurisdictionEocStatusBoardProp
                   {swarm.isPnwPriorityZone ? ' · PNW Priority Zone' : ''}.
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  {onFlyToSwarm && (
+                    <button
+                      type="button"
+                      onClick={() => onFlyToSwarm(swarm)}
+                      aria-label={`Fly to ${swarm.regionLabel} earthquake swarm on Regional Hazard Map`}
+                      title={`Fly to ${swarm.regionLabel} (${swarm.centerLat.toFixed(2)}°N, ${Math.abs(swarm.centerLon).toFixed(2)}°W) on Regional Hazard Map`}
+                      className="px-2 py-0.5 rounded bg-[#0b0f19]/80 hover:bg-[#0b0f19] text-sky-200 hover:text-[#FBBF24] text-[11px] font-bold border-0 cursor-pointer inline-flex items-center gap-1 shrink-0"
+                    >
+                      <Globe size={12} aria-hidden="true" />
+                      <span>Map</span>
+                    </button>
+                  )}
                   {onAddSwarmToReport && (
                     <button
                       type="button"

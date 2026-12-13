@@ -23,10 +23,13 @@ export const GisDraggableOverlay: React.FC<GisDraggableOverlayProps> = ({
     if (e.button !== 0) return;
     const target = e.target as HTMLElement;
     if (
-      ['INPUT', 'BUTTON', 'A', 'LABEL', 'SELECT', 'TEXTAREA'].includes(target.tagName) ||
+      ['INPUT', 'BUTTON', 'A', 'LABEL', 'SELECT', 'OPTION', 'TEXTAREA'].includes(target.tagName) ||
       target.closest('button') ||
       target.closest('a') ||
-      target.closest('input')
+      target.closest('input') ||
+      target.closest('select') ||
+      target.closest('textarea') ||
+      target.closest('label')
     ) {
       return;
     }

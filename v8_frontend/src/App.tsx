@@ -29,6 +29,7 @@ import {
 } from './services/auth/rbac';
 import { toggleNoticePin, useEocOpsState } from './modules/eocOperations/eocOpsStore';
 import { SIGNAL_MAP_FLY_TO_EVENT } from './modules/watchOfficer/signalMapTarget';
+import { NAVIGATE_MODULE_EVENT } from './modules/watchOfficer/watchReportDraftStore';
 
 const ParticipantPortalContainer = React.lazy(
   () => import('./modules/ParticipantPortal/ParticipantPortalContainer')
@@ -90,17 +91,29 @@ const App: React.FC = () => {
       setActiveModule(gisMod);
       closeHomeHub();
     };
+    const onNavigateModule = (event: Event) => {
+      const targetId = (event as CustomEvent<{ moduleId?: string }>).detail?.moduleId;
+      if (!targetId) return;
+      const targetMod = EOC_MODULE_REGISTRY.find((m) => m.id === targetId);
+      if (!targetMod) return;
+      setActiveModuleIds((prev) => (prev.includes(targetMod.id) ? prev : [...prev, targetMod.id]));
+      setIsSettingsOpen(false);
+      setActiveModule(targetMod);
+      closeHomeHub();
+    };
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     window.addEventListener(SESSION_CHANGE_EVENT, syncSession);
     window.addEventListener('storage', syncSession);
     window.addEventListener(SIGNAL_MAP_FLY_TO_EVENT, onFlyToSignalMap);
+    window.addEventListener(NAVIGATE_MODULE_EVENT, onNavigateModule);
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
       window.removeEventListener(SESSION_CHANGE_EVENT, syncSession);
       window.removeEventListener('storage', syncSession);
       window.removeEventListener(SIGNAL_MAP_FLY_TO_EVENT, onFlyToSignalMap);
+      window.removeEventListener(NAVIGATE_MODULE_EVENT, onNavigateModule);
     };
   }, [closeHomeHub]);
 

@@ -26,6 +26,11 @@ import { GisIcsExporter } from './GisIcsExporter';
 import { GisDisciplineCopTab } from './GisDisciplineCopTab';
 import { HelpTip } from '../../../components/ui/HelpTip';
 import type { HazardLayerToggles } from '../utils/hazardLayers';
+import type { MapCoordinateMode } from '../utils/gisGeoUtils';
+import {
+  useLocalMapLibrary,
+  type LocalMapLibraryItem,
+} from '../../watchOfficer/localMapLibraryStore';
 import type {
   DisciplineCopItem,
   DisciplineLayerKey,
@@ -42,6 +47,10 @@ interface LayerCounts {
 interface LayerConfigPanelProps {
   mapStyle: 'dark' | 'street' | 'topo' | 'satellite';
   setMapStyle: (style: 'dark' | 'street' | 'topo' | 'satellite') => void;
+  coordinateMode: MapCoordinateMode;
+  onChangeCoordinateMode: (mode: MapCoordinateMode) => void;
+  activeLocalTileLayerId: string;
+  onSelectLocalTileLayer: (item: LocalMapLibraryItem | null) => void;
   layers: HazardLayerToggles;
   onToggleLayer: (key: keyof HazardLayerToggles) => void;
   onSetAllHazards: (enabled: boolean) => void;
@@ -83,6 +92,10 @@ interface LayerRowSpec {
 export const GisLayerConfigPanel: React.FC<LayerConfigPanelProps> = ({
   mapStyle,
   setMapStyle,
+  coordinateMode,
+  onChangeCoordinateMode,
+  activeLocalTileLayerId,
+  onSelectLocalTileLayer,
   layers,
   onToggleLayer,
   onSetAllHazards,
@@ -106,6 +119,8 @@ export const GisLayerConfigPanel: React.FC<LayerConfigPanelProps> = ({
   mapInstance,
 }) => {
   const [activeTab, setActiveTab] = useState<'layers' | 'cop' | 'vector' | 'ics'>('layers');
+  const localMapLibrary = useLocalMapLibrary();
+  const localTileMaps = localMapLibrary.filter((item) => Boolean(item.tileUrlTemplate));
 
   const layerGroups: { title: string; items: LayerRowSpec[] }[] = [
     {
@@ -327,6 +342,37 @@ export const GisLayerConfigPanel: React.FC<LayerConfigPanelProps> = ({
               </select>
             </div>
 
+            {/* Optional Local Map Library MBTiles Overlay (Isolated to Local Web Mercator) */}
+            {localTileMaps.length > 0 && (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="gis-local-mbtiles-select"
+                  className="text-xs font-extrabold uppercase tracking-wide text-[#FBBF24] block"
+                >
+                  Local Topo / MBTiles Overlay
+                </label>
+                <select
+                  id="gis-local-mbtiles-select"
+                  value={activeLocalTileLayerId}
+                  onChange={(e) => {
+                    const selected = localTileMaps.find((m) => m.id === e.target.value) || null;
+                    onSelectLocalTileLayer(selected);
+                    if (selected && coordinateMode !== 'LOCAL_WEB_MERCATOR') {
+                      onChangeCoordinateMode('LOCAL_WEB_MERCATOR');
+                    }
+                  }}
+                  className="eoc-input adaptive-control text-xs font-bold"
+                >
+                  <option value="">None (Live / Offline Grid Base Only)</option>
+                  {localTileMaps.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             {/* All-Hazards Quick Toggle */}
             <div className="flex items-center justify-between gap-2 pt-1">
               <span className="text-xs font-extrabold uppercase tracking-wide text-[#FBBF24]">
@@ -428,9 +474,11 @@ export const GisLayerConfigPanel: React.FC<LayerConfigPanelProps> = ({
         )}
 
         {/* TAB 3: VECTOR DRAWING & ADDRESS SEARCH */}
-        {activeTab === 'vector' && <GisVectorDrawer mapInstance={mapInstance} />}
+        {activeTab === 'vector' && (
+          <GisVectorDrawer mapInstance={mapInstance} coordinateMode={coordinateMode} />
+        )}
 
-        {/* TAB 3: MAP SNAPSHOT EXPORTER */}
+        {/* TAB 4: MAP SNAPSHOT EXPORTER */}
         {activeTab === 'ics' && <GisIcsExporter mapInstance={mapInstance} />}
       </div>
     </GisDraggableOverlay>

@@ -11,6 +11,8 @@ import {
   Trash2,
   CheckCircle2,
   HardDrive,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import {
   renderLocalLibraryMapSnapshotDataUrl,
@@ -72,6 +74,7 @@ export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorPr
   const [loadingAlerts, setLoadingAlerts] = useState(false);
   const [capturingId, setCapturingId] = useState<string | null>(null);
   const [feedMessage, setFeedMessage] = useState('');
+  const [isContainerExpanded, setIsContainerExpanded] = useState<boolean>(true);
 
   const [jurisdictionId, setJurisdictionId] = useState<JurisdictionScopeId>(
     'MUNICIPAL_EDMONDS_SHORELINE'
@@ -641,30 +644,66 @@ export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorPr
   return (
     <div className="p-4 rounded-xl bg-[#0b0f19] border border-[#243454] space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Map size={17} className="text-[#FBBF24]" aria-hidden="true" />
+        <div className="flex items-center gap-2 min-w-0">
+          <Map size={17} className="text-[#FBBF24] shrink-0" aria-hidden="true" />
           <span className="text-sm font-extrabold text-[#FBBF24]">
             Optional Map Attachment (Base Map, Local Library &amp; Overlays)
           </span>
         </div>
 
-        <label className="inline-flex items-center gap-2 text-xs font-extrabold text-slate-100 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={map.enabled}
-            onChange={(e) => handleToggleEnabled(e.target.checked)}
-            className="h-4 w-4 accent-[#FBBF24]"
-          />
-          <span>{map.enabled ? 'Map Included in Report' : 'Include Optional Map Block'}</span>
-        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <label
+            className="inline-flex items-center gap-2 text-xs font-extrabold text-slate-100 cursor-pointer"
+            title="Include or omit the optional map block in the live preview and exported report"
+          >
+            <input
+              type="checkbox"
+              checked={map.enabled}
+              onChange={(e) => handleToggleEnabled(e.target.checked)}
+              className="h-4 w-4 accent-[#FBBF24] cursor-pointer"
+            />
+            <span>{map.enabled ? 'Map Included in Report' : 'Include Optional Map Block'}</span>
+          </label>
+          <button
+            type="button"
+            onClick={() => setIsContainerExpanded((v) => !v)}
+            aria-expanded={isContainerExpanded}
+            aria-controls="cem-optional-map-body"
+            aria-label={
+              isContainerExpanded
+                ? 'Hide Optional Map Attachment container'
+                : 'Show Optional Map Attachment container'
+            }
+            title={
+              isContainerExpanded
+                ? 'Hide Optional Map Attachment container (keeps map inclusion setting and contents intact)'
+                : 'Show Optional Map Attachment container'
+            }
+            className="cem-teams-btn-secondary px-2 py-1 rounded-md text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FBBF24]"
+          >
+            {isContainerExpanded ? (
+              <>
+                <ChevronUp size={13} aria-hidden="true" />
+                <span>Hide</span>
+              </>
+            ) : (
+              <>
+                <ChevronDown size={13} aria-hidden="true" />
+                <span>Show</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
-      {!map.enabled ? (
-        <p className="text-xs text-slate-300">
-          Map block is omitted. Toggle on to attach a live NWS/COP snapshot, a Local Map Library asset (.mbtiles, .kmz, .kml, GeoJSON, T.REX/MGRS topo, response overlays), or a PDF / image map.
-        </p>
-      ) : (
-        <div className="space-y-3 pt-1">
+      {isContainerExpanded && (
+        <div id="cem-optional-map-body">
+          {!map.enabled ? (
+            <p className="text-xs text-slate-300 m-0">
+              Map block is omitted. Toggle on to attach a live NWS/COP snapshot, a Local Map Library asset (.mbtiles, .kmz, .kml, GeoJSON, T.REX/MGRS topo, response overlays), or a PDF / image map.
+            </p>
+          ) : (
+            <div className="space-y-3 pt-1">
           {/* 3-Option Source Selector */}
           <div
             role="tablist"
@@ -1106,6 +1145,8 @@ export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorPr
               />
             </div>
           </div>
+        </div>
+      )}
         </div>
       )}
     </div>

@@ -47,6 +47,7 @@ export interface Ics201BriefingHeader {
   currentSituationAndImpacts: string;
   initialActionsAndStatus: string;
   factsVerified: boolean;
+  recordProvenance?: 'AI-Drafted' | 'Human-Verified';
 }
 
 export interface OptionalReportMapAttachment {
@@ -120,8 +121,255 @@ export function generateWatchReportId(reportType: WatchReportType, now = new Dat
   return `${code}-${yyyy}${mm}${dd}-${hh}${min}`;
 }
 
+/**
+ * Sanitizes a hazard or event phrase into a clean uppercase alphanumeric token
+ * (no spaces, pipes, slashes, or punctuation) for NIMS incident identifiers.
+ * Example: "Wind Storm" -> "WINDSTORM", "Coastal Flood | Surge" -> "COASTALFLOODSURGE".
+ */
+export function sanitizeHazardToken(rawHazard: string, fallback = 'INCIDENT'): string {
+  let text = normalizeSingleLineText(rawHazard || '');
+  // Strip any leading report-type prefixes or trailing date/urgency suffixes
+  for (const type of Object.keys(WATCH_REPORT_LABELS) as WatchReportType[]) {
+    const label = WATCH_REPORT_LABELS[type].title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const abbr = WATCH_REPORT_LABELS[type].abbr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    text = text
+      .replace(new RegExp(`^${label}\\s*[:—–-]\\s*`, 'i'), '')
+      .replace(new RegExp(`^${abbr}\\s*[:—–-]\\s*`, 'i'), '');
+  }
+  text = stripDateStampsFromSubject(text);
+  const compact = text.toUpperCase().replace(/[^A-Z0-9]+/g, '');
+  if (!compact) return fallback;
+  return compact.slice(0, 18);
+}
+
+export const DEFAULT_REPORT_TIME_ZONE = 'America/Los_Angeles';
+
+export interface ReportTimeZoneOption {
+  iana: string;
+  label: string;
+  fallbackAbbr: string;
+}
+
+export const REPORT_TIME_ZONE_OPTIONS: ReadonlyArray<ReportTimeZoneOption> = [
+  { iana: 'America/Los_Angeles', label: 'Pacific Time (PT / PST / PDT)', fallbackAbbr: 'PT' },
+  { iana: 'America/Denver', label: 'Mountain Time (MT / MST / MDT)', fallbackAbbr: 'MT' },
+  { iana: 'America/Phoenix', label: 'Mountain Standard — Arizona (MST)', fallbackAbbr: 'MST' },
+  { iana: 'America/Chicago', label: 'Central Time (CT / CST / CDT)', fallbackAbbr: 'CT' },
+  { iana: 'America/New_York', label: 'Eastern Time (ET / EST / EDT)', fallbackAbbr: 'ET' },
+  { iana: 'America/Anchorage', label: 'Alaska Time (AKT / AKST / AKDT)', fallbackAbbr: 'AKT' },
+  { iana: 'Pacific/Honolulu', label: 'Hawaii Time (HST)', fallbackAbbr: 'HST' },
+  { iana: 'UTC', label: 'Coordinated Universal Time (UTC)', fallbackAbbr: 'UTC' },
+];
+
+function resolveDateInstance(dateInput?: string | Date): Date {
+  if (dateInput instanceof Date && !Number.isNaN(dateInput.getTime())) {
+    return dateInput;
+  }
+  if (typeof dateInput === 'string' && dateInput.trim()) {
+    const parsed = new Date(dateInput.trim());
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
+  return new Date();
+}
+
+/**
+ * Resolves a clean short time-zone code (e.g., PST, PDT, EST, EDT, CST, MST, UTC)
+ * sanitized to uppercase alphanumeric characters without spaces or pipes.
+ */
+export function resolveTimeZoneShortCode(
+  dateInput?: string | Date,
+  timeZone: string = DEFAULT_REPORT_TIME_ZONE
+): string {
+  const safeTz = (timeZone || DEFAULT_REPORT_TIME_ZONE).trim() || DEFAULT_REPORT_TIME_ZONE;
+  const known = REPORT_TIME_ZONE_OPTIONS.find((opt) => opt.iana === safeTz);
+  if (safeTz.toUpperCase() === 'UTC') return 'UTC';
+
+  const d = resolveDateInstance(dateInput);
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: safeTz,
+      timeZoneName: 'short',
+    }).formatToParts(d);
+    const raw = parts.find((p) => p.type === 'timeZoneName')?.value?.trim() || '';
+    if (/^[A-Z]{2,5}$/.test(raw)) {
+      return raw;
+    }
+  } catch {
+    // Fall back to known abbreviation below
+  }
+  return known?.fallbackAbbr || 'PT';
+}
+
+function getZonedDateTimeParts(
+  dateInput?: string | Date,
+  timeZone: string = DEFAULT_REPORT_TIME_ZONE
+): { yyyy: string; mm: string; dd: string; hh: string; min: string; tz: string } {
+  const safeTz = (timeZone || DEFAULT_REPORT_TIME_ZONE).trim() || DEFAULT_REPORT_TIME_ZONE;
+  const d = resolveDateInstance(dateInput);
+  const tz = resolveTimeZoneShortCode(d, safeTz);
+
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: safeTz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(d);
+    const lookup = (type: string) => parts.find((p) => p.type === type)?.value || '';
+    const yyyy = lookup('year');
+    const mm = lookup('month');
+    const dd = lookup('day');
+    const rawHour = lookup('hour');
+    const hh = rawHour === '24' ? '00' : rawHour.padStart(2, '0');
+    const min = lookup('minute').padStart(2, '0');
+    if (yyyy && mm && dd && hh && min) {
+      return { yyyy, mm, dd, hh, min, tz };
+    }
+  } catch {
+    // Fall back to UTC parts cleanly
+  }
+
+  return {
+    yyyy: String(d.getUTCFullYear()),
+    mm: String(d.getUTCMonth() + 1).padStart(2, '0'),
+    dd: String(d.getUTCDate()).padStart(2, '0'),
+    hh: String(d.getUTCHours()).padStart(2, '0'),
+    min: String(d.getUTCMinutes()).padStart(2, '0'),
+    tz: 'UTC',
+  };
+}
+
+/**
+ * Formats any report timestamp in unambiguous 24-hour time with ISO date and explicit time zone:
+ * `YYYY-MM-DD HH:MM TZ` (e.g., `2026-12-12 19:29 PST` or `2026-12-12 22:29 EST`).
+ */
+export function formatReportDateTime24h(
+  dateInput?: string | Date,
+  timeZone: string = DEFAULT_REPORT_TIME_ZONE
+): string {
+  const { yyyy, mm, dd, hh, min, tz } = getZonedDateTimeParts(dateInput, timeZone);
+  return `${yyyy}-${mm}-${dd} ${hh}:${min} ${tz}`;
+}
+
+/**
+ * Formats 24-hour date/time with explicit `HRS` and time zone for email subject lines:
+ * `YYYY-MM-DD HHMM HRS TZ` (e.g., `2026-12-12 1930 HRS PST` or `2026-12-12 2230 HRS EST`).
+ */
+export function formatReportSubjectDateTime24h(
+  dateInput?: string | Date,
+  timeZone: string = DEFAULT_REPORT_TIME_ZONE
+): string {
+  const { yyyy, mm, dd, hh, min, tz } = getZonedDateTimeParts(dateInput, timeZone);
+  return `${yyyy}-${mm}-${dd} ${hh}${min} HRS ${tz}`;
+}
+
+/**
+ * Formats compact 24-hour time + explicit time zone for pipe-delimited subject segments:
+ * `HHMM HRS TZ` (e.g., `1943 HRS PST`, `2243 HRS EST`, `0343 HRS UTC`).
+ */
+export function formatReportTime24hHrsTz(
+  dateInput?: string | Date,
+  timeZone: string = DEFAULT_REPORT_TIME_ZONE
+): string {
+  const { hh, min, tz } = getZonedDateTimeParts(dateInput, timeZone);
+  return `${hh}${min} HRS ${tz}`;
+}
+
+/**
+ * Formats the ISO calendar date (`YYYY-MM-DD`) in the selected report time zone.
+ */
+export function formatReportDateIsoZoned(
+  dateInput?: string | Date,
+  timeZone: string = DEFAULT_REPORT_TIME_ZONE
+): string {
+  const { yyyy, mm, dd } = getZonedDateTimeParts(dateInput, timeZone);
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+/**
+ * Normalizes a report Location / Affected Area string down to the primary jurisdiction
+ * for concise email subject lines by stripping `/` sub-area suffixes and ZIP codes.
+ * Examples:
+ * - `Edmonds / South Snohomish County (98026)` -> `Edmonds`
+ * - `King County (98104)` -> `King County`
+ * - `Seattle, WA 98101` -> `Seattle, WA`
+ */
+export function extractSubjectJurisdiction(rawLocation: string): string {
+  const withoutUrls = splitEntryTextAndUrl(rawLocation || '').cleanText;
+  const singleLine = normalizeSingleLineText(withoutUrls);
+  if (!singleLine) return '';
+
+  // Keep only the leading jurisdiction before any `/` sub-area suffix
+  const beforeSlash = singleLine.split('/')[0] || '';
+
+  return beforeSlash
+    .replace(/\([^)]*\b\d{5}(?:-\d{4})?\b[^)]*\)/g, ' ')
+    .replace(/\bZIP(?:\s*CODE)?\s*:?\s*\d{5}(?:-\d{4})?\b/gi, ' ')
+    .replace(/\b\d{5}(?:-\d{4})?\b/g, ' ')
+    .replace(/\(\s*\)/g, ' ')
+    .replace(/^[\s\-–—|,:;]+/, '')
+    .replace(/[\s\-–—|,:;]+$/, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+/**
+ * Formats an incident identifier as `{hazard}-{HHMM}{TZ}-{YYYYMMDD}` with an optional `-UPD{N}`
+ * suffix when an update number (>= 1) is present (zero spaces, zero pipes).
+ * Examples:
+ * - `WINDSTORM-1929PST-20261212`
+ * - `WINDSTORM-1929PST-20261212-UPD1`
+ * - `HURRICANE-2229EST-20261212-UPD2`
+ */
+export function formatIncidentIdentifier(params: {
+  hazard: string;
+  dateTimeIso?: string | Date;
+  timeZone?: string;
+  updateNumber?: number;
+}): string {
+  const hazardToken = sanitizeHazardToken(params.hazard);
+  const { yyyy, mm, dd, hh, min, tz } = getZonedDateTimeParts(
+    params.dateTimeIso,
+    params.timeZone || DEFAULT_REPORT_TIME_ZONE
+  );
+
+  const updateNum =
+    typeof params.updateNumber === 'number' && Number.isFinite(params.updateNumber)
+      ? Math.floor(params.updateNumber)
+      : 0;
+  const suffix = updateNum >= 1 ? `-UPD${updateNum}` : '';
+  return `${hazardToken}-${hh}${min}${tz}-${yyyy}${mm}${dd}${suffix}`;
+}
+
+/**
+ * Strips redundant report-type prefixes (e.g., "Spot Report:", "SR:"), duplicate date stamps,
+ * and trailing urgency brackets so Watch Officers never have to type the report type into
+ * the report title field.
+ */
+export function extractAssembledTitleSubject(
+  rawTitle: string,
+  fallbackMissionName = 'Operational Update'
+): string {
+  let text = normalizeSingleLineText(rawTitle || '').replace(/^\[EXERCISE\]\s*/i, '');
+  for (const type of Object.keys(WATCH_REPORT_LABELS) as WatchReportType[]) {
+    const label = WATCH_REPORT_LABELS[type].title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const abbr = WATCH_REPORT_LABELS[type].abbr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    text = text
+      .replace(new RegExp(`^${label}\\s*(?:\\(${abbr}\\))?\\s*[:—–-]\\s*`, 'i'), '')
+      .replace(new RegExp(`^${abbr}\\s*[:—–-]\\s*`, 'i'), '');
+  }
+  const stripped = stripDateStampsFromSubject(text);
+  if (stripped) return stripped;
+  const fallbackClean = stripDateStampsFromSubject(fallbackMissionName);
+  return fallbackClean || 'Operational Update';
+}
+
 export const REPORT_URGENCY_TAGS = [
   'INCIDENT MONITORING',
+  'INFORMATION ONLY',
   'ACTION REQUIRED',
   'EOC ACTIVATION',
   'IMMEDIATE LIFE SAFETY',
@@ -1040,6 +1288,7 @@ export function buildWatchReportGoogleDocTokens(params: {
     REPORT_DATETIME: header.dateTimeIso,
     LOCATION_AREA: header.locationArea,
     VERIFICATION_STATUS: header.factsVerified ? 'VERIFIED' : '[UNCONFIRMED]',
+    RECORD_PROVENANCE: header.recordProvenance || (header.factsVerified ? 'Human-Verified' : 'AI-Drafted'),
     CURRENT_SITUATION: situationValue || 'Initial assessment underway.',
     INITIAL_ACTIONS: header.initialActionsAndStatus || 'Monitoring and verifying incoming reports.',
     SUMMARY_NOTES: situationValue || 'See operational entries below.',

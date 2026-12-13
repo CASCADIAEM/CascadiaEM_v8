@@ -188,8 +188,14 @@ describe('Report Type Schemas (SR / IR / IOR / DSAR), Client Branding & Multi-Fo
 
     // 1. Formatted Email
     const email = buildFormattedEmailReport(input);
-    expect(email.subject).toBe('SPOT REPORT: WIND STORM - 2026-12-10 [INCIDENT MONITORING]');
+    expect(email.subject).toBe(
+      'SPOT REPORT: WIND STORM | EDMONDS | 0945 HRS PST | 2026-12-10 [INCIDENT MONITORING]'
+    );
     expect(email.subject).not.toContain('2026-12-10-2026-12-10');
+    expect(email.subject).not.toContain('98026');
+    expect(email.subject).not.toContain('South Snohomish');
+    expect(email.htmlBody).toContain('SPOT REPORT');
+    expect(email.htmlBody).toContain('2026-12-10 09:45 PST');
     expect(email.htmlBody).toContain('City of Edmonds, WA — Office of Emergency Management');
     expect(email.htmlBody).toContain('Issued by Cascadia Watch Center on behalf of City of Edmonds, WA');
     expect(email.htmlBody).toContain('white-space:nowrap');
@@ -201,7 +207,9 @@ describe('Report Type Schemas (SR / IR / IOR / DSAR), Client Branding & Multi-Fo
 
     // 2. Web App Push Notification
     const push = buildWebAppPushPayload(input);
-    expect(push.title).toBe('SPOT REPORT: WIND STORM - 2026-12-10 [INCIDENT MONITORING]');
+    expect(push.title).toBe(
+      'SPOT REPORT: WIND STORM | EDMONDS | 0945 HRS PST | 2026-12-10 [INCIDENT MONITORING]'
+    );
     expect(push.reportAbbr).toBe('SR');
     expect(push.urgencyTag).toBe('INCIDENT MONITORING');
     expect(push.organization).toBe('City of Edmonds, WA — Office of Emergency Management');
@@ -210,7 +218,11 @@ describe('Report Type Schemas (SR / IR / IOR / DSAR), Client Branding & Multi-Fo
 
     // 3. PDF Print Report
     const pdfHtml = buildPdfPrintReportHtml(input, watchReportTemplateHtml);
-    expect(pdfHtml).toContain('SPOT REPORT: WIND STORM - 2026-12-10 [INCIDENT MONITORING]');
+    expect(pdfHtml).toContain('class="report-type-hero">SPOT REPORT</div>');
+    expect(pdfHtml).toContain('<h1>WIND STORM</h1>');
+    expect(pdfHtml).toContain('2026-12-10 09:45 PST');
+    expect(pdfHtml).toContain('class="header-urgency-badge"');
+    expect(pdfHtml).toContain('INCIDENT MONITORING');
     expect(pdfHtml).toContain('City of Edmonds, WA — Office of Emergency Management');
     expect(pdfHtml).toContain('Issued by Cascadia Watch Center on behalf of City of Edmonds, WA');
     expect(pdfHtml).toContain('POC: <strong>Michael B. Fearnehough, Chief</strong>');
@@ -221,7 +233,9 @@ describe('Report Type Schemas (SR / IR / IOR / DSAR), Client Branding & Multi-Fo
 
     // 4. Combination Report Package
     const combo = buildCombinationReportPackage(input, watchReportTemplateHtml);
-    expect(combo.subject).toBe('SPOT REPORT: WIND STORM - 2026-12-10 [INCIDENT MONITORING]');
+    expect(combo.subject).toBe(
+      'SPOT REPORT: WIND STORM | EDMONDS | 0945 HRS PST | 2026-12-10 [INCIDENT MONITORING]'
+    );
     expect(combo.pdfHtml).toContain('Alert / Push Notification Summary');
     expect(combo.pdfHtml).toContain('Email Distribution Subject Line');
     expect(combo.pdfHtml).toContain('data:image/png;base64,iVBORw0KGgo=');

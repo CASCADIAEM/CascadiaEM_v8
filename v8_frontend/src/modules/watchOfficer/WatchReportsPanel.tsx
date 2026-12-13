@@ -15,10 +15,55 @@ import {
   Bell,
   Layers,
   Building2,
+  BadgeCheck,
+  Sparkles,
+  AlertTriangle,
+  CircleDashed,
+  CloudSun,
+  RefreshCw,
+  Columns2,
+  Edit3,
+  Printer,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
 } from 'lucide-react';
 import { HelpTip } from '../../components/ui/HelpTip';
+import { WorkflowCoachStrip } from '../../components/ui/WorkflowCoachStrip';
 import { useClientBranding } from '../../config/clientBrandingStore';
 import { useActivation } from '../../context/ActivationContext';
+import { useLocalLedger } from '../../db/useLocalLedger';
+import { dataBus } from '../../services/DataBus';
+import type { ICSResource } from '../ResourcesManager';
+import type { FemaLifelineEntry } from '../sitrep/types/ExecutiveSitRepPayload';
+import {
+  createIconDrivenDefaultLifelines,
+  type LifelineIconAssetMap,
+} from './femaLifelinesModel';
+import { loadPersistedWatchSignals } from './gmailSignalsStore';
+import {
+  buildDsarReadinessSummary,
+  evaluateDsarCompleteness,
+  fetchLiveDsarWeatherOutlook,
+  type FacilityReadinessInput,
+} from './dsarReadinessModel';
+import { subscribeEocBroadcast } from '../GisModule/utils/eocBroadcastChannel';
+import {
+  createFallbackSevenDayForecast,
+  fetchSevenDayForecastFromNws,
+  lookupLocalCityOrZip,
+  type SevenDayForecastState,
+} from './sevenDayForecastModel';
+import { ReportLifelinesAndForecastSection } from './ReportLifelinesAndForecastSection';
+import { ReportProcedureChecklistDrawer } from './ReportProcedureChecklistDrawer';
+import { ReportPhotoAttachmentsSection } from './ReportPhotoAttachmentsSection';
+import {
+  createProcedureChecklistState,
+  PROCEDURE_CHECKLIST_PRESETS,
+  type ChecklistPresetId,
+  type ReportProcedureChecklistState,
+} from './reportProcedureChecklistModel';
+import type { ReportPhotoAttachment } from './reportAttachmentsModel';
 import { splitEntryTextAndUrl } from './watchReportDraftStore';
 import watchReportTemplateHtml from './templates/watch-report.html?raw';
 import {
@@ -33,18 +78,26 @@ import {
 import {
   buildWatchReportGoogleDocTokens,
   deduplicateTitleDateStamp,
-  formatWatchReportTitle,
-  generateWatchReportId,
+  DEFAULT_REPORT_TIME_ZONE,
+  extractAssembledTitleSubject,
+  formatIncidentIdentifier,
+  formatReportDateTime24h,
+  REPORT_TIME_ZONE_OPTIONS,
   REPORT_URGENCY_TAGS,
-  syncReportTitleForTypeSwitch,
-  syncReportTitleUrgencyAndDate,
   type Ics201BriefingHeader,
 } from './ics201ReportModel';
+import {
+  findPugetSoundJurisdictionById,
+  matchPugetSoundJurisdiction,
+  PUGET_SOUND_JURISDICTION_GROUPS,
+} from './pugetSoundJurisdictions';
 import { useWatchReportMapDraft } from './reportMapAttachmentStore';
 import {
   buildCombinationReportPackage,
   buildFormattedEmailReport,
+  buildPaginatedPdfPrintReport,
   buildPdfPrintReportHtml,
+  buildSingleParagraphExecutiveSummary,
   buildWebAppPushPayload,
   createDefaultReportSchemaData,
   formatSpotSequenceBadge,
@@ -55,6 +108,12 @@ import {
 } from './reportOutputTemplates';
 import { ReportTypeSchemaFields } from './ReportTypeSchemaFields';
 import { OptionalMapAttachmentEditor } from './OptionalMapAttachmentEditor';
+import {
+  applyAutoPopulatedDraftToSchema,
+  evaluateReportWorkflowCoaching,
+  type AutoPopulatedReportDraft,
+  type ReportRecordProvenance,
+} from './reportAutoPopulate';
 
 interface WatchReportsPanelProps {
   reportType: WatchReportType;
@@ -64,11 +123,15 @@ interface WatchReportsPanelProps {
   isExerciseMode: boolean;
   preparedBy: string;
   entries: WatchReportEntry[];
+  pendingAutoDraft?: AutoPopulatedReportDraft | null;
+  onConsumeAutoDraft?: () => void;
   onAddManualEntry: (text: string, source: string, verified: boolean) => void;
   onUpdateEntry: (id: string, text: string) => void;
+  onVerifyEntry?: (id: string) => void;
   onRemoveEntry: (id: string) => void;
   onPullWatchLogs: () => number;
   onProduceReport: (title: string, opPeriod: string, summaryNotes: string) => void;
+  lifelineIconAssets?: LifelineIconAssetMap;
 }
 
 export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
@@ -79,16 +142,22 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
   isExerciseMode,
   preparedBy,
   entries,
+  pendingAutoDraft = null,
+  onConsumeAutoDraft,
   onAddManualEntry,
   onUpdateEntry,
+  onVerifyEntry,
   onRemoveEntry,
   onPullWatchLogs,
   onProduceReport,
+  lifelineIconAssets,
 }) => {
   const meta = WATCH_REPORT_LABELS[reportType];
   const isIcs201Style = reportType !== 'DAILY_SA_REPORT';
   const { resolved: activeBranding } = useClientBranding();
   const { levelMeta } = useActivation();
+  const ledgerSnapshot = useLocalLedger();
+  const [isRefreshingDsarWeather, setIsRefreshingDsarWeather] = useState(false);
 
   const reportTypeButtons: Array<{
     type: WatchReportType;
@@ -110,34 +179,333 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
   ];
 
   const [reportDateTime, setReportDateTime] = useState(() => new Date().toISOString());
+  const [reportTimeZone, setReportTimeZone] = useState<string>(DEFAULT_REPORT_TIME_ZONE);
   const [urgencyTag, setUrgencyTag] = useState<string>('INCIDENT MONITORING');
   const [title, setTitle] = useState(() =>
-    formatWatchReportTitle({
-      reportType,
-      subject: missionName,
-      dateIso: new Date(),
-      urgencyTag: 'INCIDENT MONITORING',
+    extractAssembledTitleSubject(missionName, 'Operational Update')
+  );
+  const [hazardLabel, setHazardLabel] = useState<string>(() =>
+    extractAssembledTitleSubject(missionName, 'Incident')
+  );
+  const [hasCustomHazardLabel, setHasCustomHazardLabel] = useState<boolean>(false);
+  const [updateNumber, setUpdateNumber] = useState<number>(0);
+  const [hasManualReportId, setHasManualReportId] = useState<boolean>(false);
+  const [reportId, setReportId] = useState(() =>
+    formatIncidentIdentifier({
+      hazard: extractAssembledTitleSubject(missionName, 'Incident'),
+      dateTimeIso: new Date(),
+      timeZone: DEFAULT_REPORT_TIME_ZONE,
+      updateNumber: 0,
     })
   );
-  const [reportId, setReportId] = useState(() => generateWatchReportId(reportType));
   const prevReportTypeRef = useRef<WatchReportType>(reportType);
 
   useEffect(() => {
     if (prevReportTypeRef.current !== reportType) {
-      const prevType = prevReportTypeRef.current;
       prevReportTypeRef.current = reportType;
-      setTitle((current) => syncReportTitleForTypeSwitch(current, prevType, reportType, missionName));
-      setReportId(generateWatchReportId(reportType));
     }
-  }, [reportType, missionName]);
-  const [opPeriod, setOpPeriod] = useState('OP-1');
+  }, [reportType]);
+
+  // Keep Report ID auto-formatted as {hazard}-{HHMM}{TZ}-{YYYYMMDD}[-UPD#] until manually overridden
+  useEffect(() => {
+    if (hasManualReportId) return;
+    const effectiveHazard =
+      (hasCustomHazardLabel ? hazardLabel : title || hazardLabel || missionName).trim() ||
+      'INCIDENT';
+    setReportId(
+      formatIncidentIdentifier({
+        hazard: effectiveHazard,
+        dateTimeIso: reportDateTime,
+        timeZone: reportTimeZone,
+        updateNumber,
+      })
+    );
+  }, [
+    hazardLabel,
+    hasCustomHazardLabel,
+    title,
+    missionName,
+    reportDateTime,
+    reportTimeZone,
+    updateNumber,
+    hasManualReportId,
+  ]);
+  const opPeriod = 'OP-1';
+  const [executiveSummary, setExecutiveSummary] = useState<string>('');
+  const [executiveSummarySource, setExecutiveSummarySource] = useState<string>('');
   const [locationArea, setLocationArea] = useState('Edmonds / South Snohomish County (98026)');
   const [schemaData, setSchemaData] = useState<ReportTypeSchemaData>(() =>
     createDefaultReportSchemaData(levelMeta.title)
   );
   const [factsVerified, setFactsVerified] = useState(true);
+  const [recordProvenance, setRecordProvenance] = useState<ReportRecordProvenance>('Human-Verified');
+  const [autoDraftSourceNote, setAutoDraftSourceNote] = useState<string | null>(null);
   const [mapAttachment, setMapAttachment] = useWatchReportMapDraft(isExerciseMode ? 1 : 0);
-  const [showPreview, setShowPreview] = useState(false);
+  const [previewLayoutMode, setPreviewLayoutMode] = useState<'SPLIT' | 'EDIT' | 'PREVIEW'>('SPLIT');
+  const [femaLifelines, setFemaLifelines] = useState<FemaLifelineEntry[]>(() =>
+    createIconDrivenDefaultLifelines()
+  );
+  const [includeLifelines, setIncludeLifelines] = useState<boolean>(true);
+  const modeBucket: 'LIVE' | 'EXERCISE' = isExerciseMode ? 'EXERCISE' : 'LIVE';
+  const [checklistsByMode, setChecklistsByMode] = useState<
+    Record<'LIVE' | 'EXERCISE', ReportProcedureChecklistState>
+  >(() => ({
+    LIVE: createProcedureChecklistState('ROUTINE_WATCH', false),
+    EXERCISE: createProcedureChecklistState('ROUTINE_WATCH', false),
+  }));
+  const [photosByMode, setPhotosByMode] = useState<
+    Record<'LIVE' | 'EXERCISE', ReportPhotoAttachment[]>
+  >({
+    LIVE: [],
+    EXERCISE: [],
+  });
+  const [expandedLongEntryIds, setExpandedLongEntryIds] = useState<Record<string, boolean>>({});
+  const procedureChecklist = checklistsByMode[modeBucket];
+  const photoAttachments = photosByMode[modeBucket];
+
+  const handleChangeProcedureChecklist = (next: ReportProcedureChecklistState) => {
+    setChecklistsByMode((prev) => ({ ...prev, [modeBucket]: next }));
+  };
+
+  const handleChangePhotoAttachments = (next: ReportPhotoAttachment[]) => {
+    setPhotosByMode((prev) => ({ ...prev, [modeBucket]: next }));
+  };
+
+  const handleApplyChecklistPresetToReport = (presetId: ChecklistPresetId) => {
+    const preset = PROCEDURE_CHECKLIST_PRESETS[presetId];
+    if (!preset) return;
+
+    setUrgencyTag(preset.recommendedUrgencyTag);
+    if (presetId === 'RAPID_EARTHQUAKE') {
+      setHazardLabel('Earthquake');
+      setHasCustomHazardLabel(true);
+      setHasManualReportId(false);
+    } else if (presetId === 'SEVERE_WEATHER_SURGE') {
+      setHazardLabel('Severe Weather');
+      setHasCustomHazardLabel(true);
+      setHasManualReportId(false);
+    }
+    setRecordProvenance('AI-Drafted');
+    setFactsVerified(false);
+    setHumanDocSignOff(false);
+    setAutoDraftSourceNote(
+      `Surge preset staged (${preset.name}) — review auto-populated context and confirm [UNCONFIRMED] items before release.`
+    );
+
+    if (presetId === 'RAPID_EARTHQUAKE') {
+      setSchemaData((prev) => ({
+        ...prev,
+        spot: {
+          ...prev.spot,
+          briefingSummary:
+            prev.spot.briefingSummary.trim() ||
+            'No-notice seismic event reported. Verifying USGS magnitude, depth, PAGER alert, and NTWC tsunami status.',
+          potentialActions:
+            prev.spot.potentialActions.trim() ||
+            'Account for personnel safety, inspect facility integrity, assess FEMA Community Lifelines, and initiate partner EOC check-ins.',
+        },
+        incident: {
+          ...prev.incident,
+          briefingSummary:
+            prev.incident.briefingSummary.trim() ||
+            'Rapid no-notice earthquake activation underway. Verifying local shaking impacts and critical infrastructure.',
+          ics201InitialActions:
+            prev.incident.ics201InitialActions.trim() ||
+            'T+0–30 min surge protocol active: life-safety check, lifeline triage, and EOC Command & General Staff notification.',
+        },
+        ior: {
+          ...prev.ior,
+          activationLevelPosture: 'Level 2 — Partial / Rapid Seismic Activation (Verify with EOC Manager)',
+          assignments:
+            prev.ior.assignments.trim() ||
+            'Verify USGS/NTWC seismic telemetry, complete facility safety sweep, triage all 8 FEMA Lifelines, and open ICS check-in.',
+          safetyMessage:
+            prev.ior.safetyMessage.trim() ||
+            'Expect aftershocks. Avoid damaged structures, downed power lines, and coastal inundation zones until cleared.',
+        },
+      }));
+    } else if (presetId === 'SEVERE_WEATHER_SURGE') {
+      setSchemaData((prev) => ({
+        ...prev,
+        spot: {
+          ...prev.spot,
+          briefingSummary:
+            prev.spot.briefingSummary.trim() ||
+            'Active NWS severe weather / flood escalation. Confirming local warning windows and utility/corridor impacts.',
+          potentialActions:
+            prev.spot.potentialActions.trim() ||
+            'Coordinate with public works, utilities, and human services on roadway closures, drainage, and shelter readiness.',
+        },
+      }));
+    }
+
+    setChecklistsByMode((prev) => ({
+      ...prev,
+      [modeBucket]: {
+        ...prev[modeBucket],
+        presetId,
+        includeInReport: true,
+      },
+    }));
+    setNotice(
+      `Staged ${preset.shortName} activation posture (${preset.recommendedUrgencyTag}) without altering existing entries — marked AI-Drafted & [UNCONFIRMED] for your verification.`
+    );
+  };
+  const [sevenDayForecast, setSevenDayForecast] = useState<SevenDayForecastState>(() =>
+    createFallbackSevenDayForecast('Edmonds / South Snohomish County (98026)', isExerciseMode)
+  );
+  const [forecastLocationQuery, setForecastLocationQuery] = useState<string>(
+    'Edmonds / South Snohomish County (98026)'
+  );
+  const [hasCustomForecastLocation, setHasCustomForecastLocation] = useState<boolean>(false);
+  const [includeForecast, setIncludeForecast] = useState<boolean>(true);
+  const [isRefreshingForecast, setIsRefreshingForecast] = useState(false);
+  const lastCommittedForecastQueryRef = useRef<string>('Edmonds / South Snohomish County (98026)');
+  const broadcastCoordsRef = useRef<{ label: string; lat: number; lon: number } | null>(null);
+  const forecastRequestSeqRef = useRef<number>(0);
+
+  const runForecastFetch = async (
+    queryOverride?: string,
+    explicitCoords?: { lat: number; lon: number }
+  ) => {
+    const seq = ++forecastRequestSeqRef.current;
+    const effectiveQuery = (queryOverride ?? forecastLocationQuery).trim() || locationArea.trim();
+    const matchedBroadcast =
+      !explicitCoords &&
+      broadcastCoordsRef.current &&
+      broadcastCoordsRef.current.label.trim().toLowerCase() === effectiveQuery.toLowerCase()
+        ? broadcastCoordsRef.current
+        : null;
+
+    setIsRefreshingForecast(true);
+    try {
+      const nextForecast = await fetchSevenDayForecastFromNws({
+        locationQuery: effectiveQuery || undefined,
+        lat: explicitCoords?.lat ?? matchedBroadcast?.lat,
+        lon: explicitCoords?.lon ?? matchedBroadcast?.lon,
+        isExerciseMode,
+      });
+      if (seq !== forecastRequestSeqRef.current) return;
+      lastCommittedForecastQueryRef.current = effectiveQuery || nextForecast.locationLabel;
+      setSevenDayForecast(nextForecast);
+      setIncludeForecast(true);
+      const alertDays = nextForecast.days.filter((d) => d.hasAlert).length;
+      setNotice(
+        nextForecast.isFallback
+          ? `Loaded Local Fallback (not live NWS) 7-day outlook for ${nextForecast.locationLabel}.${
+              nextForecast.fallbackReason ? ` ${nextForecast.fallbackReason}` : ''
+            }`
+          : `Loaded Live NWS 7-day forecast for ${nextForecast.locationLabel} — ${alertDays} day(s) with active weather alerts.`
+      );
+    } finally {
+      if (seq === forecastRequestSeqRef.current) {
+        setIsRefreshingForecast(false);
+      }
+    }
+  };
+
+  // Keep forecast input synced with report Location / Affected Area until operator enters a custom City/ZIP
+  useEffect(() => {
+    if (hasCustomForecastLocation) return;
+    const trimmed = locationArea.trim();
+    if (!trimmed) return;
+    setForecastLocationQuery(trimmed);
+    const localHit = lookupLocalCityOrZip(trimmed);
+    setSevenDayForecast((current) =>
+      current.isFallback
+        ? createFallbackSevenDayForecast(
+            localHit?.label || trimmed,
+            isExerciseMode,
+            new Date(current.fetchedAtIso),
+            localHit ? { lat: localHit.lat, lon: localHit.lon } : { lat: current.lat, lon: current.lon },
+            current.fallbackReason
+          )
+        : current
+    );
+  }, [locationArea, hasCustomForecastLocation, isExerciseMode]);
+
+  // Listen for GIS / Watch Center fly-to locations via BroadcastChannel('cascadia_eoc') with clean unmount teardown
+  useEffect(() => {
+    const unsubscribe = subscribeEocBroadcast((msg) => {
+      if (msg.type === 'SIGNAL_MAP_FLY_TO' && msg.target && !hasCustomForecastLocation) {
+        const label = msg.target.locationLabel || msg.target.title;
+        broadcastCoordsRef.current = {
+          label,
+          lat: msg.target.lat,
+          lon: msg.target.lon,
+        };
+        setForecastLocationQuery(label);
+        void runForecastFetch(label, { lat: msg.target.lat, lon: msg.target.lon });
+      }
+    });
+    return () => unsubscribe();
+  }, [hasCustomForecastLocation, isExerciseMode]);
+  const previewIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const previewScrollRef = useRef<HTMLDivElement | null>(null);
+  const [previewFrameHeight, setPreviewFrameHeight] = useState<number>(640);
+  const [activePreviewPage, setActivePreviewPage] = useState<number>(1);
+
+  const syncPreviewIframeHeight = () => {
+    const frame = previewIframeRef.current;
+    if (!frame) return;
+    try {
+      const doc = frame.contentDocument;
+      if (!doc) return;
+      const bodyHeight = doc.body?.scrollHeight || 0;
+      const docHeight = doc.documentElement?.scrollHeight || 0;
+      const measured = Math.max(bodyHeight, docHeight);
+      if (measured > 0) {
+        setPreviewFrameHeight(Math.max(460, measured + 28));
+      }
+    } catch {
+      // Preserve comfortable fallback height if iframe contentDocument is restricted
+    }
+  };
+
+  useEffect(() => {
+    const onResize = () => syncPreviewIframeHeight();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  // Keep fallback forecast tagged appropriately when Exercise Mode toggles
+  useEffect(() => {
+    setSevenDayForecast((current) =>
+      current.isFallback
+        ? createFallbackSevenDayForecast(current.locationLabel, isExerciseMode, new Date(), {
+            lat: current.lat,
+            lon: current.lon,
+          })
+        : current
+    );
+  }, [isExerciseMode]);
+
+  // Auto-populate report header & schema fields whenever a Watch Center hazard signal or watch log triggers a draft
+  useEffect(() => {
+    if (!pendingAutoDraft) return;
+    const cleanHeadline = extractAssembledTitleSubject(
+      pendingAutoDraft.formattedTitle,
+      missionName
+    );
+    setTitle(cleanHeadline);
+    setHazardLabel(cleanHeadline);
+    setHasCustomHazardLabel(false);
+    setHasManualReportId(false);
+    setUrgencyTag(pendingAutoDraft.urgencyTag);
+    setReportDateTime(pendingAutoDraft.reportDateTimeIso);
+    setLocationArea(pendingAutoDraft.locationArea);
+    setSchemaData((current) => applyAutoPopulatedDraftToSchema(current, pendingAutoDraft));
+    setFactsVerified(pendingAutoDraft.verified);
+    setRecordProvenance(pendingAutoDraft.sourceType);
+    setHumanDocSignOff(false);
+    setAutoDraftSourceNote(
+      `Auto-populated from ${pendingAutoDraft.sourceAttribution} (${pendingAutoDraft.keyMetricsLine})`
+    );
+    setNotice(
+      `Auto-populated ${WATCH_REPORT_LABELS[pendingAutoDraft.reportType].title} fields from ${pendingAutoDraft.sourceAttribution} — marked AI-Drafted for your review.`
+    );
+    onConsumeAutoDraft?.();
+  }, [pendingAutoDraft, onConsumeAutoDraft, missionName]);
 
   const [entryText, setEntryText] = useState('');
   const [entrySource, setEntrySource] = useState('Watch Officer Desk');
@@ -216,7 +584,14 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
     () => ({
       incidentEventName: missionName,
       reportType,
-      reportId: reportId.trim() || generateWatchReportId(reportType),
+      reportId:
+        reportId.trim() ||
+        formatIncidentIdentifier({
+          hazard: hazardLabel || title || missionName,
+          dateTimeIso: reportDateTime,
+          timeZone: reportTimeZone,
+          updateNumber,
+        }),
       dateTimeIso: reportDateTime,
       locationArea: locationArea.trim() || 'Jurisdiction-Wide',
       currentSituationAndImpacts:
@@ -224,6 +599,7 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
       initialActionsAndStatus:
         activeInitialActions.trim() || 'Watch Center monitoring feeds and coordinating field verification.',
       factsVerified,
+      recordProvenance,
     }),
     [
       missionName,
@@ -234,13 +610,133 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
       activeSituationSummary,
       activeInitialActions,
       factsVerified,
+      recordProvenance,
     ]
   );
+
+  const dsarCompleteness = useMemo(
+    () =>
+      reportType === 'DAILY_SA_REPORT'
+        ? evaluateDsarCompleteness({
+            dsar: schemaData.dsar,
+            entries,
+            factsVerified,
+            isExerciseMode,
+          })
+        : null,
+    [reportType, schemaData.dsar, entries, factsVerified, isExerciseMode]
+  );
+
+  const workflowCoachTips = useMemo(() => {
+    const baseTips = evaluateReportWorkflowCoaching({
+      reportType,
+      recordProvenance,
+      factsVerified,
+      locationArea,
+      activeSummary: activeSituationSummary,
+      entries,
+      mapEnabled: isIcs201Style && mapAttachment.enabled,
+    });
+    if (!dsarCompleteness) return baseTips;
+    const seenIds = new Set(baseTips.map((t) => t.id));
+    return [
+      ...dsarCompleteness.coachingTips.filter((t) => !seenIds.has(t.id)),
+      ...baseTips,
+    ];
+  }, [
+    reportType,
+    recordProvenance,
+    factsVerified,
+    locationArea,
+    activeSituationSummary,
+    entries,
+    isIcs201Style,
+    mapAttachment.enabled,
+    dsarCompleteness,
+  ]);
+
+  const handleRefreshDsarWeather = async () => {
+    setIsRefreshingDsarWeather(true);
+    try {
+      const localSignals = loadPersistedWatchSignals();
+      const result = await fetchLiveDsarWeatherOutlook({
+        localSignals,
+        isExerciseMode,
+      });
+      setSchemaData((prev) => ({
+        ...prev,
+        dsar: {
+          ...prev.dsar,
+          weatherAndHazardOutlook: result.outlookText,
+          weatherOutlookRefreshedAt: result.refreshedAtIso,
+        },
+      }));
+      setNotice(
+        `Refreshed DSAR Weather & Hazard Outlook from ${result.sourceLabel} (${result.signalCount} active item(s)). Existing DSAR entries preserved.`
+      );
+    } finally {
+      setIsRefreshingDsarWeather(false);
+    }
+  };
+
+  const handleInsertDsarReadiness = () => {
+    const rawUnits = dataBus.getCache<any[]>('tactical_units') || [];
+    const rawFacilities =
+      dataBus.getCache<FacilityReadinessInput[]>('logistics_facilities') || [];
+    const rawIcsResources = dataBus.getCache<ICSResource[]>('ics_resources') || [];
+
+    const snapshot = buildDsarReadinessSummary({
+      rawUnits,
+      rawFacilities,
+      rawIcsResources,
+      ledgerSnapshot,
+      exerciseFlag: isExerciseMode ? 1 : 0,
+    });
+
+    setSchemaData((prev) => ({
+      ...prev,
+      dsar: {
+        ...prev.dsar,
+        readinessSummary: snapshot.summaryText,
+        readinessRefreshedAt: snapshot.refreshedAtIso,
+      },
+    }));
+    setNotice(
+      `Inserted Readiness Summary (${snapshot.teamsTotal} active unit(s), ${snapshot.facilitiesTotal} facility(s), ${snapshot.resourcesAvailable}/${snapshot.resourcesTotal} available resources) into DSAR without modifying existing entries.`
+    );
+  };
+
+  const handleChangeForecastLocationQuery = (next: string) => {
+    setHasCustomForecastLocation(true);
+    broadcastCoordsRef.current = null;
+    setForecastLocationQuery(next);
+  };
+
+  const handleCommitForecastLocation = (queryOverride?: string) => {
+    void runForecastFetch(queryOverride ?? forecastLocationQuery);
+  };
+
+  const handleSyncForecastFromReportArea = () => {
+    const trimmed = locationArea.trim() || 'Edmonds, WA';
+    setHasCustomForecastLocation(false);
+    broadcastCoordsRef.current = null;
+    setForecastLocationQuery(trimmed);
+    void runForecastFetch(trimmed);
+  };
+
+  const handleRefreshSevenDayForecast = () => {
+    void runForecastFetch();
+  };
+
+  const hasPendingForecastLocationChange =
+    forecastLocationQuery.trim().length > 0 &&
+    forecastLocationQuery.trim().toLowerCase() !==
+      lastCommittedForecastQueryRef.current.trim().toLowerCase();
 
   const reportPackageInput: WatchReportPackageInput = useMemo(
     () => ({
       reportType,
-      reportTitle: title,
+      reportTitle: title.trim() || hazardLabel.trim(),
       urgencyTag,
       missionName,
       missionNumber,
@@ -252,10 +748,20 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
       map: isIcs201Style ? mapAttachment : { ...mapAttachment, enabled: false },
       entries,
       branding: activeBranding,
+      femaLifelines: includeLifelines ? femaLifelines : undefined,
+      lifelineIconAssets,
+      sevenDayForecast: includeForecast ? sevenDayForecast : null,
+      procedureChecklist: procedureChecklist.includeInReport ? procedureChecklist : null,
+      photoAttachments: photoAttachments.length > 0 ? photoAttachments : undefined,
+      executiveSummary: executiveSummary.trim() || undefined,
+      executiveSummarySource: executiveSummarySource.trim() || undefined,
+      timeZone: reportTimeZone,
+      updateNumber: updateNumber > 0 ? updateNumber : undefined,
     }),
     [
       reportType,
       title,
+      hazardLabel,
       urgencyTag,
       missionName,
       missionNumber,
@@ -268,19 +774,91 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
       mapAttachment,
       entries,
       activeBranding,
+      includeLifelines,
+      femaLifelines,
+      lifelineIconAssets,
+      includeForecast,
+      sevenDayForecast,
+      procedureChecklist,
+      photoAttachments,
+      executiveSummary,
+      executiveSummarySource,
+      reportTimeZone,
+      updateNumber,
     ]
   );
 
-  const renderedReportHtml = useMemo(
+  const handleAutoDraftExecutiveSummary = () => {
+    const synthesized = buildSingleParagraphExecutiveSummary({
+      ...reportPackageInput,
+      executiveSummary: undefined,
+      header: {
+        ...ics201Header,
+        recordProvenance: 'AI-Drafted',
+      },
+    });
+    const strippedUnconfirmed = synthesized.paragraph.replace(/^\[UNCONFIRMED\]\s*/i, '');
+    setExecutiveSummary(strippedUnconfirmed);
+    setExecutiveSummarySource('Cascadia Watch Center Automated Draft');
+    setRecordProvenance('AI-Drafted');
+    setHumanDocSignOff(false);
+    setNotice(
+      'Auto-drafted single-paragraph SUMMARY from active report context — review and mark Human-Verified before release.'
+    );
+  };
+
+  const paginatedReport = useMemo(
     () =>
-      outputAction === 'COMBINATION_PACKAGE'
-        ? buildCombinationReportPackage(reportPackageInput, watchReportTemplateHtml).pdfHtml
-        : buildPdfPrintReportHtml(reportPackageInput, watchReportTemplateHtml),
+      buildPaginatedPdfPrintReport(reportPackageInput, watchReportTemplateHtml, {
+        includeCombinationBlocks: outputAction === 'COMBINATION_PACKAGE',
+      }),
     [outputAction, reportPackageInput]
   );
 
+  const renderedReportHtml = paginatedReport.html;
+
+  useEffect(() => {
+    setActivePreviewPage((current) => Math.min(Math.max(1, current), paginatedReport.pageCount));
+  }, [paginatedReport.pageCount]);
+
+  const handleJumpToPreviewPage = (targetPage: number) => {
+    const clamped = Math.min(Math.max(1, targetPage), paginatedReport.pageCount);
+    setActivePreviewPage(clamped);
+    const frameDoc = previewIframeRef.current?.contentDocument;
+    const scrollEl = previewScrollRef.current;
+    if (!frameDoc || !scrollEl) return;
+    const pageNode = frameDoc.getElementById(`report-page-${clamped}`);
+    if (pageNode) {
+      scrollEl.scrollTo({
+        top: Math.max(0, pageNode.offsetTop - 8),
+        behavior: 'smooth',
+      });
+    }
+  };
+
+  const handlePreviewScroll = () => {
+    const frameDoc = previewIframeRef.current?.contentDocument;
+    const scrollEl = previewScrollRef.current;
+    if (!frameDoc || !scrollEl || paginatedReport.pageCount <= 1) return;
+    const scrollMid = scrollEl.scrollTop + scrollEl.clientHeight * 0.35;
+    let detected = 1;
+    for (let p = 1; p <= paginatedReport.pageCount; p++) {
+      const node = frameDoc.getElementById(`report-page-${p}`);
+      if (node && node.offsetTop <= scrollMid) {
+        detected = p;
+      }
+    }
+    setActivePreviewPage((current) => (current === detected ? current : detected));
+  };
+
   const formattedEmailOutput = useMemo(
     () => buildFormattedEmailReport(reportPackageInput),
+    [reportPackageInput]
+  );
+
+  // Single source of truth: exact same subject formatter used when generating the email output
+  const liveEmailSubject = useMemo(
+    () => resolveCleanReportSubject(reportPackageInput),
     [reportPackageInput]
   );
 
@@ -336,8 +914,6 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
     const prev = prevReportTypeRef.current;
     prevReportTypeRef.current = next;
     onChangeReportType(next);
-    setTitle((current) => syncReportTitleForTypeSwitch(current, prev, next, missionName));
-    setReportId(generateWatchReportId(next));
 
     // Carry forward SR situational details when transitioning to standalone IR
     if (prev === 'SPOT_REPORT' && next === 'INCIDENT_REPORT') {
@@ -408,6 +984,13 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
   };
 
   const handleProduceOutput = async () => {
+    if (recordProvenance === 'AI-Drafted') {
+      setNotice(
+        'Human-in-the-loop review required: inspect auto-populated fields and click "Mark Human-Verified" before exporting or dispatching.'
+      );
+      return;
+    }
+
     if (outputAction === 'GOOGLE_DOC') {
       await handleExportLockedGoogleDoc();
       return;
@@ -435,7 +1018,7 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
     if (outputAction === 'COMBINATION_PACKAGE') {
       const combo = buildCombinationReportPackage(reportPackageInput, watchReportTemplateHtml);
       openPrintWindow(combo.pdfHtml);
-      setShowPreview(true);
+      if (previewLayoutMode === 'EDIT') setPreviewLayoutMode('SPLIT');
       setNotice(
         `Combination Report Package (${ics201Header.reportId}) logged, opened for PDF print, and ready with Email + Push summaries below.`
       );
@@ -447,7 +1030,7 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
         `Subject: ${formattedEmailOutput.subject}\n\n${formattedEmailOutput.plainTextBody}`,
         'Formatted Email (Subject + Body)'
       );
-      setShowPreview(true);
+      if (previewLayoutMode === 'EDIT') setPreviewLayoutMode('SPLIT');
       return;
     }
 
@@ -456,25 +1039,31 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
         JSON.stringify(webAppPushOutput, null, 2),
         'Web App Push Notification JSON payload'
       );
-      setShowPreview(true);
+      if (previewLayoutMode === 'EDIT') setPreviewLayoutMode('SPLIT');
     }
   };
 
+  const showEditorColumn = previewLayoutMode !== 'PREVIEW';
+  const showPreviewColumn = previewLayoutMode !== 'EDIT';
+
   return (
-    <section aria-labelledby="watch-reports-heading" className="glass-card adaptive-card pt-2.5! space-y-2.5">
-      <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-2">
+    <section
+      aria-labelledby="watch-reports-heading"
+      className="glass-card adaptive-card cem-report-builder-shell min-w-0 max-w-full pt-2.5! space-y-3"
+    >
+      <div className="cem-report-header-bar">
         <h2
           id="watch-reports-heading"
-          className="justify-self-start text-xl sm:text-2xl font-extrabold tracking-wider uppercase text-[#f1f5f9] text-left whitespace-nowrap"
+          className="justify-self-start text-xl sm:text-2xl font-extrabold tracking-wider uppercase text-[#f1f5f9] text-left whitespace-nowrap m-0"
         >
           REPORT BUILDER
         </h2>
 
-        {/* Four Larger Document/Page Icons Centered Inline */}
+        {/* Four Enlarged Document/Page Icons on a Single Non-Wrapping Row */}
         <div
           role="radiogroup"
           aria-label="Report Type"
-          className="justify-self-center flex flex-wrap items-center justify-center gap-3 sm:gap-5"
+          className="cem-report-type-strip flex-nowrap justify-self-center"
         >
           {reportTypeButtons.map(({ type, abbr, fullName }) => {
             const isSelected = reportType === type;
@@ -484,14 +1073,13 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
                 type="button"
                 role="radio"
                 aria-checked={isSelected}
-                aria-label={fullName}
-                title={fullName}
+                aria-label={`${fullName}${isSelected ? ' (Selected)' : ''}`}
+                title={`${fullName}${isSelected ? ' — Active report type' : ' — Click to switch report type'}`}
                 onClick={() => handleTypeSwitch(type)}
                 className={`cem-report-page-btn${isSelected ? ' cem-report-page-btn--active' : ''}`}
               >
                 <svg
-                  width={48}
-                  height={56}
+                  className="cem-report-page-svg"
                   viewBox="0 0 48 56"
                   fill="none"
                   aria-hidden="true"
@@ -509,9 +1097,9 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
                   <text
                     className="page-abbr"
                     x="24"
-                    y="36"
+                    y="36.5"
                     textAnchor="middle"
-                    fontSize={abbr.length >= 4 ? '11.2' : '14'}
+                    fontSize={abbr.length >= 4 ? '12.2' : '15.2'}
                   >
                     {abbr}
                   </text>
@@ -522,34 +1110,99 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
           })}
         </div>
 
-        <div className="justify-self-end flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setShowPreview((p) => !p)}
-            aria-pressed={showPreview}
-            aria-label={showPreview ? 'Hide Locked Report Preview' : 'Preview Locked Report'}
-            title={showPreview ? 'Hide Locked Report Preview' : 'Preview Locked Report'}
-            className={`adaptive-control inline-flex items-center justify-center p-1.5 rounded-lg border-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24] ${
-              showPreview
-                ? 'bg-[#FBBF24] text-[#05070a]'
-                : 'bg-transparent text-slate-200 hover:bg-[#162544] hover:text-[#FBBF24]'
-            }`}
+        <div className="justify-self-end flex flex-wrap items-center gap-1.5">
+          <div
+            role="group"
+            aria-label="Report editor and live preview layout"
+            className="cem-teams-subcard p-0.5 rounded-lg inline-flex items-center gap-0.5"
           >
-            <Eye size={19} aria-hidden="true" />
-          </button>
+            <button
+              type="button"
+              onClick={() => setPreviewLayoutMode('EDIT')}
+              aria-pressed={previewLayoutMode === 'EDIT'}
+              aria-label="Show editor only"
+              title="Edit Only — expand the report editor to full width"
+              className={`px-2 py-1 rounded-md text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer transition focus-visible:outline-2 focus-visible:outline-[#FBBF24] ${
+                previewLayoutMode === 'EDIT'
+                  ? 'cem-teams-btn-primary'
+                  : 'text-slate-200 hover:text-white bg-transparent border-0'
+              }`}
+            >
+              <Edit3 size={12} aria-hidden="true" />
+              <span>Edit</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPreviewLayoutMode('SPLIT')}
+              aria-pressed={previewLayoutMode === 'SPLIT'}
+              aria-label="Show split-screen editor and live preview"
+              title="Split View — edit on the left while viewing the live formatted report side-by-side on wide screens"
+              className={`px-2 py-1 rounded-md text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer transition focus-visible:outline-2 focus-visible:outline-[#FBBF24] ${
+                previewLayoutMode === 'SPLIT'
+                  ? 'cem-teams-btn-primary'
+                  : 'text-slate-200 hover:text-white bg-transparent border-0'
+              }`}
+            >
+              <Columns2 size={12} aria-hidden="true" />
+              <span>Split</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPreviewLayoutMode('PREVIEW')}
+              aria-pressed={previewLayoutMode === 'PREVIEW'}
+              aria-label="Show live report preview only"
+              title="Preview Only — focus on the live formatted report (ideal on mobile/tablet viewports)"
+              className={`px-2 py-1 rounded-md text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer transition focus-visible:outline-2 focus-visible:outline-[#FBBF24] ${
+                previewLayoutMode === 'PREVIEW'
+                  ? 'cem-teams-btn-primary'
+                  : 'text-slate-200 hover:text-white bg-transparent border-0'
+              }`}
+            >
+              <Eye size={12} aria-hidden="true" />
+              <span>Preview</span>
+            </button>
+          </div>
           <HelpTip
             label="Report Help"
-            text="Select Spot Report (SR), Incident Report (IR), Daily Situational Awareness Report (DSAR), or Initial Operating Report (IOR). Operational reports include an ICS-201 briefing header and optional map attachment."
+            text="Select Spot Report (SR), Incident Report (IR), Daily Situational Awareness Report (DSAR), or Initial Operating Report (IOR). Use Split View to inspect live PDF/Email/Push output as you update fields, FEMA Community Lifelines, and the 7-day forecast."
           />
         </div>
       </div>
 
+      <div
+        className={`cem-report-split-layout${
+          previewLayoutMode === 'SPLIT' ? ' cem-report-split-layout--active' : ''
+        }`}
+      >
+        {showEditorColumn && (
+          <div className="space-y-3 min-w-0">
       {/* NIMS Report Header & Type-Specific Schema Fields */}
       <div className="p-4 rounded-xl bg-[#0b0f19] border border-[#F59E0B]/35 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-extrabold uppercase tracking-wide text-[#FBBF24]">
-              {meta.title} ({meta.abbr})
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span
+              data-report-provenance={recordProvenance}
+              title={
+                recordProvenance === 'AI-Drafted'
+                  ? 'Auto-populated draft awaiting Watch Officer human review before export or dispatch'
+                  : 'Reviewed and verified by Watch Officer'
+              }
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-extrabold ${
+                recordProvenance === 'AI-Drafted'
+                  ? 'bg-amber-950/90 text-amber-200 border border-[#FBBF24]/70'
+                  : 'bg-emerald-950/90 text-emerald-200 border border-emerald-500/70'
+              }`}
+            >
+              {recordProvenance === 'AI-Drafted' ? (
+                <Sparkles size={11} aria-hidden="true" />
+              ) : (
+                <BadgeCheck size={11} aria-hidden="true" />
+              )}
+              <span>
+                {recordProvenance === 'AI-Drafted'
+                  ? 'AI-Drafted · Pending Review'
+                  : 'Human-Verified'}
+              </span>
             </span>
             {activeBranding.operatingMode !== 'CASCADIA_DIRECT' && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#162544] border border-[#355080] text-[11px] font-bold text-sky-200">
@@ -560,36 +1213,180 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
               </span>
             )}
           </div>
-          <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-100 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={factsVerified}
-              onChange={(e) => setFactsVerified(e.target.checked)}
-              className="h-4 w-4 accent-[#FBBF24]"
-            />
-            <span>
-              {factsVerified ? 'Verified Facts' : 'Uncorroborated (Auto-Tagged [UNCONFIRMED])'}
-            </span>
-          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            {recordProvenance === 'AI-Drafted' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setRecordProvenance('Human-Verified');
+                  setNotice('Report provenance confirmed as Human-Verified and ready for export.');
+                }}
+                title="Confirm you have reviewed auto-populated fields and approve this draft as Human-Verified"
+                className="eoc-button-primary adaptive-control px-2.5 py-1 text-xs"
+              >
+                <BadgeCheck size={13} aria-hidden="true" />
+                <span>Mark Human-Verified</span>
+              </button>
+            )}
+            <label
+              className="inline-flex items-center gap-2 text-xs font-bold text-slate-100 cursor-pointer"
+              title="Uncheck when source reports are not yet corroborated — automatically preserves [UNCONFIRMED] tags"
+            >
+              <input
+                type="checkbox"
+                checked={factsVerified}
+                onChange={(e) => setFactsVerified(e.target.checked)}
+                className="h-4 w-4 accent-[#FBBF24]"
+              />
+              <span>
+                {factsVerified ? 'Verified Facts' : 'Uncorroborated (Auto-Tagged [UNCONFIRMED])'}
+              </span>
+            </label>
+          </div>
         </div>
 
+        {autoDraftSourceNote && (
+          <div className="text-[11px] text-slate-300 font-semibold">
+            {autoDraftSourceNote}
+          </div>
+        )}
+
+        <WorkflowCoachStrip title="Report Workflow Coach" tips={workflowCoachTips} />
+
+        {/* DSAR Completeness, Freshness & Quick-Insert Controls */}
+        {dsarCompleteness && (
+          <div
+            aria-label="DSAR completeness and readiness checklist"
+            className="cem-teams-surface rounded-lg p-3 space-y-2.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-extrabold uppercase tracking-wide text-[#FBBF24]">
+                  DSAR Section Completeness:
+                </span>
+                <span className="font-extrabold text-slate-100">
+                  {dsarCompleteness.completedCount}/{dsarCompleteness.totalCount} Ready ({dsarCompleteness.percentComplete}%)
+                </span>
+                {dsarCompleteness.unconfirmedCount > 0 && (
+                  <span
+                    className="cem-teams-compliance--pending inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-extrabold"
+                    title="One or more DSAR sections have unconfirmed items or need refresh"
+                  >
+                    <AlertTriangle size={12} aria-hidden="true" />
+                    <span>{dsarCompleteness.unconfirmedCount} Needs Check</span>
+                  </span>
+                )}
+                {dsarCompleteness.missingCount > 0 && (
+                  <span
+                    className="cem-teams-leader-missing inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-extrabold"
+                    title="Complete missing DSAR sections before shift distribution"
+                  >
+                    <CircleDashed size={12} aria-hidden="true" />
+                    <span>{dsarCompleteness.missingCount} Missing</span>
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleRefreshDsarWeather}
+                  disabled={isRefreshingDsarWeather}
+                  title="On-demand refresh of NWS weather alerts, USGS regional seismic activity, and local Watch Center signals into DSAR"
+                  aria-label="Refresh DSAR Weather and Hazard Outlook"
+                  className="eoc-button px-2.5 py-1 text-xs font-extrabold inline-flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-[#FBBF24]"
+                >
+                  {isRefreshingDsarWeather ? (
+                    <RefreshCw size={13} className="animate-spin text-[#FBBF24]" aria-hidden="true" />
+                  ) : (
+                    <CloudSun size={13} className="text-[#FBBF24]" aria-hidden="true" />
+                  )}
+                  <span>
+                    {isRefreshingDsarWeather ? 'Refreshing Outlook...' : 'Refresh Weather & Hazard Outlook'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleInsertDsarReadiness}
+                  title="Insert current Teams/Units, Facilities, and Resources readiness summary into DSAR without overwriting existing entries"
+                  aria-label="Insert current Readiness Summary into DSAR"
+                  className="eoc-button px-2.5 py-1 text-xs font-extrabold inline-flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-[#FBBF24]"
+                >
+                  <Building2 size={13} className="text-[#FBBF24]" aria-hidden="true" />
+                  <span>Insert Readiness Summary</span>
+                </button>
+              </div>
+            </div>
+
+            <div
+              role="progressbar"
+              aria-label="DSAR section completion progress"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={dsarCompleteness.percentComplete}
+              className="w-full h-2 rounded-full bg-[#1a2845] overflow-hidden border border-[#2b3f66]"
+            >
+              <div
+                className="h-full bg-[#FBBF24] transition-all duration-200"
+                style={{ width: `${dsarCompleteness.percentComplete}%` }}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {dsarCompleteness.sections.map((sec) => {
+                const statusClass =
+                  sec.status === 'complete'
+                    ? 'cem-teams-compliance--verified'
+                    : sec.status === 'unconfirmed'
+                      ? 'cem-teams-compliance--pending'
+                      : 'cem-teams-leader-missing';
+                return (
+                  <div
+                    key={sec.id}
+                    title={`${sec.tooltip} — ${sec.detail}`}
+                    className="cem-teams-subcard flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-[11px]"
+                  >
+                    <span className="font-bold text-slate-100 truncate">{sec.label}</span>
+                    <span
+                      className={`${statusClass} inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-extrabold whitespace-nowrap shrink-0`}
+                    >
+                      {sec.status === 'complete' ? (
+                        <CheckCircle2 size={11} aria-hidden="true" />
+                      ) : sec.status === 'unconfirmed' ? (
+                        <AlertTriangle size={11} aria-hidden="true" />
+                      ) : (
+                        <CircleDashed size={11} aria-hidden="true" />
+                      )}
+                      <span>{sec.statusLabel}</span>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
             <label htmlFor="wr-title" className="block text-xs font-bold text-slate-200">
-              Report Title ([TYPE]: [SUBJECT] - [YYYY-MM-DD] [[URGENCY]])
+              Report Title (Event / Subject — Report Type Added Automatically)
             </label>
             <input
               id="wr-title"
               value={title}
               onChange={(e) => setTitle(e.target.value.replace(/[\r\n]+/g, ' '))}
-              onBlur={() => setTitle((current) => deduplicateTitleDateStamp(current))}
-              className="eoc-input adaptive-control text-sm font-bold whitespace-nowrap"
+              onBlur={() =>
+                setTitle((current) => extractAssembledTitleSubject(current, missionName))
+              }
+              placeholder="e.g., Puget Sound Wind Storm — Coastal Feeder Outages"
+              title="Enter the plain-language incident or event title; the large report type heading and concern level are assembled automatically"
+              className="eoc-input adaptive-control text-sm font-bold"
             />
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <div className="space-y-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
+            <div className="space-y-1 min-w-0">
               <label htmlFor="wr-urgency" className="block text-xs font-bold text-slate-200">
-                Urgency / Action Tag
+                Concern / Urgency Level
               </label>
               <select
                 id="wr-urgency"
@@ -602,16 +1399,9 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
                   const val = e.target.value;
                   if (val === 'CUSTOM') return;
                   setUrgencyTag(val);
-                  setTitle((current) =>
-                    syncReportTitleUrgencyAndDate(
-                      current,
-                      reportType,
-                      missionName,
-                      reportDateTime,
-                      val
-                    )
-                  );
                 }}
+                aria-label="Concern and urgency level"
+                title="Displayed on the right side of the report header opposite Report ID and included in the combined email subject"
                 className="eoc-input adaptive-control text-xs font-bold"
               >
                 {REPORT_URGENCY_TAGS.map((tag) => (
@@ -621,47 +1411,225 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
                 ))}
               </select>
             </div>
-            <div className="space-y-1">
-              <label htmlFor="wr-id" className="block text-xs font-bold text-slate-200">
-                Report ID
+            <div className="space-y-1 min-w-0">
+              <label htmlFor="wr-hazard" className="block text-xs font-bold text-slate-200">
+                Hazard Token (For Incident ID)
               </label>
               <input
-                id="wr-id"
-                value={reportId}
-                onChange={(e) => setReportId(e.target.value)}
-                className="eoc-input adaptive-control text-xs"
-              />
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="wr-op" className="block text-xs font-bold text-slate-200">
-                Op Period
-              </label>
-              <input
-                id="wr-op"
-                value={opPeriod}
-                onChange={(e) => setOpPeriod(e.target.value)}
+                id="wr-hazard"
+                value={hazardLabel}
+                onChange={(e) => {
+                  setHazardLabel(e.target.value);
+                  setHasCustomHazardLabel(true);
+                  setHasManualReportId(false);
+                }}
+                placeholder="e.g., Wind Storm, Earthquake, Flood"
+                aria-label="Hazard name used to build incident identifier"
+                title="Sanitized into {HAZARD}-{HHMM}-{YYYYMMDD}[-UPD#] without spaces or pipes"
                 className="eoc-input adaptive-control text-xs"
               />
             </div>
           </div>
         </div>
 
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2 items-end">
+          <div className="space-y-1 min-w-0">
+            <label htmlFor="wr-id" className="block text-xs font-bold text-slate-200">
+              Incident / Report ID
+            </label>
+            <input
+              id="wr-id"
+              value={reportId}
+              onChange={(e) => {
+                setHasManualReportId(true);
+                setReportId(e.target.value.replace(/[\s|]+/g, '-').toUpperCase());
+              }}
+              aria-label="Incident and report identifier"
+              title="Auto-formatted as {HAZARD}-{HHMM}-{YYYYMMDD} plus -UPD# when updated; editable if a partner incident number is assigned"
+              className="eoc-input adaptive-control text-xs font-mono font-bold"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <label
+              htmlFor="wr-update-num"
+              className="text-[11px] font-bold text-slate-300 whitespace-nowrap"
+            >
+              Update #:
+            </label>
+            <input
+              id="wr-update-num"
+              type="number"
+              min={0}
+              max={99}
+              value={updateNumber}
+              onChange={(e) => {
+                const nextNum = Math.max(0, Math.min(99, Number.parseInt(e.target.value, 10) || 0));
+                setUpdateNumber(nextNum);
+                setHasManualReportId(false);
+              }}
+              aria-label="Incident update number (0 for initial report, 1 or higher appends -UPD suffix)"
+              title="0 = initial incident ID; 1+ appends -UPD1, -UPD2, etc."
+              className="eoc-input adaptive-control text-xs font-bold w-16 text-center"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setUpdateNumber((n) => Math.min(99, n + 1));
+                setHasManualReportId(false);
+              }}
+              title="Increment update suffix (-UPD1, -UPD2, ...) on the incident identifier"
+              aria-label="Increment incident update suffix"
+              className="cem-teams-btn-secondary px-2 py-1.5 rounded-lg text-[11px] font-extrabold cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#FBBF24]"
+            >
+              + Update
+            </button>
+          </div>
+        </div>
+
+        {/* Read-Only Live Combined Email Subject Preview (Single Source of Truth with Email Generator) */}
+        <div
+          role="region"
+          aria-labelledby="wr-live-email-subject-label"
+          className="cem-teams-subcard rounded-lg px-3 py-2 space-y-1 min-w-0"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+              <Mail size={12} className="text-[#FBBF24] shrink-0" aria-hidden="true" />
+              <span
+                id="wr-live-email-subject-label"
+                className="text-[11px] font-extrabold uppercase tracking-wide text-[#FBBF24]"
+              >
+                Live Email Subject Preview (Read-Only)
+              </span>
+              {isExerciseMode && (
+                <span
+                  className="cem-teams-status cem-teams-status--staging px-1.5 py-0.5 rounded text-[10px] font-extrabold"
+                  title="Exercise Mode is active — [EXERCISE] prefix is automatically included in the email subject"
+                >
+                  EXERCISE
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => copyPlainString(liveEmailSubject, 'Email Subject')}
+              title="Copy this assembled email subject line to the clipboard"
+              aria-label="Copy live email subject line"
+              className="cem-teams-btn-secondary px-2 py-0.5 rounded text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FBBF24]"
+            >
+              <Copy size={11} aria-hidden="true" />
+              <span>Copy Subject</span>
+            </button>
+          </div>
+          <output
+            id="wr-live-email-subject"
+            htmlFor="wr-title wr-jurisdiction wr-location wr-datetime wr-timezone wr-update-num wr-urgency"
+            aria-live="polite"
+            aria-label="Live assembled email subject line"
+            title="Read-only live preview generated by the exact same formatter used for report email distribution"
+            className="block text-xs font-semibold text-slate-100 break-words select-all leading-snug"
+          >
+            {liveEmailSubject}
+          </output>
+        </div>
+
+        {/* Concise Single-Paragraph Watch Officer or AI Summary (Rendered in SUMMARY Section) */}
+        <div className="space-y-1.5 pt-0.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="wr-exec-summary"
+              className="block text-xs font-extrabold uppercase tracking-wide text-[#FBBF24]"
+            >
+              Summary (Single-Paragraph Watch Officer or AI Summary)
+            </label>
+            <button
+              type="button"
+              onClick={handleAutoDraftExecutiveSummary}
+              title="Draft a concise single-paragraph AI summary from current report fields (marked AI-Drafted for Watch Officer review)"
+              aria-label="Auto-draft single-paragraph summary"
+              className="cem-teams-btn-secondary px-2 py-0.5 rounded-md text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FBBF24]"
+            >
+              <Sparkles size={11} className="text-[#FBBF24]" aria-hidden="true" />
+              <span>Auto-Draft Summary</span>
+            </button>
+          </div>
+          <textarea
+            id="wr-exec-summary"
+            rows={2}
+            value={executiveSummary}
+            onChange={(e) => {
+              setExecutiveSummary(e.target.value.replace(/[\r\n]+/g, ' '));
+              setExecutiveSummarySource(preparedBy || 'Duty Watch Officer');
+            }}
+            placeholder="Write a concise single-paragraph executive summary (or leave blank to synthesize automatically from the fields below)..."
+            aria-label="Single-paragraph Watch Officer or AI summary"
+            title="Rendered as a single paragraph in the SUMMARY section with source, timestamp, and automatic [UNCONFIRMED] tagging when unverified"
+            className="eoc-input text-xs w-full resize-y min-h-[2.75rem]"
+          />
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
+            <label htmlFor="wr-jurisdiction" className="block text-xs font-bold text-slate-200">
+              Jurisdiction (Puget Sound Catalog)
+            </label>
+            <select
+              id="wr-jurisdiction"
+              value={matchPugetSoundJurisdiction(locationArea)?.id ?? 'CUSTOM'}
+              onChange={(e) => {
+                const selectedId = e.target.value;
+                if (selectedId === 'CUSTOM') return;
+                const found = findPugetSoundJurisdictionById(selectedId);
+                if (!found) return;
+                setLocationArea(found.name);
+                if (!hasCustomForecastLocation) {
+                  setForecastLocationQuery(found.name);
+                  void runForecastFetch(found.name, { lat: found.lat, lon: found.lon });
+                }
+              }}
+              aria-label="Puget Sound jurisdiction selector grouped by Tribal Nations, cities, and counties"
+              title="Select a Puget Sound Tribal Nation, city, or county — formats in ALL CAPS inside the live email subject line and syncs the 7-day forecast"
+              className="eoc-input adaptive-control text-xs font-bold"
+            >
+              {PUGET_SOUND_JURISDICTION_GROUPS.map((group) => (
+                <optgroup key={group.id} label={group.label}>
+                  {group.items.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+              <option value="CUSTOM">Custom / Other Jurisdiction</option>
+            </select>
+          </div>
+          <div className="space-y-1 min-w-0">
             <label htmlFor="wr-location" className="block text-xs font-bold text-slate-200">
-              Location / Affected Area
+              Location / Affected Area (Detail or Custom)
             </label>
             <input
               id="wr-location"
               value={locationArea}
               onChange={(e) => setLocationArea(e.target.value)}
-              placeholder="e.g., Shoreline / Edmonds / ZIP 98026"
+              onBlur={() => {
+                const trimmed = locationArea.trim();
+                if (
+                  !hasCustomForecastLocation &&
+                  trimmed &&
+                  trimmed.toLowerCase() !== lastCommittedForecastQueryRef.current.trim().toLowerCase()
+                ) {
+                  void runForecastFetch(trimmed);
+                }
+              }}
+              placeholder="e.g., Edmonds, Muckleshoot Indian Tribe, or custom location"
+              aria-label="Location or affected area detail"
+              title="Full affected area detail for the report body; email subject automatically displays only the ALL CAPS jurisdiction"
               className="eoc-input adaptive-control text-xs"
             />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
             <label htmlFor="wr-datetime" className="block text-xs font-bold text-slate-200">
-              Report Date &amp; Time
+              Report Date &amp; Time (24-Hour)
             </label>
             <input
               id="wr-datetime"
@@ -672,18 +1640,30 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
                   ? new Date(e.target.value).toISOString()
                   : new Date().toISOString();
                 setReportDateTime(nextIso);
-                setTitle((current) =>
-                  syncReportTitleUrgencyAndDate(
-                    current,
-                    reportType,
-                    missionName,
-                    nextIso,
-                    urgencyTag
-                  )
-                );
               }}
+              aria-label="Report date and 24-hour time"
+              title={`Displayed in 24-hour format: ${formatReportDateTime24h(reportDateTime, reportTimeZone)}`}
               className="eoc-input adaptive-control text-xs"
             />
+          </div>
+          <div className="space-y-1 min-w-0">
+            <label htmlFor="wr-timezone" className="block text-xs font-bold text-slate-200">
+              Time Zone (Cross-Country)
+            </label>
+            <select
+              id="wr-timezone"
+              value={reportTimeZone}
+              onChange={(e) => setReportTimeZone(e.target.value)}
+              aria-label="Report time zone for 24-hour timestamps and incident ID"
+              title="Select explicit time zone (PT/PST/PDT, ET/EST/EDT, CT, MT, AKT, HST, UTC) applied to report header, incident ID, email subject, and timestamps"
+              className="eoc-input adaptive-control text-xs font-bold"
+            >
+              {REPORT_TIME_ZONE_OPTIONS.map((tz) => (
+                <option key={tz.iana} value={tz.iana}>
+                  {tz.label}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 
@@ -691,19 +1671,67 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
           reportType={reportType}
           schema={schemaData}
           onChange={setSchemaData}
+          onRefreshDsarWeather={
+            reportType === 'DAILY_SA_REPORT' ? handleRefreshDsarWeather : undefined
+          }
+          isRefreshingDsarWeather={isRefreshingDsarWeather}
+          onInsertDsarReadiness={
+            reportType === 'DAILY_SA_REPORT' ? handleInsertDsarReadiness : undefined
+          }
+          dsarWeatherFreshness={dsarCompleteness?.weatherFreshnessLabel}
+          dsarReadinessFreshness={dsarCompleteness?.readinessFreshnessLabel}
         />
       </div>
+
+      {/* Procedure & Activation Checklist Drawer (Collapsed by default for clean steady-state; 1-click Rapid Earthquake surge) */}
+      <ReportProcedureChecklistDrawer
+        checklist={procedureChecklist}
+        isExerciseMode={isExerciseMode}
+        onChangeChecklist={handleChangeProcedureChecklist}
+        onApplyPresetToReport={handleApplyChecklistPresetToReport}
+      />
+
+      {/* FEMA Community Lifelines (8) & 7-Day Forecast with Alert Highlights */}
+      <ReportLifelinesAndForecastSection
+        lifelines={femaLifelines}
+        includeLifelines={includeLifelines}
+        onToggleIncludeLifelines={setIncludeLifelines}
+        onChangeLifelines={setFemaLifelines}
+        lifelineIconAssets={lifelineIconAssets}
+        forecast={sevenDayForecast}
+        forecastLocationQuery={forecastLocationQuery}
+        hasPendingForecastLocationChange={hasPendingForecastLocationChange}
+        onChangeForecastLocationQuery={handleChangeForecastLocationQuery}
+        onCommitForecastLocation={handleCommitForecastLocation}
+        onSyncForecastFromReportArea={handleSyncForecastFromReportArea}
+        includeForecast={includeForecast}
+        onToggleIncludeForecast={setIncludeForecast}
+        onRefreshForecast={handleRefreshSevenDayForecast}
+        isRefreshingForecast={isRefreshingForecast}
+      />
+
+      {/* Field Photos & Visual References (Sovereign vault refs + bounded thumbnails) */}
+      <ReportPhotoAttachmentsSection
+        photos={photoAttachments}
+        onChangePhotos={handleChangePhotoAttachments}
+        onNotice={setNotice}
+      />
 
       {/* Optional Map Attachment (SR, IR, IOR) */}
       {isIcs201Style && (
         <OptionalMapAttachmentEditor map={mapAttachment} onChange={setMapAttachment} />
       )}
+          </div>
+        )}
 
-      {/* Multi-Format Live Report Preview */}
-      {showPreview && (
-        <div className="rounded-xl overflow-hidden border border-[#F59E0B]/45 bg-[#0b0f19]">
-          <div className="bg-[#0b0f19] text-[#FBBF24] px-3 py-2 text-xs font-extrabold flex flex-wrap items-center justify-between gap-2 border-b border-[#243454]">
-            <span>
+      {/* Multi-Format Live Split-Screen Report Preview */}
+      {showPreviewColumn && (
+        <div
+          aria-label="Live report preview pane"
+          className="cem-report-preview-pane rounded-xl overflow-hidden border border-[#F59E0B]/45 bg-[#0b0f19] min-w-0 max-w-full"
+        >
+          <div className="bg-[#0b0f19] text-[#FBBF24] px-3 py-2 text-xs font-extrabold flex flex-wrap items-center justify-between gap-2 border-b border-[#243454] shrink-0">
+            <span className="min-w-0 break-words">
               {outputAction === 'FORMATTED_EMAIL'
                 ? 'FORMATTED EMAIL PREVIEW (SINGLE-LINE SUBJECT + HTML / PLAIN TEXT)'
                 : outputAction === 'WEB_APP_PUSH'
@@ -713,6 +1741,55 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
                     : 'LOCKED REPORT PRINT PREVIEW (20% GRAY INK-SAVING PDF)'}
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
+              {outputAction !== 'FORMATTED_EMAIL' && outputAction !== 'WEB_APP_PUSH' && (
+                <>
+                  <div
+                    role="group"
+                    aria-label="Paginated report preview navigation"
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#162544] border border-[#2b3f66]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleJumpToPreviewPage(activePreviewPage - 1)}
+                      disabled={activePreviewPage <= 1}
+                      aria-label="Jump to previous report page"
+                      title="Previous page in paginated preview"
+                      className="p-0.5 rounded bg-transparent border-0 text-slate-200 hover:text-[#FBBF24] disabled:opacity-40 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FBBF24]"
+                    >
+                      <ChevronLeft size={13} aria-hidden="true" />
+                    </button>
+                    <span
+                      className="text-[11px] font-extrabold text-slate-100 inline-flex items-center gap-1 px-1 whitespace-nowrap"
+                      title={`Viewing Page ${activePreviewPage} of ${paginatedReport.pageCount} (matches @media print PDF pagination)`}
+                    >
+                      <FileText size={11} className="text-[#FBBF24]" aria-hidden="true" />
+                      <span>
+                        Page {activePreviewPage} of {paginatedReport.pageCount}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleJumpToPreviewPage(activePreviewPage + 1)}
+                      disabled={activePreviewPage >= paginatedReport.pageCount}
+                      aria-label="Jump to next report page"
+                      title="Next page in paginated preview"
+                      className="p-0.5 rounded bg-transparent border-0 text-slate-200 hover:text-[#FBBF24] disabled:opacity-40 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FBBF24]"
+                    >
+                      <ChevronRight size={13} aria-hidden="true" />
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openPrintWindow(renderedReportHtml)}
+                    title="Open this locked report in a full letter-size print window"
+                    aria-label="Open full print preview window"
+                    className="px-2 py-0.5 rounded bg-[#162544] text-sky-200 hover:text-[#FBBF24] text-[11px] font-bold cursor-pointer border-0 inline-flex items-center gap-1 focus-visible:outline-2 focus-visible:outline-[#FBBF24]"
+                  >
+                    <Printer size={12} aria-hidden="true" />
+                    <span>Print View</span>
+                  </button>
+                </>
+              )}
               {outputAction === 'FORMATTED_EMAIL' && (
                 <>
                   <button
@@ -803,55 +1880,72 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
           </div>
 
           {outputAction === 'FORMATTED_EMAIL' ? (
-            <div className="bg-white">
-              <div className="px-3 py-2 bg-[#f1f5f9] border-b border-slate-300 text-xs text-slate-900 truncate">
+            <div className="bg-white min-w-0 max-w-full">
+              <div className="px-3 py-2 bg-[#f1f5f9] border-b border-slate-300 text-xs text-slate-900 break-words">
                 <strong>Subject:</strong> {formattedEmailOutput.subject}
               </div>
               {emailPreviewTab === 'HTML' ? (
-                <iframe
-                  title="Formatted Email Report Preview"
-                  srcDoc={formattedEmailOutput.htmlBody}
-                  className="w-full h-[28rem] bg-white border-0"
-                />
+                <div className="cem-report-preview-scroll">
+                  <iframe
+                    ref={previewIframeRef}
+                    title="Formatted Email Report Preview"
+                    srcDoc={formattedEmailOutput.htmlBody}
+                    onLoad={syncPreviewIframeHeight}
+                    style={{ height: `${previewFrameHeight}px` }}
+                    className="block w-full max-w-full min-h-[28rem] bg-white border-0"
+                  />
+                </div>
               ) : (
-                <pre className="p-4 text-xs text-slate-900 bg-white overflow-auto max-h-[28rem] whitespace-pre-wrap">
+                <pre className="p-4 text-xs text-slate-900 bg-white overflow-auto max-h-[34rem] whitespace-pre-wrap break-words m-0">
                   {formattedEmailOutput.plainTextBody}
                 </pre>
               )}
             </div>
           ) : outputAction === 'WEB_APP_PUSH' ? (
-            <div className="p-4 space-y-3 bg-[#0d182e]">
+            <div className="p-4 space-y-3 bg-[#0d182e] min-w-0 max-w-full overflow-y-auto max-h-[38rem]">
               <div className="p-3.5 rounded-xl bg-[#0b0f19] border-l-4 border-[#FBBF24] border border-[#2c3e66] space-y-1.5">
-                <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold uppercase text-[#FBBF24]">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-extrabold uppercase text-[#FBBF24]">
                   <span>
                     {webAppPushOutput.organization} · {webAppPushOutput.reportAbbr} ·{' '}
                     {webAppPushOutput.urgencyTag}
                   </span>
                   <span className="text-slate-300">
-                    {new Date(webAppPushOutput.timestampIso).toLocaleTimeString()}
+                    {formatReportDateTime24h(webAppPushOutput.timestampIso, reportTimeZone)}
                   </span>
                 </div>
-                <div className="text-sm font-extrabold text-slate-100 truncate">
+                <div className="text-sm font-extrabold text-slate-100 break-words">
                   {webAppPushOutput.title}
                 </div>
-                <p className="text-xs text-slate-200 leading-relaxed">{webAppPushOutput.body}</p>
-                <div className="text-[11px] font-bold text-sky-300">
+                <p className="text-xs text-slate-200 leading-relaxed break-words">
+                  {webAppPushOutput.body}
+                </p>
+                <div className="text-[11px] font-bold text-sky-300 break-all">
                   Action: {webAppPushOutput.actionLabel} ({webAppPushOutput.actionHref})
                 </div>
               </div>
-              <pre className="p-3 rounded-lg bg-[#05070a] border border-[#243454] text-[11px] text-slate-200 overflow-x-auto">
+              <pre className="p-3 rounded-lg bg-[#05070a] border border-[#243454] text-[11px] text-slate-200 overflow-x-auto whitespace-pre-wrap break-words m-0">
                 {JSON.stringify(webAppPushOutput, null, 2)}
               </pre>
             </div>
           ) : (
-            <iframe
-              title="Locked Watch Report Preview"
-              srcDoc={renderedReportHtml}
-              className="w-full h-[30rem] bg-white border-0"
-            />
+            <div
+              ref={previewScrollRef}
+              onScroll={handlePreviewScroll}
+              className="cem-report-preview-scroll !bg-[#cbd5e1]"
+            >
+              <iframe
+                ref={previewIframeRef}
+                title="Locked Watch Report Preview"
+                srcDoc={renderedReportHtml}
+                onLoad={syncPreviewIframeHeight}
+                style={{ height: `${previewFrameHeight}px` }}
+                className="block w-full max-w-full min-h-[30rem] bg-[#cbd5e1] border-0"
+              />
+            </div>
           )}
         </div>
       )}
+      </div>
 
       {/* Add Direct Entry to Report */}
       <form onSubmit={handleAddEntry} className="p-3.5 rounded-lg bg-[#0d182e] border border-[#273b61] space-y-2.5">
@@ -869,14 +1963,35 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
             <span>Pull Confirmed Watch Logs</span>
           </button>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-[1fr_11rem] gap-2">
-          <input
-            aria-label="Report entry details"
-            value={entryText}
-            onChange={(e) => setEntryText(e.target.value)}
-            placeholder="Add verified fact, update, or action item..."
-            className="eoc-input adaptive-control text-xs"
-          />
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_12rem] gap-2 items-start">
+          <div className="space-y-1 min-w-0">
+            <textarea
+              rows={2}
+              aria-label="Report entry details"
+              value={entryText}
+              onChange={(e) => setEntryText(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && entryText.trim()) {
+                  e.preventDefault();
+                  onAddManualEntry(
+                    entryText.trim(),
+                    entrySource.trim() || 'Watch Officer Desk',
+                    true
+                  );
+                  setEntryText('');
+                  setNotice('Added entry to report draft.');
+                }
+              }}
+              placeholder="Add verified fact, multi-line field update, or action item (Ctrl/Cmd + Enter to add)..."
+              className="eoc-input adaptive-control text-xs w-full resize-y min-h-[2.75rem]"
+            />
+            {entryText.trim().length > 240 && (
+              <div className="text-[10px] text-slate-300 font-semibold">
+                Long entry ({entryText.trim().length} chars) — wraps cleanly across live preview and
+                print pages without clipping.
+              </div>
+            )}
+          </div>
           <input
             aria-label="Report entry source"
             value={entrySource}
@@ -984,15 +2099,87 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
                   ) : (
                     <>
                       <div className="space-y-1 min-w-0 flex-1">
-                        <div className="text-slate-100 font-semibold break-words">
-                          {!item.verified && <span className="text-[#FBBF24] mr-1">[UNCONFIRMED]</span>}
-                          {cleanText}
-                        </div>
-                        <div className="text-slate-300">
-                          Source: {item.source} · {new Date(item.timestamp).toLocaleString()}
+                        {(() => {
+                          const isLongText = cleanText.length > 260 || cleanText.split('\n').length > 4;
+                          const isExpanded = Boolean(expandedLongEntryIds[item.id]);
+                          const displayText =
+                            isLongText && !isExpanded
+                              ? `${cleanText.slice(0, 260).trimEnd()}...`
+                              : cleanText;
+                          return (
+                            <>
+                              <div className="text-slate-100 font-semibold whitespace-pre-wrap break-words">
+                                {!item.verified && (
+                                  <span className="text-[#FBBF24] mr-1">[UNCONFIRMED]</span>
+                                )}
+                                {displayText}
+                              </div>
+                              {isLongText && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedLongEntryIds((prev) => ({
+                                      ...prev,
+                                      [item.id]: !prev[item.id],
+                                    }))
+                                  }
+                                  aria-expanded={isExpanded}
+                                  aria-label={
+                                    isExpanded
+                                      ? 'Collapse long report entry'
+                                      : 'Expand full report entry text'
+                                  }
+                                  title={
+                                    isExpanded
+                                      ? 'Collapse long entry preview in staged list (full note remains in report output)'
+                                      : 'Expand full multi-line note in staged list'
+                                  }
+                                  className="text-[11px] font-extrabold text-[#FBBF24] hover:underline bg-transparent border-0 p-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FBBF24]"
+                                >
+                                  {isExpanded
+                                    ? 'Collapse note'
+                                    : `Show full note (${cleanText.length} chars)`}
+                                </button>
+                              )}
+                            </>
+                          );
+                        })()}
+                        <div className="text-slate-300 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                          <span>Source: {item.source}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{formatReportDateTime24h(item.timestamp, reportTimeZone)}</span>
+                          <span aria-hidden="true">·</span>
+                          <span
+                            className={
+                              item.sourceType === 'AI-Drafted'
+                                ? 'text-amber-200 font-bold'
+                                : 'text-emerald-300 font-bold'
+                            }
+                            title={
+                              item.sourceType === 'AI-Drafted'
+                                ? 'Auto-populated entry awaiting Watch Officer review'
+                                : 'Verified by Watch Officer'
+                            }
+                          >
+                            {item.sourceType === 'AI-Drafted' ? 'AI-Drafted' : 'Human-Verified'}
+                          </span>
                         </div>
                       </div>
                       <div className="flex items-center gap-0.5 shrink-0">
+                        {onVerifyEntry && (!item.verified || item.sourceType === 'AI-Drafted') && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onVerifyEntry(item.id);
+                              setNotice('Entry confirmed and marked Human-Verified.');
+                            }}
+                            aria-label="Verify entry and mark Human-Verified"
+                            title="Confirm source and mark entry Human-Verified"
+                            className="p-1.5 rounded-lg border-0 bg-transparent hover:bg-emerald-900/70 text-emerald-300 hover:text-emerald-100 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24]"
+                          >
+                            <BadgeCheck size={14} aria-hidden="true" />
+                          </button>
+                        )}
                         {entryUrl && (
                           <div className="relative group inline-flex items-center gap-0.5">
                             <a
@@ -1100,8 +2287,16 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
 
           <button
             type="button"
-            disabled={outputAction === 'GOOGLE_DOC' && !humanDocSignOff}
+            disabled={
+              recordProvenance === 'AI-Drafted' ||
+              (outputAction === 'GOOGLE_DOC' && !humanDocSignOff)
+            }
             onClick={handleProduceOutput}
+            title={
+              recordProvenance === 'AI-Drafted'
+                ? 'Review AI-Drafted fields and click "Mark Human-Verified" above before exporting or dispatching'
+                : `Produce ${meta.title}`
+            }
             className="eoc-button-primary adaptive-control py-2.5 text-sm disabled:opacity-50 shrink-0"
           >
             {outputAction === 'FORMATTED_EMAIL' ? (

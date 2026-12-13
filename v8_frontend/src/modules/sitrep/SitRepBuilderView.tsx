@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { FileText, Printer, ShieldCheck, AlertTriangle, Copy } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { FileText, Printer, ShieldCheck, AlertTriangle, Copy, Sparkles, BadgeCheck } from 'lucide-react';
 import templateHtml from './templates/executive-sitrep.html?raw';
 import {
   buildLockedGoogleDocCopyWorkflow,
@@ -23,6 +23,13 @@ import { useExercise } from '../../context/ExerciseContext';
 import { getActiveOperatorSession } from '../../services/auth/rbac';
 import { summarizeIncidentFinance } from '../finance/financeCalculator';
 import { HelpTip } from '../../components/ui/HelpTip';
+import { WorkflowCoachStrip } from '../../components/ui/WorkflowCoachStrip';
+import { consumeSitRepAutoDraft } from '../watchOfficer/watchReportDraftStore';
+import {
+  evaluateSitRepWorkflowCoaching,
+  isWeakSourceAttribution,
+  type ReportRecordProvenance,
+} from '../watchOfficer/reportAutoPopulate';
 
 export const SitRepBuilderView: React.FC = () => {
   const snapshot = useLocalLedger();
@@ -46,11 +53,98 @@ export const SitRepBuilderView: React.FC = () => {
   ]);
   const [publishNotice, setPublishNotice] = useState('');
   const [docsSignOff, setDocsSignOff] = useState(false);
+  const [sitrepProvenance, setSitrepProvenance] = useState<ReportRecordProvenance>('Human-Verified');
+  const [humanReviewed, setHumanReviewed] = useState(true);
 
   const scopedLogs = snapshot.incident_logs.filter((l) => l.is_exercise === exerciseFlag);
   const scopedCosts = snapshot.cost_entries.filter((c) => c.is_exercise === exerciseFlag);
   const scopedAllocs = snapshot.mission_allocations.filter((a) => a.is_exercise === exerciseFlag);
   const activeThreshold = snapshot.fema_thresholds.slice().sort((a, b) => b.fiscal_year - a.fiscal_year)[0];
+
+  // Auto-populate SitRep lifelines & Line of Effort when launched from a Watch Center threat signal
+  useEffect(() => {
+    const staged = consumeSitRepAutoDraft(exerciseFlag);
+    if (!staged) return;
+    if (staged.suggestedLifelineUpdates.length > 0) {
+      setLifelines((prev) =>
+        prev.map((lf) => {
+          const match = staged.suggestedLifelineUpdates.find((u) => u.name === lf.name);
+          return match ? { ...lf, status: match.status, deltaNote: match.deltaNote } : lf;
+        })
+      );
+    }
+    if (staged.suggestedLineOfEffort) {
+      setLinesOfEffort((prev) => [
+        {
+          ...(prev[0] || {
+            leadSection: 'Planning / Watch Center',
+            status: 'IN_PROGRESS' as const,
+            nextMilestone: 'Next Operational Period Briefing',
+          }),
+          objective: staged.suggestedLineOfEffort,
+        },
+        ...prev.slice(1),
+      ]);
+    }
+    setSitrepProvenance('AI-Drafted');
+    setHumanReviewed(false);
+    setDocsSignOff(false);
+    setPublishNotice(
+      `Auto-populated Situation Report from "${staged.sourceTitle}" (${staged.sourceAttribution}) — marked AI-Drafted pending your Human-Verified review.`
+    );
+  }, [exerciseFlag]);
+
+  const handleAutoDraftFromWatchLogs = () => {
+    if (scopedLogs.length === 0) {
+      setPublishNotice('No active Watch Center logs in this mode to auto-populate.');
+      return;
+    }
+    const latest = scopedLogs[scopedLogs.length - 1];
+    const isVerified = latest.verification_status === 'VERIFIED';
+    const combined = scopedLogs
+      .slice(-4)
+      .map((l) => l.summary)
+      .join(' ')
+      .toLowerCase();
+    const inferredNote = `${isVerified ? '' : '[UNCONFIRMED] '}${latest.summary} (Source: ${latest.source_attribution})`;
+    const targetLifeline: FemaLifelineEntry['name'] = /\b(power|outage|utility|energy)\b/.test(combined)
+      ? 'Energy'
+      : /\b(phone|nawas|comms|radio|alert\s*(?:&|and)\s*warning)\b/.test(combined)
+        ? 'Communications'
+        : /\b(flood|water|river)\b/.test(combined)
+          ? 'Water Systems'
+          : /\b(road|bridge|highway|transport)\b/.test(combined)
+            ? 'Transportation'
+            : 'Safety & Security';
+
+    setLifelines((prev) =>
+      prev.map((lf) =>
+        lf.name === targetLifeline
+          ? {
+              ...lf,
+              status: /\b(critical|outage|warning|tsunami)\b/.test(combined) ? 'RED' : 'YELLOW',
+              deltaNote: inferredNote,
+            }
+          : lf
+      )
+    );
+    setLinesOfEffort((prev) => [
+      {
+        ...(prev[0] || {
+          leadSection: 'Planning / Watch Center',
+          status: 'IN_PROGRESS' as const,
+          nextMilestone: 'Next Operational Period Briefing',
+        }),
+        objective: `${isVerified ? '' : '[UNCONFIRMED] '}Verify and coordinate partner response based on latest Watch Log: ${latest.summary.slice(0, 140)}`,
+      },
+      ...prev.slice(1),
+    ]);
+    setSitrepProvenance('AI-Drafted');
+    setHumanReviewed(false);
+    setPublishNotice(
+      `Auto-drafted ${targetLifeline} lifeline and Primary Line of Effort from recent Watch Center logs — review and mark Human-Verified before publishing.`
+    );
+  };
 
   const financeSummary = useMemo(
     () =>
@@ -120,12 +214,38 @@ export const SitRepBuilderView: React.FC = () => {
   const validation = useMemo(() => validateExecutiveSitRepPayload(payload), [payload]);
   const renderedHtml = useMemo(() => renderExecutiveSitRepHtml(payload, templateHtml), [payload]);
 
+  const sitrepCoachTips = useMemo(() => {
+    const hasUnconfirmedBullets = payload.blufBullets.some((b) => !b.verified);
+    const missingSourceCount = payload.blufBullets.filter((b) =>
+      isWeakSourceAttribution(b.sourceAttribution)
+    ).length;
+    const allLifelinesGreen = lifelines.every((lf) => lf.status === 'GREEN');
+    const hasWarningOrCriticalLogs = scopedLogs.some((l) =>
+      /\b(critical|warning|outage|tsunami|evacuation|flood|wildfire|earthquake)\b/i.test(l.summary)
+    );
+    return evaluateSitRepWorkflowCoaching({
+      provenance: sitrepProvenance,
+      hasUnconfirmedBullets,
+      missingSourceCount,
+      allLifelinesGreen,
+      hasWarningOrCriticalLogs,
+      humanReviewed,
+      distributionScope: scope,
+    });
+  }, [payload.blufBullets, lifelines, scopedLogs, sitrepProvenance, humanReviewed, scope]);
+
   const updateLifeline = (index: number, patch: Partial<FemaLifelineEntry>) => {
     setLifelines((prev) => prev.map((item, i) => (i === index ? { ...item, ...patch } : item)));
   };
 
   const handlePrintPdf = () => {
     if (!validation.valid) return;
+    if (sitrepProvenance === 'AI-Drafted' && !humanReviewed) {
+      setPublishNotice(
+        'Human-in-the-loop review required: inspect AI-Drafted SitRep fields and click "Mark Human-Verified" before publishing.'
+      );
+      return;
+    }
     localLedger.appendAudit({
       tenant_id: localLedger.getTenantId(),
       is_exercise: exerciseFlag,
@@ -205,10 +325,36 @@ export const SitRepBuilderView: React.FC = () => {
     <div className="cem-workspace-container space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#f1f5f9] flex items-center gap-2">
-            <FileText size={24} className="text-[#e0a905]" aria-hidden="true" />
-            <span>Executive Situation Report</span>
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-extrabold text-[#f1f5f9] flex items-center gap-2">
+              <FileText size={24} className="text-[#e0a905]" aria-hidden="true" />
+              <span>Executive Situation Report</span>
+            </h1>
+            <span
+              data-sitrep-provenance={sitrepProvenance}
+              title={
+                sitrepProvenance === 'AI-Drafted' && !humanReviewed
+                  ? 'Auto-populated SitRep inputs awaiting human Watch Officer verification before publishing'
+                  : 'Reviewed and verified by Watch Officer'
+              }
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-extrabold ${
+                sitrepProvenance === 'AI-Drafted' && !humanReviewed
+                  ? 'bg-amber-950/90 text-amber-200 border border-[#FBBF24]/70'
+                  : 'bg-emerald-950/90 text-emerald-200 border border-emerald-500/70'
+              }`}
+            >
+              {sitrepProvenance === 'AI-Drafted' && !humanReviewed ? (
+                <Sparkles size={12} aria-hidden="true" />
+              ) : (
+                <BadgeCheck size={12} aria-hidden="true" />
+              )}
+              <span>
+                {sitrepProvenance === 'AI-Drafted' && !humanReviewed
+                  ? 'AI-Drafted · Pending Review'
+                  : 'Human-Verified'}
+              </span>
+            </span>
+          </div>
           <p className="text-sm text-slate-200 mt-1">
             Verified-fact briefing (up to 4 key takeaways, 8 FEMA Community Lifelines, accessible print PDF).
           </p>
@@ -217,8 +363,32 @@ export const SitRepBuilderView: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={handleAutoDraftFromWatchLogs}
+            title="Auto-populate Community Lifeline impact note and Primary Line of Effort from active Watch Center logs (marked AI-Drafted for review)"
+            className="eoc-button adaptive-control text-xs"
+          >
+            <Sparkles size={15} className="text-[#FBBF24]" aria-hidden="true" />
+            <span>Auto-Draft from Watch Logs</span>
+          </button>
+          {sitrepProvenance === 'AI-Drafted' && !humanReviewed && (
+            <button
+              type="button"
+              onClick={() => {
+                setSitrepProvenance('Human-Verified');
+                setHumanReviewed(true);
+                setPublishNotice('Executive Situation Report marked Human-Verified and cleared for export.');
+              }}
+              title="Confirm you have reviewed AI-Drafted SitRep content and approve it as Human-Verified"
+              className="eoc-button-primary adaptive-control text-xs"
+            >
+              <BadgeCheck size={15} aria-hidden="true" />
+              <span>Mark Human-Verified</span>
+            </button>
+          )}
+          <button
+            type="button"
             onClick={handleCopyGoogleDocsTokens}
-            disabled={!validation.valid || !docsSignOff}
+            disabled={!validation.valid || !docsSignOff || (sitrepProvenance === 'AI-Drafted' && !humanReviewed)}
             className="eoc-button adaptive-control disabled:opacity-50"
           >
             <Copy size={15} aria-hidden="true" />
@@ -227,14 +397,16 @@ export const SitRepBuilderView: React.FC = () => {
           <button
             type="button"
             onClick={handlePrintPdf}
-            disabled={!validation.valid}
-            className="eoc-button-primary adaptive-control"
+            disabled={!validation.valid || (sitrepProvenance === 'AI-Drafted' && !humanReviewed)}
+            className="eoc-button-primary adaptive-control disabled:opacity-50"
           >
             <Printer size={16} aria-hidden="true" />
             <span>Publish &amp; Print PDF ({scope === 'SHARED_COP' ? 'Shared Partner View' : 'Agency Internal'})</span>
           </button>
         </div>
       </header>
+
+      <WorkflowCoachStrip title="Situation Report Workflow Coach" tips={sitrepCoachTips} />
 
       {publishNotice && (
         <div role="status" aria-live="polite" className="text-xs font-mono px-3 py-2 rounded-md border border-emerald-700 bg-emerald-950/60 text-emerald-200">
@@ -326,6 +498,7 @@ export const SitRepBuilderView: React.FC = () => {
                 >
                   <option value="GREEN">GREEN</option>
                   <option value="YELLOW">YELLOW</option>
+                  <option value="ORANGE">ORANGE</option>
                   <option value="RED">RED</option>
                   <option value="GREY">GREY</option>
                 </select>

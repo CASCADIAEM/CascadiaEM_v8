@@ -1,81 +1,48 @@
 import React from 'react';
-import { Plus } from 'lucide-react';
-import {
-  formatSpotSequenceBadge,
-  type ReportTypeSchemaData,
-} from './reportOutputTemplates';
+import { Building2, CloudSun, RefreshCw } from 'lucide-react';
+import type { ReportTypeSchemaData } from './reportOutputTemplates';
 import type { WatchReportType } from './types';
 
 interface ReportTypeSchemaFieldsProps {
   reportType: WatchReportType;
   schema: ReportTypeSchemaData;
   onChange: (updater: (prev: ReportTypeSchemaData) => ReportTypeSchemaData) => void;
+  onRefreshDsarWeather?: () => void;
+  isRefreshingDsarWeather?: boolean;
+  onInsertDsarReadiness?: () => void;
+  dsarWeatherFreshness?: string;
+  dsarReadinessFreshness?: string;
 }
 
 export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
   reportType,
   schema,
   onChange,
+  onRefreshDsarWeather,
+  isRefreshingDsarWeather = false,
+  onInsertDsarReadiness,
+  dsarWeatherFreshness,
+  dsarReadinessFreshness,
 }) => {
   if (reportType === 'SPOT_REPORT') {
-    const seqBadge = formatSpotSequenceBadge(schema.spot.sequenceNumber);
     return (
       <div className="space-y-3 pt-1">
-        <div className="grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-3 items-end">
-          <div className="space-y-1">
-            <label htmlFor="sr-seq" className="block text-xs font-bold text-slate-200">
-              Spot Report Sequence ({seqBadge})
-            </label>
-            <div className="flex items-center gap-1.5">
-              <input
-                id="sr-seq"
-                type="number"
-                min={1}
-                max={999}
-                value={schema.spot.sequenceNumber}
-                onChange={(e) => {
-                  const val = Math.max(1, Number.parseInt(e.target.value, 10) || 1);
-                  onChange((prev) => ({
-                    ...prev,
-                    spot: { ...prev.spot, sequenceNumber: val },
-                  }));
-                }}
-                className="eoc-input adaptive-control text-xs font-bold w-20"
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  onChange((prev) => ({
-                    ...prev,
-                    spot: { ...prev.spot, sequenceNumber: prev.spot.sequenceNumber + 1 },
-                  }))
-                }
-                title="Increment Spot Report Sequence Number"
-                className="eoc-button adaptive-control px-2.5 py-1.5 text-xs"
-              >
-                <Plus size={13} aria-hidden="true" />
-                <span>Next SR</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <label htmlFor="sr-window" className="block text-xs font-bold text-slate-200">
-              Timing / Effective Window
-            </label>
-            <input
-              id="sr-window"
-              value={schema.spot.effectiveWindow}
-              onChange={(e) =>
-                onChange((prev) => ({
-                  ...prev,
-                  spot: { ...prev.spot, effectiveWindow: e.target.value },
-                }))
-              }
-              placeholder="e.g., 2026-12-10 14:00–22:00 PT"
-              className="eoc-input adaptive-control text-xs"
-            />
-          </div>
+        <div className="space-y-1">
+          <label htmlFor="sr-window" className="block text-xs font-bold text-slate-200">
+            Timing / Effective Window
+          </label>
+          <input
+            id="sr-window"
+            value={schema.spot.effectiveWindow}
+            onChange={(e) =>
+              onChange((prev) => ({
+                ...prev,
+                spot: { ...prev.spot, effectiveWindow: e.target.value },
+              }))
+            }
+            placeholder="e.g., 2026-12-10 14:00–22:00 PT"
+            className="eoc-input adaptive-control text-xs"
+          />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -461,14 +428,14 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="space-y-1">
           <label htmlFor="dsar-summary" className="block text-xs font-bold text-slate-200">
             Active Monitoring / Response Summary
           </label>
           <textarea
             id="dsar-summary"
-            rows={2}
+            rows={3}
             value={schema.dsar.activeMonitoringSummary}
             onChange={(e) =>
               onChange((prev) => ({
@@ -481,12 +448,38 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
           />
         </div>
         <div className="space-y-1">
-          <label htmlFor="dsar-outlook" className="block text-xs font-bold text-slate-200">
-            Weather &amp; Hazard Outlook
-          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor="dsar-outlook" className="block text-xs font-bold text-slate-200">
+              Weather &amp; Hazard Outlook
+            </label>
+            <div className="flex items-center gap-2">
+              {dsarWeatherFreshness && (
+                <span className="text-[11px] font-semibold text-slate-300">
+                  {dsarWeatherFreshness}
+                </span>
+              )}
+              {onRefreshDsarWeather && (
+                <button
+                  type="button"
+                  onClick={onRefreshDsarWeather}
+                  disabled={isRefreshingDsarWeather}
+                  title="Pull current NWS weather alerts, USGS regional seismic activity, and local Watch Desk signals into the DSAR outlook without clearing your existing entries"
+                  aria-label="Refresh Weather and Hazard Outlook"
+                  className="eoc-button px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-[#FBBF24]"
+                >
+                  {isRefreshingDsarWeather ? (
+                    <RefreshCw size={12} className="animate-spin text-[#FBBF24]" aria-hidden="true" />
+                  ) : (
+                    <CloudSun size={12} className="text-[#FBBF24]" aria-hidden="true" />
+                  )}
+                  <span>{isRefreshingDsarWeather ? 'Refreshing...' : 'Refresh Outlook'}</span>
+                </button>
+              )}
+            </div>
+          </div>
           <textarea
             id="dsar-outlook"
-            rows={2}
+            rows={3}
             value={schema.dsar.weatherAndHazardOutlook}
             onChange={(e) =>
               onChange((prev) => ({
@@ -497,13 +490,55 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
             className="eoc-input text-xs"
           />
         </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor="dsar-readiness" className="block text-xs font-bold text-slate-200">
+              Readiness Summary (Teams, Facilities &amp; Resources)
+            </label>
+            <div className="flex items-center gap-2">
+              {dsarReadinessFreshness && schema.dsar.readinessSummary && (
+                <span className="text-[11px] font-semibold text-slate-300">
+                  {dsarReadinessFreshness}
+                </span>
+              )}
+              {onInsertDsarReadiness && (
+                <button
+                  type="button"
+                  onClick={onInsertDsarReadiness}
+                  title="Insert a current readiness snapshot covering operational teams/units, facilities posture, personnel, and available resources without altering existing entries"
+                  aria-label="Insert Readiness Summary into DSAR"
+                  className="eoc-button px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-[#FBBF24]"
+                >
+                  <Building2 size={12} className="text-[#FBBF24]" aria-hidden="true" />
+                  <span>Insert Readiness Summary</span>
+                </button>
+              )}
+            </div>
+          </div>
+          <textarea
+            id="dsar-readiness"
+            rows={3}
+            value={schema.dsar.readinessSummary || ''}
+            onChange={(e) =>
+              onChange((prev) => ({
+                ...prev,
+                dsar: { ...prev.dsar, readinessSummary: e.target.value },
+              }))
+            }
+            placeholder="Operational units deployed/staging, facility posture, available equipment & personnel readiness..."
+            className="eoc-input text-xs"
+          />
+        </div>
         <div className="space-y-1">
           <label htmlFor="dsar-turnover" className="block text-xs font-bold text-slate-200">
             Watch Turnover &amp; Priorities
           </label>
           <textarea
             id="dsar-turnover"
-            rows={2}
+            rows={3}
             value={schema.dsar.watchTurnoverPriorities}
             onChange={(e) =>
               onChange((prev) => ({

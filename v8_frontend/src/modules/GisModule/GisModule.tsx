@@ -4,7 +4,7 @@
 // NOAA Flood Gauges & Tsunami Bulletins, NIFC Wildfires, Radar, AQI & Smoke
 // -------------------------------------------------------------
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Layers, FileText, CheckCircle2, X } from 'lucide-react';
 import { GisMapCanvas, type WaveOriginPoint } from './components/GisMapCanvas';
 import { useExercise } from '../../context/ExerciseContext';
@@ -15,8 +15,10 @@ import {
   addHazardToWatchCenterReport,
   type HazardReportPayload,
 } from '../watchOfficer/watchReportDraftStore';
+import type { LocalMapLibraryItem } from '../watchOfficer/localMapLibraryStore';
 import {
   consumePendingSignalMapFlyTo,
+  getTargetLonForMode,
   SIGNAL_MAP_FLY_TO_EVENT,
   type SignalMapFlyToTarget,
 } from '../watchOfficer/signalMapTarget';
@@ -34,11 +36,24 @@ import { GisLayerConfigPanel } from './components/GisLayerConfigPanel';
 import { GisTsunamiBanner } from './components/GisTsunamiBanner';
 import { TsunamiBulletinModal } from './components/TsunamiBulletinModal';
 import {
+  GisMapLegendAndFilters,
+  HAZARD_LAYER_PRESETS,
+  type HazardFilterPresetId,
+} from './components/GisMapLegendAndFilters';
+import {
   calculateTsunamiThreatMetrics,
   PUGET_SOUND_TARGET,
   type TsunamiThreatMetrics,
 } from './utils/tsunamiPhysics';
-import { formatCoordinates, toPacificLon } from './utils/gisGeoUtils';
+import {
+  formatCoordinates,
+  projectLonForMode,
+  type MapCoordinateMode,
+} from './utils/gisGeoUtils';
+import {
+  publishEocBroadcast,
+  subscribeEocBroadcast,
+} from './utils/eocBroadcastChannel';
 import {
   fetchRealtimeTsunamiBulletin,
   fetchRealtimeUsgsQuakes,
@@ -50,6 +65,7 @@ import {
   fetchRealtimeFloodGauges,
   fetchRealtimeNwsWeatherAlerts,
   fetchRealtimeUsgsVolcanoes,
+  filterQuakesByMinMagnitude,
   type FloodGaugeFeature,
   type HazardLayerToggles,
   type VolcanoHazardPoint,
@@ -65,6 +81,11 @@ export const GisModule: React.FC = () => {
   );
   const [mapInstance, setMapInstance] = useState<any>(null);
   const [reportNotice, setReportNotice] = useState<string | null>(null);
+  const [coordinateMode, setCoordinateMode] = useState<MapCoordinateMode>('PACIFIC_180');
+  const [minMagnitude, setMinMagnitude] = useState<number>(0);
+  const [activePreset, setActivePreset] = useState<HazardFilterPresetId | null>('ALL_ACTIVE');
+  const [activeLocalTileLayer, setActiveLocalTileLayer] = useState<LocalMapLibraryItem | null>(null);
+  const [focusedTarget, setFocusedTarget] = useState<SignalMapFlyToTarget | null>(null);
 
   // Keep default dark/street basemap aligned with app Light/Dark mode (preserving manual topo/satellite picks)
   useEffect(() => {
@@ -164,10 +185,12 @@ export const GisModule: React.FC = () => {
   }, []);
 
   const handleToggleLayer = (key: keyof HazardLayerToggles) => {
+    setActivePreset(null);
     setLayers((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
   const handleSetAllHazards = (enabled: boolean) => {
+    setActivePreset(null);
     setLayers({
       weatherAlerts: enabled,
       boundaries: enabled,
@@ -182,6 +205,32 @@ export const GisModule: React.FC = () => {
       infra: enabled,
     });
   };
+
+  const handleApplyLayerPreset = (presetId: HazardFilterPresetId) => {
+    const preset = HAZARD_LAYER_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return;
+    setActivePreset(presetId);
+    setLayers((prev) => ({ ...prev, ...preset.layers }));
+  };
+
+  const handleChangeCoordinateMode = useCallback((nextMode: MapCoordinateMode) => {
+    setCoordinateMode(nextMode);
+    publishEocBroadcast({ type: 'MAP_COORDINATE_MODE', mode: nextMode });
+  }, []);
+
+  const handleResetFilters = () => {
+    setMinMagnitude(0);
+    setActivePreset('ALL_ACTIVE');
+    setLayers(DEFAULT_HAZARD_LAYERS);
+    setActiveLocalTileLayer(null);
+    setFocusedTarget(null);
+    handleChangeCoordinateMode('PACIFIC_180');
+  };
+
+  const filteredQuakes = useMemo(
+    () => filterQuakesByMinMagnitude(quakes, minMagnitude),
+    [quakes, minMagnitude]
+  );
 
   const handleToggleDiscipline = (key: DisciplineLayerKey) => {
     setDisciplineLayers((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -257,7 +306,7 @@ export const GisModule: React.FC = () => {
 
   const snapToWashington = () => {
     if (mapInstance) {
-      mapInstance.setView([47.3, toPacificLon(-120.5)], 7, { animate: true });
+      mapInstance.setView([47.3, projectLonForMode(-120.5, coordinateMode)], 7, { animate: true });
     }
   };
 
@@ -267,7 +316,7 @@ export const GisModule: React.FC = () => {
       const reduceMotion =
         typeof window !== 'undefined' &&
         Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-      const center: [number, number] = [target.lat, target.pacificLon];
+      const center: [number, number] = [target.lat, getTargetLonForMode(target, coordinateMode)];
 
       if (typeof mapInstance.flyTo === 'function' && !reduceMotion) {
         mapInstance.flyTo(center, target.zoom, { animate: true, duration: 0.85 });
@@ -285,16 +334,17 @@ export const GisModule: React.FC = () => {
         });
       }
 
+      setFocusedTarget(target);
       setReportNotice(
         `Focused map on ${target.locationLabel} (${
           target.hasExactCoordinates ? 'exact coordinates' : 'regional view'
         }) — ${target.title}`
       );
     },
-    [mapInstance]
+    [mapInstance, coordinateMode]
   );
 
-  // Consume any pending Watch Center Globe fly-to request once the Leaflet map mounts
+  // Consume pending Watch Center fly-to requests + listen on window & BroadcastChannel('cascadia_eoc')
   useEffect(() => {
     if (!mapInstance) return;
     const pending = consumePendingSignalMapFlyTo();
@@ -309,8 +359,16 @@ export const GisModule: React.FC = () => {
       }
     };
     window.addEventListener(SIGNAL_MAP_FLY_TO_EVENT, handleFlyToEvent);
+    const unsubscribeBroadcast = subscribeEocBroadcast((msg) => {
+      if (msg.type === 'SIGNAL_MAP_FLY_TO' && msg.target) {
+        applySignalMapFlyTo(msg.target);
+      } else if (msg.type === 'MAP_COORDINATE_MODE') {
+        setCoordinateMode(msg.mode);
+      }
+    });
     return () => {
       window.removeEventListener(SIGNAL_MAP_FLY_TO_EVENT, handleFlyToEvent);
+      unsubscribeBroadcast();
     };
   }, [mapInstance, applySignalMapFlyTo]);
 
@@ -346,10 +404,13 @@ export const GisModule: React.FC = () => {
     <div className="h-full w-full min-h-[72dvh] relative bg-[#0B1120] flex flex-col font-sans overflow-hidden rounded-xl border border-[#243454]">
       <GisMapCanvas
         mapStyle={mapStyle}
+        coordinateMode={coordinateMode}
+        activeLocalTileLayer={activeLocalTileLayer}
+        focusedTarget={focusedTarget}
         layers={layers}
         disciplineLayers={disciplineLayers}
         copItems={copItems}
-        quakes={quakes}
+        quakes={filteredQuakes}
         weatherAlerts={weatherAlerts}
         countyBoundaries={countyBoundaries}
         volcanoes={volcanoes}
@@ -397,10 +458,24 @@ export const GisModule: React.FC = () => {
         >
           <Layers className="w-4 h-4 text-[#FBBF24]" aria-hidden="true" />
           <span>
-            Hazard Layers ({weatherAlerts.length} Alerts · {quakes.length} Quakes)
+            Hazard Layers ({weatherAlerts.length} Alerts · {filteredQuakes.length} Quakes)
           </span>
         </button>
       </div>
+
+      {/* Collapsible WCAG 2.1 AA Map Legend & Filter Controls */}
+      <GisMapLegendAndFilters
+        minMagnitude={minMagnitude}
+        onChangeMinMagnitude={setMinMagnitude}
+        totalQuakeCount={quakes.length}
+        visibleQuakeCount={filteredQuakes.length}
+        layers={layers}
+        activePreset={activePreset}
+        onApplyPreset={handleApplyLayerPreset}
+        coordinateMode={coordinateMode}
+        onChangeCoordinateMode={handleChangeCoordinateMode}
+        onResetFilters={handleResetFilters}
+      />
 
       {/* Clock HUD Window */}
       {overlayTimezones && (
@@ -420,6 +495,10 @@ export const GisModule: React.FC = () => {
         <GisLayerConfigPanel
           mapStyle={mapStyle}
           setMapStyle={setMapStyle}
+          coordinateMode={coordinateMode}
+          onChangeCoordinateMode={handleChangeCoordinateMode}
+          activeLocalTileLayerId={activeLocalTileLayer?.id || ''}
+          onSelectLocalTileLayer={setActiveLocalTileLayer}
           layers={layers}
           onToggleLayer={handleToggleLayer}
           onSetAllHazards={handleSetAllHazards}
@@ -432,7 +511,7 @@ export const GisModule: React.FC = () => {
           onRemoveCopItem={(id) => removeDisciplineCopItem(exerciseFlag, id)}
           counts={{
             weatherAlerts: weatherAlerts.length,
-            quakes: quakes.length,
+            quakes: filteredQuakes.length,
             volcanoes: volcanoes.length,
             floodGauges: floodGauges.length,
           }}

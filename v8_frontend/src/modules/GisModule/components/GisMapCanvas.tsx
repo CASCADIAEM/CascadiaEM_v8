@@ -6,7 +6,12 @@
 // -------------------------------------------------------------
 
 import React, { useEffect, useRef, useState } from 'react';
-import { formatCoordinates, toPacificLon } from '../utils/gisGeoUtils';
+import {
+  convertCenterForCoordinateMode,
+  formatCoordinates,
+  projectLonForMode,
+  type MapCoordinateMode,
+} from '../utils/gisGeoUtils';
 import {
   calculateTsunamiThreatMetrics,
   generateGreatCircleTrack,
@@ -24,6 +29,8 @@ import {
   type MapTileHealth,
 } from '../utils/mapTiles';
 import {
+  buildNifcWildfireQueryUrl,
+  DHS_HIFLD_HOSPITALS_URL,
   getWeatherAlertStyle,
   type FloodGaugeFeature,
   type HazardLayerToggles,
@@ -36,6 +43,8 @@ import {
   type DisciplineLayerToggles,
 } from '../utils/disciplineCopLayers';
 import type { HazardReportPayload } from '../../watchOfficer/watchReportDraftStore';
+import type { LocalMapLibraryItem } from '../../watchOfficer/localMapLibraryStore';
+import type { SignalMapFlyToTarget } from '../../watchOfficer/signalMapTarget';
 
 declare const L: any;
 
@@ -51,6 +60,9 @@ export interface WaveOriginPoint {
 
 export interface MapCanvasProps {
   mapStyle: 'dark' | 'street' | 'topo' | 'satellite';
+  coordinateMode?: MapCoordinateMode;
+  activeLocalTileLayer?: LocalMapLibraryItem | null;
+  focusedTarget?: SignalMapFlyToTarget | null;
   layers: HazardLayerToggles;
   disciplineLayers: DisciplineLayerToggles;
   copItems: DisciplineCopItem[];
@@ -97,6 +109,9 @@ function renderAddToReportButton(payload: {
 
 export const GisMapCanvas: React.FC<MapCanvasProps> = ({
   mapStyle,
+  coordinateMode = 'PACIFIC_180',
+  activeLocalTileLayer = null,
+  focusedTarget = null,
   layers,
   disciplineLayers,
   copItems,
@@ -114,7 +129,9 @@ export const GisMapCanvas: React.FC<MapCanvasProps> = ({
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
   const tileLayerRef = useRef<any>(null);
+  const localTileLayerRef = useRef<any>(null);
   const offlineGridRef = useRef<any>(null);
+  const prevCoordinateModeRef = useRef<MapCoordinateMode>(coordinateMode);
   const [tileHealth, setTileHealth] = useState<MapTileHealth>(() =>
     typeof navigator !== 'undefined' && !navigator.onLine ? 'OFFLINE_GRID' : 'LIVE_TILES'
   );
@@ -141,13 +158,14 @@ export const GisMapCanvas: React.FC<MapCanvasProps> = ({
   const wildfireGroupRef = useRef<any>(null);
   const infraGroupRef = useRef<any>(null);
   const copGroupRef = useRef<any>(null);
+  const focusedTargetGroupRef = useRef<any>(null);
 
   // 1. Initialize Map Container & Map-Click Geodesic Tsunami Wave Probe
   useEffect(() => {
     if (!mapRef.current || typeof L === 'undefined') return;
     if (!mapInstanceRef.current) {
       const map = L.map(mapRef.current, {
-        center: [46.5, toPacificLon(-122.0)], // Pacific NW / WA-OR default with Pacific longitude continuity
+        center: [46.5, projectLonForMode(-122.0, coordinateMode)],
         zoom: 6,
         zoomControl: false,
         attributionControl: true,
@@ -169,6 +187,7 @@ export const GisMapCanvas: React.FC<MapCanvasProps> = ({
       tsunamiGroupRef.current = L.layerGroup().addTo(map);
       usgsGroupRef.current = L.layerGroup().addTo(map);
       copGroupRef.current = L.layerGroup().addTo(map);
+      focusedTargetGroupRef.current = L.layerGroup().addTo(map);
 
       map.on('click', (e: any) => {
         if (!e?.latlng) return;
@@ -238,13 +257,62 @@ export const GisMapCanvas: React.FC<MapCanvasProps> = ({
     return attachTileHealthListeners(layer, setTileHealth);
   }, [mapStyle]);
 
+  // 2b. Re-project current map center cleanly when toggling Pacific 180° vs Local Web Mercator
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map || prevCoordinateModeRef.current === coordinateMode) return;
+    prevCoordinateModeRef.current = coordinateMode;
+    const center = map.getCenter?.();
+    const zoom = map.getZoom?.() ?? 6;
+    if (center && typeof map.setView === 'function') {
+      const nextCenter = convertCenterForCoordinateMode(center.lat, center.lng, coordinateMode);
+      map.setView(nextCenter, zoom, { animate: false });
+    }
+  }, [coordinateMode]);
+
+  // 2c. Optional Local Map Library MBTiles / Topographic Overlay (Standard Web Mercator -180..180)
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map || typeof L === 'undefined') return;
+    if (localTileLayerRef.current) {
+      map.removeLayer(localTileLayerRef.current);
+      localTileLayerRef.current = null;
+    }
+    if (activeLocalTileLayer?.tileUrlTemplate) {
+      const overlay = L.tileLayer(activeLocalTileLayer.tileUrlTemplate, {
+        minZoom: activeLocalTileLayer.minZoom ?? 0,
+        maxZoom: activeLocalTileLayer.maxZoom ?? 19,
+        opacity: 0.92,
+        zIndex: 4,
+        attribution: activeLocalTileLayer.sourceAttribution || 'Local MBTiles Vault',
+      }).addTo(map);
+      localTileLayerRef.current = overlay;
+
+      if (activeLocalTileLayer.bounds && activeLocalTileLayer.bounds.length === 4) {
+        const [minLon, minLat, maxLon, maxLat] = activeLocalTileLayer.bounds;
+        const sw = [minLat, projectLonForMode(minLon, coordinateMode)];
+        const ne = [maxLat, projectLonForMode(maxLon, coordinateMode)];
+        if (typeof map.fitBounds === 'function') {
+          map.fitBounds([sw, ne], { padding: [24, 24], maxZoom: activeLocalTileLayer.maxZoom ?? 15 });
+        }
+      }
+    }
+    return () => {
+      if (localTileLayerRef.current && mapInstanceRef.current) {
+        mapInstanceRef.current.removeLayer(localTileLayerRef.current);
+        localTileLayerRef.current = null;
+      }
+    };
+  }, [activeLocalTileLayer, coordinateMode]);
+
   // 3. Render Real-World County Boundaries (U.S. Census TIGERweb)
   useEffect(() => {
     if (!boundariesGroupRef.current || typeof L === 'undefined') return;
     boundariesGroupRef.current.clearLayers();
     if (layers.boundaries && countyBoundaries?.features) {
       L.geoJSON(countyBoundaries, {
-        coordsToLatLng: (coords: [number, number]) => new L.LatLng(coords[1], toPacificLon(coords[0])),
+        coordsToLatLng: (coords: [number, number]) =>
+          new L.LatLng(coords[1], projectLonForMode(coords[0], coordinateMode)),
         style: {
           color: '#94a3b8',
           weight: 1.25,
@@ -260,7 +328,7 @@ export const GisMapCanvas: React.FC<MapCanvasProps> = ({
         },
       }).addTo(boundariesGroupRef.current);
     }
-  }, [countyBoundaries, layers.boundaries]);
+  }, [countyBoundaries, layers.boundaries, coordinateMode]);
 
   // 4. Render Real-World NWS Active Weather Alert Polygons & Zone Boundaries
   useEffect(() => {
@@ -299,7 +367,8 @@ export const GisMapCanvas: React.FC<MapCanvasProps> = ({
           </div>
         `;
         L.geoJSON(geoFeature, {
-          coordsToLatLng: (coords: [number, number]) => new L.LatLng(coords[1], toPacificLon(coords[0])),
+          coordsToLatLng: (coords: [number, number]) =>
+            new L.LatLng(coords[1], projectLonForMode(coords[0], coordinateMode)),
           style: {
             color: style.color,
             weight: 2,
@@ -311,7 +380,7 @@ export const GisMapCanvas: React.FC<MapCanvasProps> = ({
           .addTo(weatherAlertsGroupRef.current);
       });
     }
-  }, [weatherAlerts, layers.weatherAlerts]);
+  }, [weatherAlerts, layers.weatherAlerts, coordinateMode]);
 
   // 5. Render Real-Time USGS Earthquakes with Full Data & Official USGS Event Links
   useEffect(() => {
@@ -326,7 +395,7 @@ export const GisMapCanvas: React.FC<MapCanvasProps> = ({
         const time = Number(props.time ?? Date.now());
         const lat = Number(coords[1]);
         const rawLon = normalizeLon180(Number(coords[0]));
-        const lon = toPacificLon(rawLon);
+        const lon = projectLonForMode(rawLon, coordinateMode);
         const depthKm = Number(coords[2] ?? 0);
 
         let color = '#FBBF24';
@@ -403,7 +472,7 @@ export const GisMapCanvas: React.FC<MapCanvasProps> = ({
         L.marker([lat, lon], { icon: customIcon }).bindPopup(popupHtml, { maxWidth: 340 }).addTo(usgsGroupRef.current);
       });
     }
-  }, [quakes, layers.usgs]);
+  }, [quakes, layers.usgs, coordinateMode]);
 
   // 6. Render Accurate Spherical Geodesic Tsunami Wave Rings & Great-Circle Track
   useEffect(() => {
@@ -411,8 +480,8 @@ export const GisMapCanvas: React.FC<MapCanvasProps> = ({
     tsunamiGroupRef.current.clearLayers();
     if (layers.tsunami && waveOrigin) {
       const stdLon = normalizeLon180(waveOrigin.lon);
-      const shiftedLon = toPacificLon(stdLon);
-      const targetShiftedLon = toPacificLon(PUGET_SOUND_TARGET.lon);
+      const shiftedLon = projectLonForMode(stdLon, coordinateMode);
+      const targetShiftedLon = projectLonForMode(PUGET_SOUND_TARGET.lon, coordinateMode);
       const metrics = calculateTsunamiThreatMetrics(
         waveOrigin.lat,
         stdLon,
@@ -479,11 +548,15 @@ export const GisMapCanvas: React.FC<MapCanvasProps> = ({
         PUGET_SOUND_TARGET.lat,
         PUGET_SOUND_TARGET.lon,
         48
-      );
+      ).map(([ptLat, ptLon]): [number, number] => [ptLat, projectLonForMode(ptLon, coordinateMode)]);
       L.polyline(trackPoints, { color: '#FBBF24', weight: 2, dashArray: '6, 6', opacity: 0.85 }).addTo(tsunamiGroupRef.current);
 
       generateWaveRings(waveOrigin.lat, stdLon).forEach((ring) => {
-        L.polygon(ring.points, {
+        const ringPoints = ring.points.map(([ptLat, ptLon]): [number, number] => [
+          ptLat,
+          projectLonForMode(ptLon, coordinateMode),
+        ]);
+        L.polygon(ringPoints, {
           color: ring.hours <= 1 ? '#FBBF24' : '#38bdf8',
           weight: ring.hours <= 1 ? 2 : 1.5,
           dashArray: ring.hours === 0.5 ? '3, 5' : '6, 8',
@@ -493,13 +566,13 @@ export const GisMapCanvas: React.FC<MapCanvasProps> = ({
         }).addTo(tsunamiGroupRef.current);
 
         const labelHtml = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:800;color:#f8fafc;background:rgba(11,17,32,0.92);padding:2px 6px;border-radius:4px;border:1px solid ${ring.hours <= 1 ? '#FBBF24' : '#38bdf8'};white-space:nowrap;">${ring.label} (${ring.distanceKm.toLocaleString()} km)</div>`;
-        L.marker([ring.labelLat, ring.labelLon], {
+        L.marker([ring.labelLat, projectLonForMode(ring.labelLon, coordinateMode)], {
           icon: L.divIcon({ className: 'custom-wave-label', html: labelHtml, iconSize: [0, 0] }),
           interactive: false,
         }).addTo(tsunamiGroupRef.current);
       });
     }
-  }, [waveOrigin, layers.tsunami]);
+  }, [waveOrigin, layers.tsunami, coordinateMode]);
 
   // 7. Render Live USGS Volcano Hazards
   useEffect(() => {
@@ -534,14 +607,14 @@ export const GisMapCanvas: React.FC<MapCanvasProps> = ({
             </div>
           </div>
         `;
-        L.marker([v.lat, toPacificLon(v.lon)], {
+        L.marker([v.lat, projectLonForMode(v.lon, coordinateMode)], {
           icon: L.divIcon({ className: 'volcano-marker', html: iconHtml, iconSize: [16, 14] }),
         })
           .bindPopup(popupHtml)
           .addTo(volcanoGroupRef.current);
       });
     }
-  }, [volcanoes, layers.volcanoes]);
+  }, [volcanoes, layers.volcanoes, coordinateMode]);
 
   // 8. Render Live NOAA River Flood Gauges
   useEffect(() => {
@@ -574,7 +647,7 @@ export const GisMapCanvas: React.FC<MapCanvasProps> = ({
             </div>
           </div>
         `;
-        L.circleMarker([g.lat, toPacificLon(g.lon)], {
+        L.circleMarker([g.lat, projectLonForMode(g.lon, coordinateMode)], {
           radius: 7,
           fillColor: fill,
           color: '#05070a',
@@ -585,7 +658,7 @@ export const GisMapCanvas: React.FC<MapCanvasProps> = ({
           .addTo(floodGroupRef.current);
       });
     }
-  }, [floodGauges, layers.floodGauges]);
+  }, [floodGauges, layers.floodGauges, coordinateMode]);
 
   // 9. NEXRAD Radar, EPA AQI, NOAA Smoke WMS/Tile Layers
   useEffect(() => {
@@ -630,15 +703,13 @@ export const GisMapCanvas: React.FC<MapCanvasProps> = ({
     if (!wildfireGroupRef.current || typeof L === 'undefined') return;
     wildfireGroupRef.current.clearLayers();
     if (layers.wildfire) {
-      const ninetyDaysAgo = Date.now() - 90 * 24 * 60 * 60 * 1000;
-      fetch(
-        `https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Interagency_Perimeters_Current/FeatureServer/0/query?where=${encodeURIComponent(`FireDiscoveryDateTime >= ${ninetyDaysAgo}`)}&geometry=-128,40,-110,50&geometryType=esriGeometryEnvelope&inSR=4326&outFields=*&f=geojson`
-      )
+      fetch(buildNifcWildfireQueryUrl())
         .then((res) => res.json())
         .then((data) => {
           if (data?.features) {
             L.geoJSON(data, {
-              coordsToLatLng: (coords: [number, number]) => new L.LatLng(coords[1], toPacificLon(coords[0])),
+              coordsToLatLng: (coords: [number, number]) =>
+                new L.LatLng(coords[1], projectLonForMode(coords[0], coordinateMode)),
               style: (feature: any) => {
                 const p = feature.properties || {};
                 const pct = p.poly_PercentContained || p.PercentContained || 0;
@@ -669,21 +740,20 @@ export const GisMapCanvas: React.FC<MapCanvasProps> = ({
         })
         .catch(() => {});
     }
-  }, [layers.wildfire]);
+  }, [layers.wildfire, coordinateMode]);
 
   // 11. Active DHS HIFLD Hospital Infrastructure Layer (services1.arcgis.com)
   useEffect(() => {
     if (!infraGroupRef.current || typeof L === 'undefined') return;
     infraGroupRef.current.clearLayers();
     if (layers.infra) {
-      fetch(
-        "https://services1.arcgis.com/Hp6G80Pky0om7QvQ/arcgis/rest/services/Hospitals_1/FeatureServer/0/query?where=TRAUMA NOT LIKE 'NOT AVAILABLE'&geometry=-128,40,-110,50&geometryType=esriGeometryEnvelope&inSR=4326&outFields=NAME,TYPE,TRAUMA,BEDS&f=geojson"
-      )
+      fetch(DHS_HIFLD_HOSPITALS_URL)
         .then((r) => r.json())
         .then((hospData) => {
           if (hospData?.features) {
             L.geoJSON(hospData, {
-              coordsToLatLng: (coords: [number, number]) => new L.LatLng(coords[1], toPacificLon(coords[0])),
+              coordsToLatLng: (coords: [number, number]) =>
+                new L.LatLng(coords[1], projectLonForMode(coords[0], coordinateMode)),
               pointToLayer: (feature: any, latlng: any) => {
                 const p = feature.properties || {};
                 const iconHtml = `<div style="display:flex;align-items:center;justify-content:center;background:#0B1120;border:1.5px solid #38bdf8;border-radius:4px;color:#38bdf8;width:20px;height:20px;font-weight:800;font-size:11px;">H</div>`;
@@ -695,7 +765,7 @@ export const GisMapCanvas: React.FC<MapCanvasProps> = ({
         })
         .catch(() => {});
     }
-  }, [layers.infra]);
+  }, [layers.infra, coordinateMode]);
 
   // 12. Render Unified Common Operating Picture (COP) Discipline & ESF Markers
   useEffect(() => {
@@ -727,13 +797,68 @@ export const GisMapCanvas: React.FC<MapCanvasProps> = ({
           })}
         </div>
       `;
-      L.marker([item.lat, toPacificLon(item.lon)], {
+      L.marker([item.lat, projectLonForMode(item.lon, coordinateMode)], {
         icon: L.divIcon({ className: 'cop-discipline-marker', html: iconHtml, iconSize: [34, 20] }),
       })
         .bindPopup(popupHtml, { maxWidth: 320 })
         .addTo(copGroupRef.current);
     });
-  }, [copItems, disciplineLayers]);
+  }, [copItems, disciplineLayers, coordinateMode]);
+
+  // 13. Focused Watch Center Threat Fly-To Marker & Highlight Ring
+  useEffect(() => {
+    if (!focusedTargetGroupRef.current || typeof L === 'undefined') return;
+    focusedTargetGroupRef.current.clearLayers();
+    if (!focusedTarget) return;
+
+    const lon = projectLonForMode(focusedTarget.lon, coordinateMode);
+    const latlng: [number, number] = [focusedTarget.lat, lon];
+
+    L.circleMarker(latlng, {
+      radius: 16,
+      color: '#FBBF24',
+      weight: 2.5,
+      dashArray: '4, 4',
+      fillColor: '#FBBF24',
+      fillOpacity: 0.14,
+      interactive: false,
+    }).addTo(focusedTargetGroupRef.current);
+
+    const popupHtml = `
+      <div style="font-family:Arial,Helvetica,sans-serif;background:#0B1120;color:#f8fafc;padding:12px;border-radius:8px;min-width:250px;max-width:320px;border:1.5px solid #FBBF24;">
+        <div style="font-size:11px;font-weight:800;color:#FBBF24;text-transform:uppercase;border-bottom:1px solid #243454;padding-bottom:5px;margin-bottom:6px;">
+          Watch Center Focused Threat · ${focusedTarget.hasExactCoordinates ? 'Exact Coordinates' : 'Regional View'}
+        </div>
+        <div style="font-size:13px;font-weight:800;margin-bottom:6px;">${escapeHtml(focusedTarget.title)}</div>
+        <div style="font-size:11px;color:#cbd5e1;line-height:1.45;margin-bottom:8px;">
+          <div><strong style="color:#f8fafc;">Focus Area:</strong> ${escapeHtml(focusedTarget.locationLabel)}</div>
+          <div><strong style="color:#f8fafc;">Coords:</strong> ${escapeHtml(formatCoordinates(focusedTarget.lat, focusedTarget.lon))}</div>
+        </div>
+        ${renderAddToReportButton({
+          id: `focus-threat-${focusedTarget.signalId}`,
+          source: `Watch Center (${focusedTarget.source})`,
+          title: focusedTarget.title,
+          summary: `Focused map view at ${focusedTarget.locationLabel} (${formatCoordinates(focusedTarget.lat, focusedTarget.lon)}).`,
+          timestamp: focusedTarget.requestedAt,
+        })}
+      </div>
+    `;
+
+    const pin = L.circleMarker(latlng, {
+      radius: 7,
+      fillColor: '#38bdf8',
+      color: '#ffffff',
+      weight: 2.5,
+      fillOpacity: 0.95,
+    })
+      .bindPopup(popupHtml, { maxWidth: 330 })
+      .addTo(focusedTargetGroupRef.current);
+
+    pin.openPopup();
+  }, [focusedTarget, coordinateMode]);
+
+  const coordModeBadge =
+    coordinateMode === 'PACIFIC_180' ? 'Pacific 180° Mode' : 'Local Web Mercator (-180..180)';
 
   return (
     <div className={`absolute inset-0 z-0 w-full h-full cem-offline-map-grid ${mapStyle === 'dark' ? 'cem-osm-dark-tiles' : ''}`}>
@@ -748,8 +873,9 @@ export const GisMapCanvas: React.FC<MapCanvasProps> = ({
         }`}
       >
         {tileHealth === 'LIVE_TILES'
-          ? 'Real-Time All-Hazards Map · Click Map for Geodesic Tsunami Waves'
-          : 'Offline Local Coordinate Grid · Click Map for Geodesic Tsunami Waves'}
+          ? `Real-Time All-Hazards Map · ${coordModeBadge}`
+          : `Offline Local Coordinate Grid · ${coordModeBadge}`}
+        {activeLocalTileLayer ? ` · Overlay: ${activeLocalTileLayer.name}` : ''}
       </div>
     </div>
   );

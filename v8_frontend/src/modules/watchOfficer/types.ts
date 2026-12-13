@@ -65,6 +65,7 @@ export interface WatchReportEntry {
   source: string;
   timestamp: string;
   verified: boolean;
+  sourceType?: 'AI-Drafted' | 'Human-Verified';
   url?: string;
 }
 

@@ -1,5 +1,5 @@
 export type DistributionScope = 'INTERNAL_SOVEREIGN' | 'SHARED_COP';
-export type LifelineStatus = 'GREEN' | 'YELLOW' | 'RED' | 'GREY';
+export type LifelineStatus = 'GREEN' | 'YELLOW' | 'ORANGE' | 'RED' | 'GREY';
 
 export const FEMA_LIFELINE_NAMES = [
   'Safety & Security',

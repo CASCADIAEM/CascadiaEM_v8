@@ -17,6 +17,8 @@ import {
   ClipboardList,
   Server,
   Radio,
+  Wifi,
+  FileCode2,
   type LucideIcon
 } from 'lucide-react';
 import React from 'react';
@@ -117,6 +119,22 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
     icon: Server,
     description: 'Local service status, backup snapshots, optional field add-ons, and offline access controls.',
     component: React.lazy(() => import('../modules/applianceControl/ApplianceControlView').then(m => ({ default: m.ApplianceControlView }))),
+    category: 'core'
+  },
+  {
+    id: 'network-connection-manager',
+    name: 'Network Connection Manager',
+    icon: Wifi,
+    description: 'On-demand WAN, local SQLite / PowerSync sync, official hazard endpoints, and off-grid service diagnostics.',
+    component: React.lazy(() => import('../modules/networkConnection/NetworkConnectionManagerView').then(m => ({ default: m.NetworkConnectionManagerView }))),
+    category: 'core'
+  },
+  {
+    id: 'build-handoff-log',
+    name: 'Build & Change Handoff Log',
+    icon: FileCode2,
+    description: 'Version numbers, build stamps, recent changes, corrections, next-in-dev roadmap, fallback copy notes, and Git/vault backup references.',
+    component: React.lazy(() => import('../modules/handoff/BuildHandoffLogView').then(m => ({ default: m.BuildHandoffLogView }))),
     category: 'core'
   },
   {

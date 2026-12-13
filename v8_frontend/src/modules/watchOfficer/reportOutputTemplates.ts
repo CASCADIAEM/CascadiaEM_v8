@@ -3,14 +3,43 @@ import {
   type ResolvedReportBranding,
 } from '../../config/clientBrandingStore';
 import { escapeTemplateText, populateLockedTemplate } from '../sitrep/lockedTemplateEngine';
+import type { FemaLifelineEntry } from '../sitrep/types/ExecutiveSitRepPayload';
 import {
-  buildOptionalMapSectionHtml,
-  deduplicateTitleDateStamp,
-  formatWatchReportTitle,
+  DEFAULT_REPORT_TIME_ZONE,
+  extractAssembledTitleSubject,
+  formatIncidentIdentifier,
+  formatReportDateIsoZoned,
+  formatReportDateTime24h,
+  formatReportTime24hHrsTz,
   normalizeSingleLineText,
   type Ics201BriefingHeader,
   type OptionalReportMapAttachment,
 } from './ics201ReportModel';
+import { formatSubjectJurisdictionUpper } from './pugetSoundJurisdictions';
+import {
+  buildIconDrivenLifelinesReportHtml,
+  formatIconDrivenLifelinesPlainText,
+  type LifelineIconAssetMap,
+} from './femaLifelinesModel';
+import {
+  buildSevenDayForecastReportHtml,
+  formatSevenDayForecastPlainText,
+  type SevenDayForecastState,
+} from './sevenDayForecastModel';
+import {
+  buildProcedureChecklistReportHtml,
+  formatProcedureChecklistPlainText,
+  type ReportProcedureChecklistState,
+} from './reportProcedureChecklistModel';
+import {
+  buildPhotoAttachmentsReportHtml,
+  formatPhotoAttachmentsPlainText,
+  type ReportPhotoAttachment,
+} from './reportAttachmentsModel';
+import {
+  buildPaginatedReportDocument,
+  type PaginatedReportResult,
+} from './reportPaginationEngine';
 import { WATCH_REPORT_LABELS, type WatchReportEntry, type WatchReportType } from './types';
 import { splitEntryTextAndUrl } from './watchReportDraftStore';
 
@@ -58,7 +87,10 @@ export interface DailySaReportSchemaFields {
   operationalPeriodContext: string;
   activeMonitoringSummary: string;
   weatherAndHazardOutlook: string;
+  readinessSummary?: string;
   watchTurnoverPriorities: string;
+  weatherOutlookRefreshedAt?: string;
+  readinessRefreshedAt?: string;
 }
 
 export interface ReportTypeSchemaData {
@@ -82,6 +114,19 @@ export interface WatchReportPackageInput {
   map: OptionalReportMapAttachment;
   entries: WatchReportEntry[];
   branding?: ResolvedReportBranding;
+  femaLifelines?: FemaLifelineEntry[];
+  lifelineIconAssets?: LifelineIconAssetMap;
+  sevenDayForecast?: SevenDayForecastState | null;
+  procedureChecklist?: ReportProcedureChecklistState | null;
+  photoAttachments?: ReportPhotoAttachment[];
+  /** Concise single-paragraph Watch Officer or AI summary rendered inside the SUMMARY section */
+  executiveSummary?: string;
+  /** Optional attribution label for the executive summary (defaults to preparedBy / AI-Drafted) */
+  executiveSummarySource?: string;
+  /** IANA time zone for 24-hour cross-country timestamps (e.g. America/Los_Angeles, America/New_York, UTC) */
+  timeZone?: string;
+  /** Optional update/revision sequence number (>= 1 appends UPDATE N in the email subject) */
+  updateNumber?: number;
 }
 
 export interface FormattedEmailOutput {
@@ -150,7 +195,10 @@ export function createDefaultReportSchemaData(
       operationalPeriodContext: '24-Hour Daily Watch Cycle (07:00–07:00 Local)',
       activeMonitoringSummary: '',
       weatherAndHazardOutlook: 'Monitoring NWS weather advisories, USGS PNW seismic feeds, and local utilities.',
+      readinessSummary: '',
       watchTurnoverPriorities: 'Continue routine feed verification and brief incoming shift Watch Officer.',
+      weatherOutlookRefreshedAt: '',
+      readinessRefreshedAt: '',
     },
   };
 }
@@ -160,20 +208,93 @@ export function formatSpotSequenceBadge(seq: number): string {
   return `SR #${String(safeNum).padStart(2, '0')}`;
 }
 
+/**
+ * Returns the clean assembled report headline from Watch Officer inputs without requiring
+ * the report type ("Spot Report") or urgency brackets to be typed into the title.
+ */
+export function resolveAssembledReportTitle(input: WatchReportPackageInput): string {
+  return extractAssembledTitleSubject(input.reportTitle, input.missionName);
+}
+
+export function resolveEffectiveIncidentId(input: WatchReportPackageInput): string {
+  const existing = normalizeSingleLineText(input.header.reportId || '').replace(/[\s|]+/g, '-');
+  if (existing) return existing;
+  return formatIncidentIdentifier({
+    hazard: input.missionName || input.reportTitle || 'INCIDENT',
+    dateTimeIso: input.header.dateTimeIso,
+    timeZone: input.timeZone || DEFAULT_REPORT_TIME_ZONE,
+  });
+}
+
+function resolveUpdateRevisionNumber(input: WatchReportPackageInput): number {
+  if (
+    typeof input.updateNumber === 'number' &&
+    Number.isFinite(input.updateNumber) &&
+    input.updateNumber >= 1
+  ) {
+    return Math.floor(input.updateNumber);
+  }
+  const idMatch = (input.header.reportId || '').match(/(?:^|[-_\s])UPD(\d+)\b/i);
+  if (idMatch) {
+    const parsed = Number.parseInt(idMatch[1], 10);
+    if (Number.isFinite(parsed) && parsed >= 1) return parsed;
+  }
+  return 0;
+}
+
+/**
+ * Formats a compact pipe-delimited single-line email subject from structured report fields:
+ * `[EXERCISE ]{REPORT TYPE}: {HAZARD/SUBJECT} | {JURISDICTION IN ALL CAPS} | {HHMM HRS TZ} | {YYYY-MM-DD}[ | UPDATE N] [{CONCERN LEVEL}]`
+ * Example: `SPOT REPORT: WIND STORM | EDMONDS | 1930 HRS PST | 2026-12-10 [INCIDENT MONITORING]`
+ * Jurisdiction strips `/` sub-areas and ZIP codes and renders in ALL CAPS; blank segments are omitted cleanly without stray `|` delimiters.
+ */
 export function resolveCleanReportSubject(input: WatchReportPackageInput): string {
-  const baseTitle =
-    deduplicateTitleDateStamp(input.reportTitle) ||
-    formatWatchReportTitle({
-      reportType: input.reportType,
-      subject: input.missionName,
-      dateIso: input.header.dateTimeIso,
-      urgencyTag: input.urgencyTag,
-    });
-  const prefixed =
-    input.isExerciseMode && !baseTitle.toUpperCase().startsWith('[EXERCISE]')
-      ? `[EXERCISE] ${baseTitle}`
-      : baseTitle;
-  return normalizeSingleLineText(prefixed);
+  const typeUpper = WATCH_REPORT_LABELS[input.reportType].title.toUpperCase();
+
+  const trimEdgePunctuation = (raw: string): string =>
+    normalizeSingleLineText(raw)
+      .replace(/^[\s\-–—|:]+/, '')
+      .replace(/[\s\-–—|:]+$/, '')
+      .trim();
+
+  const rawAssembled =
+    input.reportTitle.trim() || input.missionName.trim()
+      ? extractAssembledTitleSubject(input.reportTitle, input.missionName)
+      : '';
+  const cleanSubject = trimEdgePunctuation(splitEntryTextAndUrl(rawAssembled).cleanText);
+
+  const jurisdictionUpper = formatSubjectJurisdictionUpper(input.header.locationArea || '');
+  const cleanJurisdiction =
+    jurisdictionUpper &&
+    (!cleanSubject || !cleanSubject.toUpperCase().includes(jurisdictionUpper))
+      ? jurisdictionUpper
+      : '';
+
+  const effectiveTz = input.timeZone || DEFAULT_REPORT_TIME_ZONE;
+  const hasTimestamp = Boolean(input.header.dateTimeIso?.trim());
+  const timeSegment = hasTimestamp
+    ? formatReportTime24hHrsTz(input.header.dateTimeIso, effectiveTz)
+    : '';
+  const dateSegment = hasTimestamp
+    ? formatReportDateIsoZoned(input.header.dateTimeIso, effectiveTz)
+    : '';
+
+  const updateNum = resolveUpdateRevisionNumber(input);
+  const updateTag = updateNum >= 1 ? `UPDATE ${updateNum}` : '';
+
+  const urgencyUpper = normalizeSingleLineText(input.urgencyTag || '').toUpperCase();
+
+  const segments = [
+    cleanSubject,
+    cleanJurisdiction,
+    timeSegment,
+    dateSegment,
+    updateTag,
+  ].filter(Boolean);
+  const core = segments.length > 0 ? `${typeUpper}: ${segments.join(' | ')}` : typeUpper;
+  const withUrgency = urgencyUpper ? `${core} [${urgencyUpper}]` : core;
+  const withExercise = input.isExerciseMode ? `[EXERCISE] ${withUrgency}` : withUrgency;
+  return normalizeSingleLineText(withExercise);
 }
 
 interface StructuredReportBlock {
@@ -219,7 +340,6 @@ export function extractStructuredReportSections(
     return {
       sectionTitle: `1. Spot Report Briefing (${seqBadge})`,
       metadataBadges: [
-        { label: 'Sequence', value: seqBadge },
         { label: 'Effective Window', value: schema.spot.effectiveWindow.trim() || 'Current Operational Period' },
         { label: 'Location / Area', value: header.locationArea || 'Jurisdiction-Wide' },
       ],
@@ -385,7 +505,7 @@ export function extractStructuredReportSections(
               label: 'Reporting Location, Date & Time',
               value: cleanTextValue(
                 schema.ior.reportingLocationDateTime,
-                `${header.locationArea || 'Primary EOC'} — ${new Date(header.dateTimeIso).toLocaleString()}`,
+                `${header.locationArea || 'Primary EOC'} — ${formatReportDateTime24h(header.dateTimeIso, input.timeZone)}`,
                 true
               ),
             },
@@ -466,6 +586,14 @@ export function extractStructuredReportSections(
             ),
           },
           {
+            label: 'Readiness Summary (Teams, Facilities & Resources)',
+            value: cleanTextValue(
+              schema.dsar.readinessSummary || '',
+              'Standard watch readiness; insert current Teams, Facilities & Resources snapshot prior to shift handoff.',
+              true
+            ),
+          },
+          {
             label: 'Watch Turnover & Next Period Priorities',
             value: cleanTextValue(
               schema.dsar.watchTurnoverPriorities || header.initialActionsAndStatus,
@@ -479,17 +607,150 @@ export function extractStructuredReportSections(
   };
 }
 
+export interface SingleParagraphExecutiveSummary {
+  paragraph: string;
+  provenanceLabel: string;
+  sourceAttribution: string;
+  timestampDisplay: string;
+  isAiDrafted: boolean;
+  isUnconfirmed: boolean;
+}
+
+/**
+ * Builds a concise single-paragraph Watch Officer or AI summary with explicit provenance,
+ * source/timestamp attribution, and automatic [UNCONFIRMED] tagging when unverified.
+ */
+export function buildSingleParagraphExecutiveSummary(
+  input: WatchReportPackageInput
+): SingleParagraphExecutiveSummary {
+  const isAiDrafted = input.header.recordProvenance === 'AI-Drafted';
+  const isUnconfirmed = !input.header.factsVerified;
+  const timestampDisplay = formatReportDateTime24h(
+    input.header.dateTimeIso,
+    input.timeZone || DEFAULT_REPORT_TIME_ZONE
+  );
+
+  const collapseToSingleParagraph = (raw: string): string =>
+    splitEntryTextAndUrl(raw || '')
+      .cleanText.replace(/[\r\n]+/g, ' ')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+
+  const explicit = collapseToSingleParagraph(input.executiveSummary || '');
+  let coreText = explicit;
+
+  if (!coreText) {
+    const parts: string[] = [];
+    if (input.reportType === 'SPOT_REPORT') {
+      parts.push(
+        collapseToSingleParagraph(
+          input.schema.spot.briefingSummary || input.header.currentSituationAndImpacts
+        )
+      );
+      if (input.schema.spot.knownAndProjectedImpacts.trim()) {
+        parts.push(collapseToSingleParagraph(input.schema.spot.knownAndProjectedImpacts));
+      }
+      if (input.schema.spot.potentialActions.trim()) {
+        parts.push(collapseToSingleParagraph(input.schema.spot.potentialActions));
+      }
+    } else if (input.reportType === 'INCIDENT_REPORT') {
+      parts.push(
+        collapseToSingleParagraph(
+          input.schema.incident.briefingSummary || input.header.currentSituationAndImpacts
+        )
+      );
+      if (input.schema.incident.knownAndProjectedImpacts.trim()) {
+        parts.push(collapseToSingleParagraph(input.schema.incident.knownAndProjectedImpacts));
+      }
+      if (input.schema.incident.ics201InitialActions.trim()) {
+        parts.push(collapseToSingleParagraph(input.schema.incident.ics201InitialActions));
+      }
+    } else if (input.reportType === 'INITIAL_OPERATING_REPORT') {
+      parts.push(
+        collapseToSingleParagraph(
+          input.schema.ior.activationLevelPosture
+            ? `Posture: ${input.schema.ior.activationLevelPosture}.`
+            : ''
+        )
+      );
+      parts.push(
+        collapseToSingleParagraph(
+          input.schema.ior.assignments || input.header.initialActionsAndStatus
+        )
+      );
+      parts.push(
+        collapseToSingleParagraph(
+          input.schema.ior.weatherEnvironmentalConditions ||
+            input.header.currentSituationAndImpacts
+        )
+      );
+    } else {
+      parts.push(
+        collapseToSingleParagraph(
+          input.schema.dsar.activeMonitoringSummary || input.header.currentSituationAndImpacts
+        )
+      );
+      if (input.schema.dsar.weatherAndHazardOutlook.trim()) {
+        parts.push(collapseToSingleParagraph(input.schema.dsar.weatherAndHazardOutlook));
+      }
+    }
+
+    const filtered = parts.filter(Boolean);
+    coreText =
+      filtered.join(' ') ||
+      'Watch Center is actively monitoring official weather, seismic, and partner agency feeds with no unaddressed escalations reported at this time.';
+  }
+
+  const normalizedParagraph =
+    isUnconfirmed && !coreText.toUpperCase().startsWith('[UNCONFIRMED]')
+      ? `[UNCONFIRMED] ${coreText}`
+      : coreText;
+
+  const provenanceLabel = isAiDrafted
+    ? 'AI-Drafted Summary · Pending Review'
+    : 'Watch Officer Summary · Human-Verified';
+  const sourceAttribution =
+    (input.executiveSummarySource || '').trim() ||
+    (isAiDrafted
+      ? 'Cascadia Watch Center Automated Draft'
+      : input.preparedBy || 'Duty Watch Officer');
+
+  return {
+    paragraph: normalizedParagraph,
+    provenanceLabel,
+    sourceAttribution,
+    timestampDisplay,
+    isAiDrafted,
+    isUnconfirmed,
+  };
+}
+
+export function buildExecutiveSummaryBoxHtml(input: WatchReportPackageInput): string {
+  const summary = buildSingleParagraphExecutiveSummary(input);
+  const provenanceBadge = summary.isAiDrafted
+    ? '<span class="status-badge status-ai-draft">AI-DRAFTED SUMMARY</span>'
+    : '<span class="status-badge status-verified">WATCH OFFICER SUMMARY</span>';
+  const verificationBadge = summary.isUnconfirmed
+    ? '<span class="status-badge status-unconfirmed">[UNCONFIRMED]</span>'
+    : '<span class="status-badge status-verified">VERIFIED</span>';
+
+  return `<div class="executive-summary-box report-atomic-block" aria-label="Executive Summary">
+      <p class="executive-summary-text">${escapeTemplateText(summary.paragraph)}</p>
+      <div class="executive-summary-meta">
+        ${provenanceBadge}
+        ${verificationBadge}
+        <span><strong>Source:</strong> ${escapeTemplateText(summary.sourceAttribution)}</span>
+        <span aria-hidden="true">·</span>
+        <span><strong>Updated:</strong> ${escapeTemplateText(summary.timestampDisplay)}</span>
+      </div>
+    </div>`;
+}
+
 export function buildReportSchemaSectionHtml(input: WatchReportPackageInput): string {
   const structured = extractStructuredReportSections(input);
-  const verifiedBadge = input.header.factsVerified
-    ? '<span class="status-badge status-verified">VERIFIED</span>'
-    : '<span class="status-badge status-unconfirmed">[UNCONFIRMED]</span>';
-
-  const metaHtml = structured.metadataBadges
-    .map(
-      (b) => `<div><strong>${escapeTemplateText(b.label)}:</strong> ${escapeTemplateText(b.value)}</div>`
-    )
-    .join('\n      ');
+  const hasLifelines = Boolean(input.femaLifelines && input.femaLifelines.length > 0);
+  const summaryHeading = hasLifelines ? '2. SUMMARY' : 'SUMMARY';
+  const summaryBoxHtml = buildExecutiveSummaryBoxHtml(input);
 
   const blocksHtml = structured.blocks
     .map((block) => {
@@ -507,11 +768,8 @@ export function buildReportSchemaSectionHtml(input: WatchReportPackageInput): st
     .join('\n      ');
 
   return `<section aria-labelledby="report-schema-heading" class="ics201-section">
-    <h2 id="report-schema-heading">${escapeTemplateText(structured.sectionTitle)}</h2>
-    <div class="ics201-grid">
-      ${metaHtml}
-      <div><strong>Verification Status:</strong> ${verifiedBadge}</div>
-    </div>
+    <h2 id="report-schema-heading">${escapeTemplateText(summaryHeading)}</h2>
+    ${summaryBoxHtml}
     <div class="ics201-blocks" style="grid-template-columns: 1fr;">
       ${blocksHtml}
     </div>
@@ -555,19 +813,32 @@ export function buildWebAppPushPayload(input: WatchReportPackageInput): WebAppPu
 export function buildFormattedEmailReport(input: WatchReportPackageInput): FormattedEmailOutput {
   const brand = input.branding ?? resolveReportBranding();
   const meta = WATCH_REPORT_LABELS[input.reportType];
+  const reportTypeHero = meta.title.toUpperCase();
+  const assembledTitle = resolveAssembledReportTitle(input);
+  const incidentId = resolveEffectiveIncidentId(input);
+  const urgencyUpper = normalizeSingleLineText(input.urgencyTag || 'INCIDENT MONITORING').toUpperCase();
   const subject = resolveCleanReportSubject(input);
   const structured = extractStructuredReportSections(input);
-  const preparedAtDisplay = new Date(input.header.dateTimeIso).toLocaleString();
+  const effectiveTz = input.timeZone || DEFAULT_REPORT_TIME_ZONE;
+  const preparedAtDisplay = formatReportDateTime24h(input.header.dateTimeIso, effectiveTz);
 
   const cleanEntries = input.entries.map((entry) => {
     const { cleanText } = splitEntryTextAndUrl(entry.text, entry.url);
     return {
-      timestamp: new Date(entry.timestamp).toLocaleString(),
+      timestamp: formatReportDateTime24h(entry.timestamp, effectiveTz),
       status: entry.verified ? 'Confirmed' : '[UNCONFIRMED]',
       text: cleanText,
       source: entry.source,
     };
   });
+
+  const provenanceLabel =
+    input.header.recordProvenance === 'AI-Drafted'
+      ? 'AI-Drafted (Pending Review)'
+      : 'Human-Verified';
+  const verificationLine = input.header.factsVerified
+    ? provenanceLabel
+    : `[UNCONFIRMED] · ${provenanceLabel}`;
 
   // Plain text email
   const plainLines: string[] = [];
@@ -576,15 +847,30 @@ export function buildFormattedEmailReport(input: WatchReportPackageInput): Forma
   }
   plainLines.push(subject);
   plainLines.push('='.repeat(Math.min(subject.length, 84)));
+  plainLines.push(`Report Type: ${reportTypeHero}`);
   plainLines.push(`Organization: ${brand.headerOrganization}`);
+  plainLines.push(
+    `Incident / Event: ${input.missionName} | Date / Time: ${preparedAtDisplay}`
+  );
   if (brand.operatingAuthorityLine) {
     plainLines.push(`Operating Authority: ${brand.operatingAuthorityLine}`);
   }
   plainLines.push(
-    `Report Type: ${meta.title} (${meta.abbr}) | Report ID: ${input.header.reportId} | Op Period: ${input.opPeriod || 'OP-1'}`
+    `Report ID: ${incidentId} | Concern / Urgency: ${urgencyUpper} | Provenance: ${verificationLine}`
   );
+  plainLines.push('');
+
+  const execSummary = buildSingleParagraphExecutiveSummary(input);
+
+  if (input.femaLifelines && input.femaLifelines.length > 0) {
+    plainLines.push(...formatIconDrivenLifelinesPlainText(input.femaLifelines));
+  }
+
+  plainLines.push(input.femaLifelines && input.femaLifelines.length > 0 ? '2. SUMMARY' : 'SUMMARY');
+  plainLines.push('----------');
+  plainLines.push(execSummary.paragraph);
   plainLines.push(
-    `Location / Area: ${input.header.locationArea || 'Jurisdiction-Wide'} | Prepared By: ${input.preparedBy} | Time: ${preparedAtDisplay}`
+    `[${execSummary.provenanceLabel}] Source: ${execSummary.sourceAttribution} · Updated: ${execSummary.timestampDisplay}`
   );
   plainLines.push('');
 
@@ -609,6 +895,20 @@ export function buildFormattedEmailReport(input: WatchReportPackageInput): Forma
     plainLines.push('');
   }
 
+  if (input.sevenDayForecast && input.sevenDayForecast.days.length > 0) {
+    plainLines.push(...formatSevenDayForecastPlainText(input.sevenDayForecast, effectiveTz));
+  }
+
+  if (input.procedureChecklist?.includeInReport) {
+    plainLines.push(
+      ...formatProcedureChecklistPlainText(input.procedureChecklist, input.isExerciseMode)
+    );
+  }
+
+  if (input.photoAttachments && input.photoAttachments.length > 0) {
+    plainLines.push(...formatPhotoAttachmentsPlainText(input.photoAttachments, effectiveTz));
+  }
+
   plainLines.push(`OPERATIONAL REPORT ENTRIES (${cleanEntries.length})`);
   plainLines.push('--------------------------------');
   if (cleanEntries.length === 0) {
@@ -622,6 +922,7 @@ export function buildFormattedEmailReport(input: WatchReportPackageInput): Forma
   }
 
   plainLines.push('', '---');
+  plainLines.push(`Prepared By: ${input.preparedBy}`);
   plainLines.push(brand.footerContactLine);
   plainLines.push(brand.copyright);
 
@@ -631,7 +932,7 @@ export function buildFormattedEmailReport(input: WatchReportPackageInput): Forma
       const rows = block.items
         .map(
           (item) =>
-            `<p style="margin:0 0 8px 0;font-size:13px;line-height:1.45;color:#111827;"><strong>${escapeTemplateText(item.label)}:</strong> ${escapeTemplateText(item.value)}</p>`
+            `<p style="margin:0 0 8px 0;font-size:13px;line-height:1.45;color:#111827;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;"><strong>${escapeTemplateText(item.label)}:</strong> ${escapeTemplateText(item.value)}</p>`
         )
         .join('');
       return `<div style="margin:0 0 12px 0;padding:10px 12px;border:1px solid #cbd5e1;border-left:4px solid #b45309;border-radius:4px;background:#f8fafc;">
@@ -647,7 +948,7 @@ export function buildFormattedEmailReport(input: WatchReportPackageInput): Forma
       : `<ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.45;color:#111827;">${cleanEntries
           .map(
             (e) =>
-              `<li style="margin-bottom:6px;"><strong>[${escapeTemplateText(e.status)}]</strong> ${escapeTemplateText(e.text)} <span style="color:#475569;">(${escapeTemplateText(e.source)} · ${escapeTemplateText(e.timestamp)})</span></li>`
+              `<li style="margin-bottom:6px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;"><strong>[${escapeTemplateText(e.status)}]</strong> ${escapeTemplateText(e.text)} <span style="color:#475569;">(${escapeTemplateText(e.source)} · ${escapeTemplateText(e.timestamp)})</span></li>`
           )
           .join('')}</ul>`;
 
@@ -667,14 +968,50 @@ export function buildFormattedEmailReport(input: WatchReportPackageInput): Forma
       </div>`
     : '';
 
+  const lifelinesEmailHtml =
+    input.femaLifelines && input.femaLifelines.length > 0
+      ? buildIconDrivenLifelinesReportHtml(input.femaLifelines, input.lifelineIconAssets)
+      : '';
+  const forecastEmailHtml =
+    input.sevenDayForecast && input.sevenDayForecast.days.length > 0
+      ? buildSevenDayForecastReportHtml(input.sevenDayForecast, effectiveTz)
+      : '';
+  const checklistEmailHtml = input.procedureChecklist?.includeInReport
+    ? buildProcedureChecklistReportHtml(input.procedureChecklist, input.isExerciseMode)
+    : '';
+  const photosEmailHtml =
+    input.photoAttachments && input.photoAttachments.length > 0
+      ? buildPhotoAttachmentsReportHtml(input.photoAttachments, effectiveTz)
+      : '';
+
+  const hasEmailLifelines = Boolean(input.femaLifelines && input.femaLifelines.length > 0);
+  const emailSummaryHeading = hasEmailLifelines ? '2. SUMMARY' : 'SUMMARY';
+  const emailSummaryBoxHtml = `<div style="margin:0 0 12px 0;padding:10px 12px;border:1px solid #94a3b8;border-left:4px solid #b45309;border-radius:4px;background:#f8fafc;">
+      <div style="font-size:12px;font-weight:800;text-transform:uppercase;color:#0f172a;margin-bottom:6px;">${escapeTemplateText(emailSummaryHeading)}</div>
+      <p style="margin:0 0 6px 0;font-size:13px;line-height:1.48;color:#111827;overflow-wrap:anywhere;word-break:break-word;">${escapeTemplateText(execSummary.paragraph)}</p>
+      <div style="font-size:11px;font-weight:700;color:#334155;">
+        <strong>${escapeTemplateText(execSummary.provenanceLabel)}</strong> · <strong>Source:</strong> ${escapeTemplateText(execSummary.sourceAttribution)} · <strong>Updated:</strong> ${escapeTemplateText(execSummary.timestampDisplay)}
+      </div>
+    </div>`;
+
   const htmlBody = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <title>${escapeTemplateText(subject)}</title>
+  <style>
+    @media screen and (max-width: 600px) {
+      .email-subject-title {
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        overflow-wrap: anywhere !important;
+      }
+    }
+  </style>
 </head>
-<body style="margin:0;padding:16px;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#111827;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:680px;margin:0 auto;background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;">
+<body style="margin:0;padding:12px 12px 24px 12px;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#111827;box-sizing:border-box;max-width:100%;overflow-x:hidden;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;max-width:680px;margin:0 auto;background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;table-layout:fixed;">
     ${
       input.isExerciseMode
         ? `<tr><td style="background:#fef3c7;color:#78350f;font-weight:800;text-align:center;padding:8px 14px;border-bottom:2px solid #b45309;font-size:12px;">EXERCISE REPORT — DRILL DATA ONLY</td></tr>`
@@ -682,25 +1019,40 @@ export function buildFormattedEmailReport(input: WatchReportPackageInput): Forma
     }
     <tr>
       <td style="background:#0B1120;color:#f8fafc;padding:14px 18px;border-bottom:4px solid #F59E0B;">
-        <div style="font-size:11px;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:#FBBF24;">${escapeTemplateText(brand.headerOrganization)} · ${escapeTemplateText(meta.title)} (${escapeTemplateText(meta.abbr)})</div>
+        <div style="font-size:18px;font-weight:900;letter-spacing:0.04em;text-transform:uppercase;color:#FBBF24;line-height:1.15;">${escapeTemplateText(reportTypeHero)}</div>
+        <div style="margin-top:2px;font-size:11px;font-weight:800;letter-spacing:0.03em;text-transform:uppercase;color:#e2e8f0;">${escapeTemplateText(brand.headerOrganization)}</div>
+        <div style="margin-top:3px;font-size:11px;font-weight:600;color:#e2e8f0;line-height:1.4;min-width:0;overflow-wrap:anywhere;">
+          <strong style="color:#ffffff;">Incident / Event:</strong> ${escapeTemplateText(input.missionName)}
+          <span style="margin:0 6px;color:#94a3b8;" aria-hidden="true">|</span>
+          <strong style="color:#ffffff;">Date / Time:</strong> ${escapeTemplateText(preparedAtDisplay)}
+        </div>
         ${
           brand.operatingAuthorityLine
             ? `<div style="font-size:11px;font-weight:700;color:#cbd5e1;margin-top:2px;">${escapeTemplateText(brand.operatingAuthorityLine)}</div>`
             : ''
         }
-        <div style="margin-top:6px;font-size:14px;font-weight:800;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeTemplateText(subject)}</div>
+        <div class="email-subject-title" style="margin-top:6px;font-size:14px;font-weight:800;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${escapeTemplateText(assembledTitle)}</div>
       </td>
     </tr>
     <tr>
       <td style="padding:14px 18px;">
-        <p style="margin:0 0 12px 0;font-size:12px;color:#334155;">
-          <strong>Report ID:</strong> ${escapeTemplateText(input.header.reportId)} ·
-          <strong>Op Period:</strong> ${escapeTemplateText(input.opPeriod || 'OP-1')} ·
-          <strong>Area:</strong> ${escapeTemplateText(input.header.locationArea || 'Jurisdiction-Wide')} ·
-          <strong>Prepared By:</strong> ${escapeTemplateText(input.preparedBy)} (${escapeTemplateText(preparedAtDisplay)})
-        </p>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;margin:0 0 12px 0;border-collapse:collapse;">
+          <tr>
+            <td style="font-size:12px;color:#334155;vertical-align:middle;">
+              <strong>Report ID:</strong> ${escapeTemplateText(incidentId)}
+            </td>
+            <td align="right" style="vertical-align:middle;">
+              <span style="display:inline-block;padding:2px 8px;border-radius:4px;background:#0f172a;color:#fef3c7;border:1.5px solid #92400e;font-size:10px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;">${escapeTemplateText(urgencyUpper)}</span>
+            </td>
+          </tr>
+        </table>
+        ${lifelinesEmailHtml}
+        ${emailSummaryBoxHtml}
         ${sectionsHtml}
         ${mapEmailBlock}
+        ${forecastEmailHtml}
+        ${checklistEmailHtml}
+        ${photosEmailHtml}
         <div style="margin:0 0 6px 0;">
           <h3 style="margin:0 0 6px 0;font-size:12px;font-weight:800;text-transform:uppercase;color:#0f172a;">Operational Entries (${cleanEntries.length})</h3>
           ${entriesHtml}
@@ -709,6 +1061,7 @@ export function buildFormattedEmailReport(input: WatchReportPackageInput): Forma
     </tr>
     <tr>
       <td style="background:#e2e8f0;padding:10px 18px;border-top:2px solid #b45309;font-size:11px;color:#111827;line-height:1.5;">
+        <div style="padding-bottom:4px;margin-bottom:4px;border-bottom:1px solid #94a3b8;"><strong>Prepared By:</strong> ${escapeTemplateText(input.preparedBy)}</div>
         <div><strong>${escapeTemplateText(brand.headerOrganization)}</strong> (${escapeTemplateText(brand.website)} | ${escapeTemplateText(brand.email)}) · POC: <strong>${escapeTemplateText(brand.poc)}</strong></div>
         <div>${escapeTemplateText(brand.copyright)}</div>
       </td>
@@ -724,30 +1077,19 @@ export function buildFormattedEmailReport(input: WatchReportPackageInput): Forma
   };
 }
 
-export function buildPdfPrintReportHtml(
+export function buildPaginatedPdfPrintReport(
   input: WatchReportPackageInput,
   templateHtml: string,
   options?: { includeCombinationBlocks?: boolean }
-): string {
+): PaginatedReportResult {
   const brand = input.branding ?? resolveReportBranding();
   const meta = WATCH_REPORT_LABELS[input.reportType];
-  const cleanTitle = resolveCleanReportSubject(input);
+  const reportTypeHero = meta.title.toUpperCase();
+  const assembledTitle = resolveAssembledReportTitle(input);
+  const incidentId = resolveEffectiveIncidentId(input);
+  const urgencyUpper = normalizeSingleLineText(input.urgencyTag || 'INCIDENT MONITORING').toUpperCase();
+  const combinedSubject = resolveCleanReportSubject(input);
   const cleanOp = input.opPeriod.trim() || 'OP-1';
-
-  const rowsHtml = input.entries
-    .map((item) => {
-      const { cleanText } = splitEntryTextAndUrl(item.text, item.url);
-      return `<tr>
-          <td>${escapeTemplateText(new Date(item.timestamp).toLocaleString())}</td>
-          <td>${item.verified ? 'Confirmed' : '[UNCONFIRMED]'}</td>
-          <td>${escapeTemplateText(cleanText)}</td>
-          <td>${escapeTemplateText(item.source)}</td>
-        </tr>`;
-    })
-    .join('\n');
-
-  const schemaSectionHtml = buildReportSchemaSectionHtml(input);
-  const mapHtml = buildOptionalMapSectionHtml(input.map);
 
   let combinationAlertHtml = '';
   let combinationDistributionHtml = '';
@@ -759,23 +1101,27 @@ export function buildPdfPrintReportHtml(
     </section>`;
     combinationDistributionHtml = `<section aria-label="Distribution Metadata" class="combo-email-meta">
       <div><strong>Email Distribution Subject Line:</strong></div>
-      <div class="subject-line">${escapeTemplateText(cleanTitle)}</div>
+      <div class="subject-line">${escapeTemplateText(combinedSubject)}</div>
       <div style="margin-top:4px;"><strong>Action Link Reference:</strong> ${escapeTemplateText(push.actionLabel)} (${escapeTemplateText(push.actionHref)})</div>
     </section>`;
   }
 
-  return populateLockedTemplate(
+  const effectiveTz = input.timeZone || DEFAULT_REPORT_TIME_ZONE;
+
+  // Run populateLockedTemplate first to honor every locked branding, seal, and copyright slot
+  const populatedLockedHtml = populateLockedTemplate(
     templateHtml,
     {
-      REPORT_TITLE: cleanTitle,
-      REPORT_TYPE_LABEL: `${meta.title} (${meta.abbr})`,
-      REPORT_ID: input.header.reportId,
+      REPORT_TITLE: assembledTitle,
+      REPORT_TYPE_LABEL: reportTypeHero,
+      REPORT_ID: incidentId,
+      URGENCY_TAG: urgencyUpper,
       MISSION_NAME: input.missionName,
       MISSION_NUMBER: input.missionNumber,
       OPERATIONAL_PERIOD: cleanOp,
       LOCATION_AREA: input.header.locationArea,
       PREPARED_BY: input.preparedBy,
-      PREPARED_AT: new Date(input.header.dateTimeIso).toLocaleString(),
+      PREPARED_AT: formatReportDateTime24h(input.header.dateTimeIso, effectiveTz),
       ENTRY_COUNT: String(input.entries.length),
     },
     {
@@ -783,14 +1129,40 @@ export function buildPdfPrintReportHtml(
         ? '<div class="exercise-banner" role="alert">EXERCISE REPORT — DRILL DATA ONLY</div>'
         : '',
       COMBINATION_ALERT_SECTION: combinationAlertHtml,
-      ICS201_BRIEFING_SECTION: schemaSectionHtml,
-      MAP_SECTION: mapHtml,
+      ICS201_BRIEFING_SECTION: '',
+      MAP_SECTION: '',
       SUMMARY_SECTION: '',
-      REPORT_ROWS: rowsHtml || '<tr><td colspan="4">No entries attached.</td></tr>',
+      REPORT_ROWS: '',
       COMBINATION_DISTRIBUTION_SECTION: combinationDistributionHtml,
     },
     brand
   );
+
+  const structured = extractStructuredReportSections(input);
+
+  return buildPaginatedReportDocument({
+    input: {
+      ...input,
+      header: {
+        ...input.header,
+        reportId: incidentId,
+      },
+    },
+    populatedLockedHtml,
+    structured,
+    brand,
+    cleanTitle: assembledTitle,
+    combinationAlertHtml,
+    combinationDistributionHtml,
+  });
+}
+
+export function buildPdfPrintReportHtml(
+  input: WatchReportPackageInput,
+  templateHtml: string,
+  options?: { includeCombinationBlocks?: boolean }
+): string {
+  return buildPaginatedPdfPrintReport(input, templateHtml, options).html;
 }
 
 export function buildCombinationReportPackage(

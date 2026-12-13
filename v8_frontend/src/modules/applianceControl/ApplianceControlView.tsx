@@ -7,9 +7,12 @@ import {
   KeyRound,
   CheckCircle2,
   AlertTriangle,
+  Wifi,
+  FileCode2,
   X,
 } from 'lucide-react';
 import { LOCAL_API_BASE } from '../../services/media/MediaVaultClient';
+import { requestNavigateToModule } from '../watchOfficer/watchReportDraftStore';
 import { localLedger } from '../../db/localLedger';
 import { useExercise } from '../../context/ExerciseContext';
 import {
@@ -160,6 +163,24 @@ export const ApplianceControlView: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => requestNavigateToModule('network-connection-manager')}
+            title="Open Network Connection Manager for WAN, PowerSync, hazard feed, and off-grid diagnostics"
+            className="eoc-button adaptive-control"
+          >
+            <Wifi size={15} className="text-[#FBBF24]" aria-hidden="true" />
+            <span>Network Diagnostics</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => requestNavigateToModule('build-handoff-log')}
+            title="Open Build & Change Handoff Log with version stamps, Git commit refs, and local vault/backup fallback notes"
+            className="eoc-button adaptive-control"
+          >
+            <FileCode2 size={15} className="text-[#FBBF24]" aria-hidden="true" />
+            <span>Build &amp; Handoff Log</span>
+          </button>
           <button type="button" onClick={() => breakGlassRef.current?.showModal()} className="eoc-button adaptive-control">
             <KeyRound size={15} aria-hidden="true" />
             <span>Offline Sign-In Settings</span>

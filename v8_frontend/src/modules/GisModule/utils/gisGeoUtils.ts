@@ -2,12 +2,56 @@
 // GIS Geo Utilities & Pacific Longitude Conversion
 // -------------------------------------------------------------
 
+export type MapCoordinateMode = 'PACIFIC_180' | 'LOCAL_WEB_MERCATOR';
+
+/**
+ * Normalizes any longitude into standard Web Mercator WGS84 range (-180..180).
+ */
+export const toStandardLon = (lon: number): number => {
+  let normalized = lon;
+  while (normalized > 180) normalized -= 360;
+  while (normalized < -180) normalized += 360;
+  return normalized;
+};
+
 /**
  * Wraps negative longitudes to Pacific coordinates (0 to 360 degrees)
  * to fix Leaflet tile rendering seam/cut-off across Western Pacific & US West Coast.
  */
 export const toPacificLon = (lon: number): number => {
   return lon < 0 ? lon + 360 : lon;
+};
+
+/**
+ * Isolates wide-area Pacific 180° normalization from local county/district
+ * Web Mercator (-180..180) topographic & MBTiles layers.
+ */
+export const projectLonForMode = (lon: number, mode: MapCoordinateMode): number => {
+  const stdLon = toStandardLon(lon);
+  return mode === 'PACIFIC_180' ? toPacificLon(stdLon) : stdLon;
+};
+
+/**
+ * Projects a GeoJSON [lon, lat] coordinate pair into Leaflet [lat, lng]
+ * according to the active map coordinate mode.
+ */
+export const projectGeoJsonCoords = (
+  coords: [number, number],
+  mode: MapCoordinateMode
+): [number, number] => {
+  return [coords[1], projectLonForMode(coords[0], mode)];
+};
+
+/**
+ * Converts a Leaflet map center when toggling between Pacific 180° and
+ * Local Web Mercator (-180..180) so the viewport stays locked on the same area.
+ */
+export const convertCenterForCoordinateMode = (
+  lat: number,
+  currentLng: number,
+  targetMode: MapCoordinateMode
+): [number, number] => {
+  return [lat, projectLonForMode(currentLng, targetMode)];
 };
 
 /**

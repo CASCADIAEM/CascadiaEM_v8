@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
-import { PlusCircle, ShieldAlert } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { PlusCircle, ShieldAlert, Flag } from 'lucide-react';
 import type { SourceType } from '../../db/types';
+import { WorkflowCoachStrip } from '../../components/ui/WorkflowCoachStrip';
+import { evaluateLogEntryCoaching } from '../watchOfficer/reportAutoPopulate';
 
 interface LogEntryComposerProps {
   onSubmit: (data: {
@@ -8,6 +10,7 @@ interface LogEntryComposerProps {
     sourceAttribution: string;
     sourceType: SourceType;
     isProtectedTribalData: 0 | 1;
+    isAarObservation?: 0 | 1;
   }) => void;
   disabled?: boolean;
 }
@@ -17,6 +20,18 @@ export const LogEntryComposer: React.FC<LogEntryComposerProps> = ({ onSubmit, di
   const [sourceAttribution, setSourceAttribution] = useState('');
   const [sourceType, setSourceType] = useState<SourceType>('Human-Verified');
   const [isProtectedTribalData, setIsProtectedTribalData] = useState(false);
+  const [isAarObservation, setIsAarObservation] = useState(false);
+
+  const coachTips = useMemo(
+    () =>
+      evaluateLogEntryCoaching({
+        summary,
+        sourceAttribution,
+        sourceType,
+        isAarObservation,
+      }),
+    [summary, sourceAttribution, sourceType, isAarObservation]
+  );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,10 +41,12 @@ export const LogEntryComposer: React.FC<LogEntryComposerProps> = ({ onSubmit, di
       sourceAttribution: sourceAttribution.trim(),
       sourceType,
       isProtectedTribalData: isProtectedTribalData ? 1 : 0,
+      isAarObservation: isAarObservation ? 1 : 0,
     });
     setSummary('');
     setSourceAttribution('');
     setIsProtectedTribalData(false);
+    setIsAarObservation(false);
   };
 
   return (
@@ -88,18 +105,38 @@ export const LogEntryComposer: React.FC<LogEntryComposerProps> = ({ onSubmit, di
         </div>
       </div>
 
+      <WorkflowCoachStrip title="Watch Log Workflow Coach" tips={coachTips} />
+
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-        <label htmlFor="watch-log-tribal-flag" className="inline-flex items-center gap-2 text-xs text-zinc-200 cursor-pointer">
-          <input
-            id="watch-log-tribal-flag"
-            type="checkbox"
-            checked={isProtectedTribalData}
-            onChange={(e) => setIsProtectedTribalData(e.target.checked)}
-            className="h-4 w-4 accent-[#e0a905]"
-          />
-          <ShieldAlert size={14} className="text-[#e0a905]" aria-hidden="true" />
-          <span>Protected Tribal Cultural / Health / Sacred-Site Data (Auto-Redacted on Shared COP)</span>
-        </label>
+        <div className="flex flex-wrap items-center gap-4">
+          <label htmlFor="watch-log-tribal-flag" className="inline-flex items-center gap-2 text-xs text-zinc-200 cursor-pointer">
+            <input
+              id="watch-log-tribal-flag"
+              type="checkbox"
+              checked={isProtectedTribalData}
+              onChange={(e) => setIsProtectedTribalData(e.target.checked)}
+              className="h-4 w-4 accent-[#e0a905]"
+            />
+            <ShieldAlert size={14} className="text-[#e0a905]" aria-hidden="true" />
+            <span>Protected Tribal Cultural / Health / Sacred-Site Data (Auto-Redacted on Shared COP)</span>
+          </label>
+
+          <label
+            htmlFor="watch-log-aar-flag"
+            title="Flag this entry as an in-flight After-Action Review observation for Phase 3 Recovery"
+            className="inline-flex items-center gap-2 text-xs text-zinc-200 cursor-pointer"
+          >
+            <input
+              id="watch-log-aar-flag"
+              type="checkbox"
+              checked={isAarObservation}
+              onChange={(e) => setIsAarObservation(e.target.checked)}
+              className="h-4 w-4 accent-[#FBBF24]"
+            />
+            <Flag size={14} className="text-[#FBBF24]" aria-hidden="true" />
+            <span>Flag as [AAR-OBSERVATION]</span>
+          </label>
+        </div>
 
         <button
           type="submit"

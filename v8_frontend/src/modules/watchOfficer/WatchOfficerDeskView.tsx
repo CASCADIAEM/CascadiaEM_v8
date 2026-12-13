@@ -12,10 +12,18 @@ import {
   addWatchReportDraftEntries,
   addWatchReportDraftEntry,
   removeWatchReportDraftEntry,
+  requestNavigateToModule,
   stagePreIncidentAdvisoryDraft,
+  stageSitRepAutoDraft,
   updateWatchReportDraftEntry,
   useWatchReportDraft,
 } from './watchReportDraftStore';
+import {
+  buildAutoPopulatedDraftFromSignal,
+  buildAutoPopulatedDraftFromWatchLogs,
+  buildSitRepAutoDraftFromSignal,
+  type AutoPopulatedReportDraft,
+} from './reportAutoPopulate';
 import {
   WATCH_REPORT_LABELS,
   type HazardSignal,
@@ -38,6 +46,7 @@ export const WatchOfficerDeskView: React.FC = () => {
   const incidentId = activeIncident?.id || (isExerciseMode ? DEFAULT_EXERCISE_INCIDENT_ID : DEFAULT_LIVE_INCIDENT_ID);
 
   const [reportType, setReportType] = useState<WatchReportType>('SPOT_REPORT');
+  const [pendingAutoDraft, setPendingAutoDraft] = useState<AutoPopulatedReportDraft | null>(null);
   const [layoutMode] = useWatchDeskLayoutMode();
   const reportEntries = useWatchReportDraft(exerciseFlag);
   const addedReportSignalIds = useMemo(() => reportEntries.map((e) => e.id), [reportEntries]);
@@ -49,14 +58,15 @@ export const WatchOfficerDeskView: React.FC = () => {
         : signal.source !== 'MANUAL_WATCH' &&
           signal.source !== 'GMAIL_INTAKE' &&
           signal.source !== 'SOCIAL_LEAD';
+    const summaryText = `${isVerified ? '' : '[UNCONFIRMED] '}[${signal.detectedAgency || signal.source}] ${signal.title} — ${signal.summary}`;
     localLedger.appendIncidentLog({
       tenant_id: localLedger.getTenantId(),
       incident_id: incidentId,
       is_exercise: exerciseFlag,
       entry_timestamp: signal.timestamp,
-      summary: `[${signal.detectedAgency || signal.source}] ${signal.title} — ${signal.summary}`,
-      source_attribution: `${signal.detectedAgency || signal.source} (${signal.region})`,
-      source_type: 'Human-Verified',
+      summary: summaryText,
+      source_attribution: `${signal.sourceLabel || signal.detectedAgency || signal.source} (${signal.region})`,
+      source_type: isVerified ? 'Human-Verified' : 'AI-Drafted',
       verification_status: isVerified ? 'VERIFIED' : 'UNCONFIRMED',
       verified_by: isVerified ? session.actorId : null,
       verified_at: isVerified ? new Date().toISOString() : null,
@@ -71,23 +81,29 @@ export const WatchOfficerDeskView: React.FC = () => {
     signal: HazardSignal,
     targetType?: 'SPOT_REPORT' | 'INCIDENT_REPORT'
   ) => {
+    const resolvedType: WatchReportType = targetType || reportType;
     if (targetType) {
       setReportType(targetType);
     }
-    const isVerified =
-      signal.verified !== undefined
-        ? signal.verified
-        : signal.source !== 'MANUAL_WATCH' &&
-          signal.source !== 'GMAIL_INTAKE' &&
-          signal.source !== 'SOCIAL_LEAD';
+    const autoDraft = buildAutoPopulatedDraftFromSignal(signal, resolvedType);
+    setPendingAutoDraft(autoDraft);
+
     addWatchReportDraftEntry(exerciseFlag, {
       id: signal.id,
-      text: `${signal.title} — ${signal.summary}`,
-      source: `${signal.detectedAgency || signal.source} (${signal.region})`,
-      timestamp: signal.timestamp,
-      verified: isVerified,
+      text: `${autoDraft.verified ? '' : '[UNCONFIRMED] '}${autoDraft.subject} (${autoDraft.locationArea}) — ${signal.summary}`,
+      source: autoDraft.sourceAttribution,
+      timestamp: autoDraft.reportDateTimeIso,
+      verified: autoDraft.verified,
+      sourceType: 'AI-Drafted',
       url: signal.url || signal.sourceUrl,
     });
+  };
+
+  const handleDraftInSitRep = (signal: HazardSignal) => {
+    handleLogSignal(signal);
+    const sitrepDraft = buildSitRepAutoDraftFromSignal(signal);
+    stageSitRepAutoDraft(exerciseFlag, sitrepDraft);
+    requestNavigateToModule('executive-sitrep');
   };
 
   const handlePromoteToAdvisory = (signal: HazardSignal) => {
@@ -109,14 +125,15 @@ export const WatchOfficerDeskView: React.FC = () => {
       source,
       timestamp: new Date().toISOString(),
       verified,
+      sourceType: verified ? 'Human-Verified' : 'AI-Drafted',
     });
   };
 
   const handlePullWatchLogs = (): number => {
-    const confirmed = snapshot.incident_logs.filter(
-      (l) => l.is_exercise === exerciseFlag && l.verification_status === 'VERIFIED'
-    );
-    const additions: WatchReportEntry[] = confirmed
+    const scopedLogs = snapshot.incident_logs.filter((l) => l.is_exercise === exerciseFlag);
+    const confirmed = scopedLogs.filter((l) => l.verification_status === 'VERIFIED');
+    const sourceLogs = confirmed.length > 0 ? confirmed : scopedLogs;
+    const additions: WatchReportEntry[] = sourceLogs
       .slice(-8)
       .reverse()
       .map((log) => ({
@@ -124,8 +141,17 @@ export const WatchOfficerDeskView: React.FC = () => {
         text: log.summary,
         source: log.source_attribution,
         timestamp: log.entry_timestamp,
-        verified: true,
+        verified: log.verification_status === 'VERIFIED',
+        sourceType: log.source_type,
       }));
+    const logAutoDraft = buildAutoPopulatedDraftFromWatchLogs(
+      sourceLogs,
+      reportType,
+      activeIncident?.name || 'Watch Center Monitoring'
+    );
+    if (logAutoDraft) {
+      setPendingAutoDraft(logAutoDraft);
+    }
     return addWatchReportDraftEntries(exerciseFlag, additions);
   };
 
@@ -181,8 +207,18 @@ export const WatchOfficerDeskView: React.FC = () => {
             isExerciseMode={isExerciseMode}
             preparedBy={session.actorId}
             entries={reportEntries}
+            pendingAutoDraft={pendingAutoDraft}
+            onConsumeAutoDraft={() => setPendingAutoDraft(null)}
             onAddManualEntry={handleAddManualEntry}
-            onUpdateEntry={(id, text) => updateWatchReportDraftEntry(exerciseFlag, id, { text })}
+            onUpdateEntry={(id, text) =>
+              updateWatchReportDraftEntry(exerciseFlag, id, { text, sourceType: 'Human-Verified' })
+            }
+            onVerifyEntry={(id) =>
+              updateWatchReportDraftEntry(exerciseFlag, id, {
+                verified: true,
+                sourceType: 'Human-Verified',
+              })
+            }
             onRemoveEntry={(id) => removeWatchReportDraftEntry(exerciseFlag, id)}
             onPullWatchLogs={handlePullWatchLogs}
             onProduceReport={handleProduceReport}
@@ -195,6 +231,7 @@ export const WatchOfficerDeskView: React.FC = () => {
             onLogSignal={handleLogSignal}
             onPullIntoReport={handlePullSignalIntoReport}
             onPromoteToAdvisory={handlePromoteToAdvisory}
+            onDraftInSitRep={handleDraftInSitRep}
           />
         )}
       </div>

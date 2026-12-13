@@ -18,6 +18,8 @@ import {
   DollarSign,
   Server,
   UserCheck,
+  Wifi,
+  FileCode2,
 } from 'lucide-react';
 
 export interface MenuNode {
@@ -42,6 +44,8 @@ export const DEFAULT_ACTIVE_MODULE_IDS: string[] = [
   'finance-fema',
   'executive-sitrep',
   'appliance-control',
+  'network-connection-manager',
+  'build-handoff-log',
   'resource-center',
   'mission-builder',
   'active-incident',
@@ -158,6 +162,22 @@ export const SIDEBAR_TREE_NODES: MenuNode[] = [
             moduleId: 'appliance-control',
             icon: Server,
             description: 'System service status, local backups & optional field add-ons',
+          },
+          {
+            id: 'network-connection-manager-node',
+            name: 'Network Connection Manager',
+            type: 'module',
+            moduleId: 'network-connection-manager',
+            icon: Wifi,
+            description: 'On-demand WAN, SQLite/PowerSync sync, hazard feeds & off-grid diagnostics',
+          },
+          {
+            id: 'build-handoff-log-node',
+            name: 'Build & Change Handoff Log',
+            type: 'module',
+            moduleId: 'build-handoff-log',
+            icon: FileCode2,
+            description: 'Build versions, changes, corrections, next-up notes, fallback copy & Git/vault references',
           },
         ],
       },

@@ -190,6 +190,7 @@ interface HazardSignalsPanelProps {
   onLogSignal: (signal: HazardSignal) => void;
   onPullIntoReport: (signal: HazardSignal, targetType?: 'SPOT_REPORT' | 'INCIDENT_REPORT') => void;
   onPromoteToAdvisory: (signal: HazardSignal) => void;
+  onDraftInSitRep?: (signal: HazardSignal) => void;
   onFlyToSignal?: (signal: HazardSignal, target: SignalMapFlyToTarget) => void;
 }
 
@@ -339,6 +340,7 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
   onLogSignal,
   onPullIntoReport,
   onPromoteToAdvisory,
+  onDraftInSitRep,
   onFlyToSignal,
 }) => {
   const { config: gwsConfig } = useGoogleWorkspaceConfig();
@@ -805,10 +807,13 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
     if (!action) return;
     if (action === 'SPOT_REPORT') {
       onPullIntoReport(sig, 'SPOT_REPORT');
-      setActionMsg(`Promoted "${sig.title}" into your Spot Report draft.`);
+      setActionMsg(`Auto-populated Spot Report draft from "${sig.title}" (AI-Drafted — review before dispatch).`);
     } else if (action === 'INCIDENT_REPORT') {
       onPullIntoReport(sig, 'INCIDENT_REPORT');
-      setActionMsg(`Promoted "${sig.title}" into your Incident Report draft.`);
+      setActionMsg(`Auto-populated Incident Report draft from "${sig.title}" (AI-Drafted — review before dispatch).`);
+    } else if (action === 'SITREP_DRAFT') {
+      onDraftInSitRep?.(sig);
+      setActionMsg(`Auto-populated Executive Situation Report draft from "${sig.title}".`);
     } else if (action === 'PRE_INCIDENT') {
       onPromoteToAdvisory(sig);
       setActionMsg(`Promoted "${sig.title}" to Stage 1 Pre-Incident Advisory & Watch Center Log.`);
@@ -1483,8 +1488,11 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
                     className="absolute right-0 mt-1 w-56 rounded-lg bg-[#0b0f19] border border-[#F59E0B]/60 shadow-2xl py-1 z-30"
                   >
                     {[
-                      { value: 'SPOT_REPORT', label: 'Add to Spot Report' },
-                      { value: 'INCIDENT_REPORT', label: 'Add to Incident Report' },
+                      { value: 'SPOT_REPORT', label: 'Draft in Spot Report (Auto-Fill)' },
+                      { value: 'INCIDENT_REPORT', label: 'Draft in Incident Report (Auto-Fill)' },
+                      ...(onDraftInSitRep
+                        ? [{ value: 'SITREP_DRAFT', label: 'Draft in Executive SitRep' }]
+                        : []),
                       { value: 'PRE_INCIDENT', label: 'Promote → Pre-Incident Advisory' },
                       { value: 'WATCH_LOG', label: 'Log to Watch Center Log' },
                     ].map((opt) => (
@@ -1998,6 +2006,22 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
           );
           setActionMsg(`Added earthquake swarm near ${swarm.regionLabel} to your Spot Report draft.`);
         }}
+        onFlyToSwarm={(swarm) => {
+          handleFlyToSignalOnMap({
+            id: swarm.id,
+            source: 'USGS',
+            severity: swarm.maxMag >= 3.6 ? 'WARNING' : 'ADVISORY',
+            title: `Earthquake Swarm — ${swarm.regionLabel} (${swarm.eventCount} events)`,
+            summary: swarm.summary,
+            timestamp: swarm.latestTimestamp,
+            region: swarm.regionLabel,
+            magnitude: swarm.maxMag,
+            lat: swarm.centerLat,
+            lon: swarm.centerLon,
+            verified: true,
+            sourceLabel: 'USGS Swarm Monitor',
+          });
+        }}
         onAddAwcToReport={() => {
           onPullIntoReport(
             {
@@ -2014,6 +2038,19 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
             'SPOT_REPORT'
           );
           setActionMsg('Added SEOC Alert & Warning Center status notice to your Spot Report draft.');
+        }}
+        onFlyToAwc={() => {
+          handleFlyToSignalOnMap({
+            id: `seoc-awc-${eocStatusState.seocAwc.updatedAt || Date.now()}`,
+            source: 'GMAIL_INTAKE',
+            severity: eocStatusState.seocAwc.condition === 'OUTAGE' ? 'CRITICAL' : 'WARNING',
+            title: `SEOC Alert & Warning Center — ${eocStatusState.seocAwc.condition.replace('_', ' ')}`,
+            summary: `${eocStatusState.seocAwc.headline}: ${eocStatusState.seocAwc.detail}`,
+            timestamp: eocStatusState.seocAwc.updatedAt || new Date().toISOString(),
+            region: 'Camp Murray / WA SEOC, WA',
+            verified: true,
+            sourceLabel: eocStatusState.seocAwc.sourceLabel,
+          });
         }}
       />
 

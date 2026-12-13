@@ -76,6 +76,38 @@ export const DEFAULT_HAZARD_LAYERS: HazardLayerToggles = {
   infra: false,
 };
 
+export const NIFC_WILDFIRE_LOOKBACK_DAYS = 90;
+
+/**
+ * Builds the NIFC/WFIGS active wildfire GeoJSON query with a mandatory
+ * 90-day rolling FireDiscoveryDateTime UNIX epoch filter to prevent oversized payloads.
+ */
+export function buildNifcWildfireQueryUrl(nowMs: number = Date.now()): string {
+  const ninetyDaysAgo = nowMs - NIFC_WILDFIRE_LOOKBACK_DAYS * 24 * 60 * 60 * 1000;
+  const whereClause = encodeURIComponent(`FireDiscoveryDateTime >= ${ninetyDaysAgo}`);
+  return `https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Interagency_Perimeters_Current/FeatureServer/0/query?where=${whereClause}&geometry=-128,40,-110,50&geometryType=esriGeometryEnvelope&inSR=4326&outFields=*&f=geojson`;
+}
+
+/**
+ * Active DHS HIFLD Trauma Hospitals FeatureServer endpoint (services1.arcgis.com).
+ * Never use decommissioned hifld-geoplatform.opendata.arcgis.com URLs.
+ */
+export const DHS_HIFLD_HOSPITALS_URL =
+  "https://services1.arcgis.com/Hp6G80Pky0om7QvQ/arcgis/rest/services/Hospitals_1/FeatureServer/0/query?where=TRAUMA NOT LIKE 'NOT AVAILABLE'&geometry=-128,40,-110,50&geometryType=esriGeometryEnvelope&inSR=4326&outFields=NAME,TYPE,TRAUMA,BEDS&f=geojson";
+
+/**
+ * Filters USGS GeoJSON earthquake features by minimum magnitude threshold.
+ */
+export function filterQuakesByMinMagnitude(quakes: any[], minMagnitude: number): any[] {
+  if (!Array.isArray(quakes) || !Number.isFinite(minMagnitude) || minMagnitude <= 0) {
+    return Array.isArray(quakes) ? quakes : [];
+  }
+  return quakes.filter((q) => {
+    const mag = Number(q?.properties?.mag ?? Number.NaN);
+    return Number.isFinite(mag) && mag >= minMagnitude;
+  });
+}
+
 const STATE_FIPS_TO_POSTAL: Record<string, string> = {
   '01': 'AL', '02': 'AK', '04': 'AZ', '05': 'AR', '06': 'CA', '08': 'CO', '09': 'CT',
   '10': 'DE', '11': 'DC', '12': 'FL', '13': 'GA', '15': 'HI', '16': 'ID', '17': 'IL',

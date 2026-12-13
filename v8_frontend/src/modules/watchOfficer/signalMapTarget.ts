@@ -1,4 +1,11 @@
-import { formatCoordinates, toPacificLon } from '../GisModule/utils/gisGeoUtils';
+import {
+  formatCoordinates,
+  projectLonForMode,
+  toPacificLon,
+  toStandardLon,
+  type MapCoordinateMode,
+} from '../GisModule/utils/gisGeoUtils';
+import { publishEocBroadcast } from '../GisModule/utils/eocBroadcastChannel';
 import type { HazardSignal, HazardSource } from './types';
 
 export type MapLayerHint =
@@ -305,11 +312,94 @@ const REGION_FALLBACK_CENTERS: ReadonlyArray<RegionCenterEntry> = [
   },
 ];
 
-function normalizeStandardLon(lon: number): number {
-  let normalized = lon;
-  while (normalized > 180) normalized -= 360;
-  while (normalized < -180) normalized += 360;
-  return normalized;
+/**
+ * Extracts explicit decimal-degree coordinates from signal text when numeric lat/lon
+ * fields were not separately populated (e.g., "47.810°N, 122.410°W" or "47.81, -122.41").
+ */
+export function extractCoordinatesFromText(
+  text: string
+): { lat: number; lon: number } | null {
+  if (!text) return null;
+
+  // Pattern 1: Cardinal hemisphere degrees (e.g., 47.810°N, 122.410°W or 47.81 N 122.41 W)
+  const hemiMatch = text.match(
+    /\b(\d{1,2}(?:\.\d+)?)\s*°?\s*([NS])\s*[,;/\s]+\s*(\d{1,3}(?:\.\d+)?)\s*°?\s*([EW])\b/i
+  );
+  if (hemiMatch) {
+    const rawLat = Number.parseFloat(hemiMatch[1]);
+    const rawLon = Number.parseFloat(hemiMatch[3]);
+    if (Number.isFinite(rawLat) && Number.isFinite(rawLon) && rawLat <= 90 && rawLon <= 180) {
+      const lat = hemiMatch[2].toUpperCase() === 'S' ? -rawLat : rawLat;
+      const lon = hemiMatch[4].toUpperCase() === 'W' ? -rawLon : rawLon;
+      return { lat, lon };
+    }
+  }
+
+  // Pattern 2: Signed decimal pair with at least one decimal place (e.g., 47.810, -122.410)
+  const signedMatch = text.match(
+    /(?:^|[^\d-])(-?\d{1,2}\.\d{2,})\s*,\s*(-?\d{1,3}\.\d{2,})(?:[^\d]|$)/
+  );
+  if (signedMatch) {
+    const lat = Number.parseFloat(signedMatch[1]);
+    const lon = Number.parseFloat(signedMatch[2]);
+    if (
+      Number.isFinite(lat) &&
+      Number.isFinite(lon) &&
+      Math.abs(lat) <= 90 &&
+      Math.abs(lon) <= 180
+    ) {
+      return { lat, lon };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Resolves explicit decimal/hemisphere coordinates or a known PNW/Cascadia/US
+ * jurisdiction, city, county, or ZIP string to standard WGS84 coordinates.
+ */
+export function resolveKnownPlaceCoordinates(
+  query: string
+): { lat: number; lon: number; label: string; zoom: number; hasExactCoordinates: boolean } | null {
+  const trimmed = (query || '').trim();
+  if (!trimmed) return null;
+
+  const extracted = extractCoordinatesFromText(trimmed);
+  if (extracted) {
+    return {
+      lat: extracted.lat,
+      lon: extracted.lon,
+      label: trimmed,
+      zoom: 12,
+      hasExactCoordinates: true,
+    };
+  }
+
+  for (const entry of REGION_FALLBACK_CENTERS) {
+    if (entry.pattern.test(trimmed)) {
+      return {
+        lat: entry.lat,
+        lon: entry.lon,
+        label: trimmed,
+        zoom: entry.zoom,
+        hasExactCoordinates: false,
+      };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Returns the longitude for a resolved fly-to target in the requested coordinate mode
+ * (Pacific 180° 0..360 vs Local Web Mercator -180..180).
+ */
+export function getTargetLonForMode(
+  target: SignalMapFlyToTarget,
+  mode: MapCoordinateMode
+): number {
+  return projectLonForMode(target.lon, mode);
 }
 
 function inferMapLayerHints(signal: HazardSignal): MapLayerHint[] {
@@ -328,22 +418,30 @@ function inferMapLayerHints(signal: HazardSignal): MapLayerHint[] {
 
 /**
  * Resolves a map fly-to target for ANY Watch Center threat card.
- * Uses exact coordinates (with Pacific 180° longitude normalization) when available,
- * and falls back to the best matching county/city/region view otherwise.
+ * Uses exact coordinates (numeric or extracted from text, with Pacific 180° normalization)
+ * when available, and falls back to the best matching county/city/region view otherwise.
  */
 export function resolveSignalMapTarget(signal: HazardSignal): SignalMapFlyToTarget {
   const enableLayers = inferMapLayerHints(signal);
   const requestedAt = new Date().toISOString();
 
-  if (
+  const explicitCoords =
     typeof signal.lat === 'number' &&
     typeof signal.lon === 'number' &&
     Number.isFinite(signal.lat) &&
     Number.isFinite(signal.lon)
-  ) {
-    const stdLon = normalizeStandardLon(signal.lon);
+      ? { lat: signal.lat, lon: signal.lon }
+      : extractCoordinatesFromText(
+          `${signal.extractedLocation || ''} ${signal.region || ''} ${signal.summary || ''} ${
+            signal.title || ''
+          }`
+        );
+
+  if (explicitCoords) {
+    const stdLon = toStandardLon(explicitCoords.lon);
     const pacificLon = toPacificLon(stdLon);
-    const isPnwArea = signal.lat >= 44 && signal.lat <= 51 && stdLon >= -127 && stdLon <= -115;
+    const isPnwArea =
+      explicitCoords.lat >= 44 && explicitCoords.lat <= 51 && stdLon >= -127 && stdLon <= -115;
     const zoom = signal.tsunamiFlag
       ? isPnwArea
         ? 7
@@ -353,7 +451,7 @@ export function resolveSignalMapTarget(signal: HazardSignal): SignalMapFlyToTarg
           ? 9
           : 10
         : 6;
-    const coordStr = formatCoordinates(signal.lat, stdLon);
+    const coordStr = formatCoordinates(explicitCoords.lat, stdLon);
     const placePrefix = (signal.extractedLocation || signal.region || '').trim();
     const locationLabel = placePrefix ? `${placePrefix} (${coordStr})` : coordStr;
 
@@ -361,7 +459,7 @@ export function resolveSignalMapTarget(signal: HazardSignal): SignalMapFlyToTarg
       signalId: signal.id,
       title: signal.title,
       source: signal.source,
-      lat: signal.lat,
+      lat: explicitCoords.lat,
       lon: stdLon,
       pacificLon,
       zoom,
@@ -426,6 +524,7 @@ export function requestSignalMapFlyTo(signal: HazardSignal): SignalMapFlyToTarge
       new CustomEvent<SignalMapFlyToTarget>(SIGNAL_MAP_FLY_TO_EVENT, { detail: target })
     );
   }
+  publishEocBroadcast({ type: 'SIGNAL_MAP_FLY_TO', target });
   return target;
 }
 
