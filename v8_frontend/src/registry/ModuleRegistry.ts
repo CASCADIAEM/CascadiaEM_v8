@@ -21,6 +21,7 @@ import {
   Radio,
   Wifi,
   FileCode2,
+  BookOpen,
   type LucideIcon
 } from 'lucide-react';
 import React from 'react';
@@ -74,6 +75,14 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
     description: 'NIMS ICS Form 213RR resource request tracker with FEMA resource typing, status lifecycle, and estimated cost totals.',
     component: React.lazy(() => import('../modules/resourceRequest/Ics213rrResourceRequestView').then(m => ({ default: m.Ics213rrResourceRequestView }))),
     category: 'logistics'
+  },
+  {
+    id: 'run-cards-guides',
+    name: 'Run Cards & Position Guides',
+    icon: BookOpen,
+    description: 'Toggleable scenario run cards, official FEMA Lifeline SVG badges, role-by-role first-2-hour checklists, and activation timeline.',
+    component: React.lazy(() => import('../modules/runCards/RunCardsView').then(m => ({ default: m.RunCardsView }))),
+    category: 'core'
   },
   {
     id: 'eoc-comms-board',

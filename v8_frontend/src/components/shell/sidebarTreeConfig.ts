@@ -39,6 +39,7 @@ export const DEFAULT_ACTIVE_MODULE_IDS: string[] = [
   'watch-center',
   'ics-214-activity-log',
   'ics-213rr-resource-request',
+  'run-cards-guides',
   'eoc-comms-board',
   'worker-register',
   'operations-personnel',
@@ -117,6 +118,14 @@ export const SIDEBAR_TREE_NODES: MenuNode[] = [
             moduleId: 'ics-213rr-resource-request',
             icon: Package,
             description: 'NIMS ICS-213RR resource request tracker with status lifecycle & estimated cost',
+          },
+          {
+            id: 'run-cards-guides-node',
+            name: 'Run Cards & Position Guides',
+            type: 'module',
+            moduleId: 'run-cards-guides',
+            icon: BookOpen,
+            description: 'Scenario run cards, FEMA Lifeline badges & first-2-hour position checklists',
           },
           {
             id: 'eoc-comms-board-node',

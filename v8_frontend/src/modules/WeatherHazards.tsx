@@ -738,7 +738,7 @@ export default function WeatherHazards() {
                           e.stopPropagation();
                           const summary = `${day.dayName} (${cityLabel}): ${threatBadge ? `[${threatBadge.label}] ` : ''}${day.condition}, ${day.tempMax}°/${day.tempMin}°, Wind ${day.windSpeed} mph / Gusts ${day.windGust} mph`;
                           dataBus.broadcast({
-                            type: 'INCIDENT',
+                            type: 'DISPATCH',
                             origin: 'WEATHER FORECAST',
                             payload: {
                               action: 'ADD_TO_SPOT_REPORT',
