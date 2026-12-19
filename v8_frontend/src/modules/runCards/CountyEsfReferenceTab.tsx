@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ExternalLink, FileText, Search } from 'lucide-react';
 import {
   COUNTY_CEMP_PROFILES,
+  WA_EMD_LIBRARY_FOLDERS,
   filterCountyEsfs,
   type CountyId,
 } from './countyEsfModel';
@@ -112,6 +113,39 @@ export const CountyEsfReferenceTab: React.FC = () => {
           className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#13233E] text-sm"
         />
       </div>
+
+      {/* WA State EMD 12-Subfolder Library Summary */}
+      {selectedCountyId === 'wa-emd' && (
+        <div className="p-4 rounded-xl bg-white dark:bg-[#101F38] border border-slate-200 dark:border-slate-700 space-y-2.5 text-xs">
+          <h3 className="font-bold uppercase tracking-wider">
+            WA State EMD Drive Library (12 Subfolders)
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+            {WA_EMD_LIBRARY_FOLDERS.map((item) => (
+              <div
+                key={item.folder}
+                className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#0B1628] border border-slate-200 dark:border-slate-700"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold">{item.folder}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${
+                      item.status === 'READY'
+                        ? 'bg-emerald-100 text-emerald-950 border-emerald-500'
+                        : 'bg-slate-200 text-slate-900 border-slate-400'
+                    }`}
+                  >
+                    {item.status}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">
+                  {item.highlights}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* ESF Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">

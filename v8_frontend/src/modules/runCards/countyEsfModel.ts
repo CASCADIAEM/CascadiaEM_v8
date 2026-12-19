@@ -1,4 +1,4 @@
-export type CountyId = 'snohomish' | 'king' | 'pierce' | 'skagit';
+export type CountyId = 'snohomish' | 'king' | 'pierce' | 'skagit' | 'wa-emd';
 
 export interface CountyEsfEntry {
   number: string;
@@ -109,6 +109,73 @@ export const COUNTY_CEMP_PROFILES: CountyCempProfile[] = [
       sourceFile: 'cemp2022.pdf',
     })),
   },
+  {
+    id: 'wa-emd',
+    name: 'Washington State',
+    agencyLabel: 'WA State EMD',
+    basePlanDoc: '2024-CEMP-Base-Plan-Update.pdf (4.7 MB) · Response-Plan_FINAL-(20260413).pdf (2.6 MB)',
+    loadStatus: 'LOADED',
+    notes:
+      'State library verified across 12 Drive subfolders (CEMP, Response Plan, ESF 1–2, Catastrophic, Core Capabilities, Contacts, Executive Playbook, SEHMP, Restoration, Strategic Plan, Templates). Individual staff phone rosters stay sovereign-isolated outside Git.',
+    esfs: STANDARD_ESF_TITLES.map((item) => {
+      const esfNum = item.num.replace('ESF ', '');
+      if (esfNum === '1') {
+        return {
+          number: item.num,
+          title: item.title,
+          scope: item.scope,
+          status: 'AVAILABLE' as const,
+          sourceFile: 'ESF-1-Transportation-2024-(1).pdf + ESF-1-Template.docx',
+        };
+      }
+      if (esfNum === '2') {
+        return {
+          number: item.num,
+          title: item.title,
+          scope: item.scope,
+          status: 'AVAILABLE' as const,
+          sourceFile: 'ESF-2-Communications-2021.pdf + ESF-2-Template.docx',
+        };
+      }
+      if (esfNum === '14') {
+        return {
+          number: item.num,
+          title: item.title,
+          scope: item.scope,
+          status: 'NOT_INCLUDED' as const,
+          sourceFile: 'longtermrecoveryguide-final2012.pdf',
+        };
+      }
+      return {
+        number: item.num,
+        title: item.title,
+        scope: item.scope,
+        status: 'AVAILABLE' as const,
+        sourceFile: `Templates/ESF-${esfNum}-Template.docx`,
+      };
+    }),
+  },
+];
+
+export interface StateLibraryFolder {
+  folder: string;
+  status: 'READY' | 'EMPTY';
+  highlights: string;
+}
+
+export const WA_EMD_LIBRARY_FOLDERS: StateLibraryFolder[] = [
+  { folder: 'CEMP', status: 'READY', highlights: '2024-CEMP-Base-Plan-Update.pdf (4.7 MB)' },
+  { folder: 'Response Plan', status: 'READY', highlights: 'Response-Plan_FINAL-(20260413).pdf (2.6 MB)' },
+  { folder: 'ESF', status: 'READY', highlights: 'ESF-1 Transportation (2024), ESF-2 Communications (2021)' },
+  { folder: 'Catastrophic', status: 'READY', highlights: 'CIA-Plan.pdf, Catastrophic Incident Planning Framework + 7 PDFs' },
+  { folder: 'Core Capabilities', status: 'READY', highlights: 'Core-Capability-Development-Sheets.pdf & User Guide' },
+  { folder: 'Contacts', status: 'READY', highlights: '11-01-2026 Org Chart & Statewide Contact List (sovereign-isolated)' },
+  { folder: 'Executive Playbook', status: 'READY', highlights: '3 files (2 PDFs + 4.3 MB DOCX)' },
+  { folder: 'Hazard Mitigation Plan', status: 'READY', highlights: '2023_WA_SEHMP_20251028.pdf (12.7 MB)' },
+  { folder: 'Restoration', status: 'READY', highlights: 'longtermrecoveryguide-final2012.pdf & 6234fb0ad067a.pdf' },
+  { folder: 'Strategic Plan', status: 'READY', highlights: 'EMD33 Strategic Plan.pdf (3.8 MB)' },
+  { folder: 'Templates', status: 'READY', highlights: 'Local CEMP Template & Guide + ESF 1–13/15 DOCX templates' },
+  { folder: 'Coordination Plan', status: 'EMPTY', highlights: 'Pending upload (.DS_Store only)' },
 ];
 
 export function filterCountyEsfs(
