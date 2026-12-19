@@ -84,15 +84,21 @@ export const COUNTY_CEMP_PROFILES: CountyCempProfile[] = [
     id: 'pierce',
     name: 'Pierce County',
     agencyLabel: 'Pierce County DEM',
-    basePlanDoc: 'Pending upload to Google Drive',
-    loadStatus: 'PENDING_UPLOAD',
-    notes: 'Upload Pierce County DEM CEMP Base Plan and ESF Annexes to Drive to populate source references.',
-    esfs: STANDARD_ESF_TITLES.map((item) => ({
-      number: item.num,
-      title: item.title,
-      scope: item.scope,
-      status: 'PENDING_UPLOAD' as const,
-    })),
+    basePlanDoc: '2020 Pierce County CEMP Basic Plan Update + Appendices I & II',
+    loadStatus: 'LOADED',
+    notes:
+      'Complete 15/15 ESF set verified in Drive (ESF 1–15 + 2020 LEP Comm Plan), plus IS-Annexes (incl. Mount Rainier Volcanic Incident Plan, 3.3 MB) and SA1–SA9 (incl. Emergency Debris & EOC Plan).',
+    esfs: STANDARD_ESF_TITLES.map((item) => {
+      const esfNum = item.num.replace('ESF ', '');
+      const yearPrefix = esfNum === '10' ? '2018' : '2020';
+      return {
+        number: item.num,
+        title: item.title,
+        scope: item.scope,
+        status: 'AVAILABLE' as const,
+        sourceFile: `${yearPrefix} Pierce County ESF${esfNum}.pdf`,
+      };
+    }),
   },
   {
     id: 'skagit',

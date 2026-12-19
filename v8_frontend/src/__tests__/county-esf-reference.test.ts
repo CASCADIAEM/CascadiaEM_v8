@@ -17,10 +17,12 @@ describe('Regional County ESF Reference', () => {
     expect(king?.esfs.filter((e) => e.status === 'AVAILABLE')).toHaveLength(15);
   });
 
-  it('marks Skagit County OEM as loaded and Pierce County DEM pending upload', () => {
+  it('marks both Skagit County OEM and Pierce County DEM (15/15 ESFs) as loaded', () => {
     const pierce = COUNTY_CEMP_PROFILES.find((c) => c.id === 'pierce');
     const skagit = COUNTY_CEMP_PROFILES.find((c) => c.id === 'skagit');
-    expect(pierce?.loadStatus).toBe('PENDING_UPLOAD');
+    expect(pierce?.loadStatus).toBe('LOADED');
+    expect(pierce?.esfs.filter((e) => e.status === 'AVAILABLE')).toHaveLength(15);
+    expect(pierce?.agencyLabel).toBe('Pierce County DEM');
     expect(skagit?.loadStatus).toBe('LOADED');
     expect(skagit?.agencyLabel).toBe('Skagit County OEM');
   });
