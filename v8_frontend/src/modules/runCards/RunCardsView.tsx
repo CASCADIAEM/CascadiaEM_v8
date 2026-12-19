@@ -5,6 +5,7 @@ import {
   Circle,
   Clock,
   FileText,
+  Layers,
   MapPin,
   RotateCcw,
   Shield,
@@ -13,6 +14,7 @@ import {
 import { useExerciseMode } from '../../context/ExerciseModeContext';
 import { LifelineBadge } from './LifelineBadge';
 import { EdmondsReadinessTab } from './EdmondsReadinessTab';
+import { CountyEsfReferenceTab } from './CountyEsfReferenceTab';
 import {
   LIFELINE_ORDER,
   nextLifelineStatus,
@@ -33,7 +35,7 @@ import {
   type RunCardsState,
 } from './runCardsStore';
 
-type ActiveTab = 'runcard' | 'positions' | 'timeline' | 'edmonds';
+type ActiveTab = 'runcard' | 'positions' | 'timeline' | 'edmonds' | 'counties';
 
 const CIR_BADGE_STYLES: Record<CirStatus, string> = {
   VERIFIED: 'bg-emerald-100 text-emerald-950 border-emerald-500',
@@ -162,6 +164,7 @@ export const RunCardsView: React.FC = () => {
           { id: 'positions' as const, label: 'Position Guides', icon: Users },
           { id: 'timeline' as const, label: 'First-2-Hour Timeline', icon: Clock },
           { id: 'edmonds' as const, label: 'Edmonds Readiness', icon: MapPin },
+          { id: 'counties' as const, label: 'County ESFs', icon: Layers },
         ].map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -468,6 +471,9 @@ export const RunCardsView: React.FC = () => {
       {activeTab === 'edmonds' && (
         <EdmondsReadinessTab isExerciseMode={isExerciseMode} />
       )}
+
+      {/* TAB 5: REGIONAL COUNTY ESF REFERENCE */}
+      {activeTab === 'counties' && <CountyEsfReferenceTab />}
     </section>
   );
 };
