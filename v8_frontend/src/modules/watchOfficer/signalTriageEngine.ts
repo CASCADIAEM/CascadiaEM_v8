@@ -943,9 +943,9 @@ export function evaluateSignalTriage(
     }
     flags.push({
       code: 'OFFICIAL_AUTHORITATIVE_SOURCE',
-      label: signal.officialSourceBadge || 'AUTHORITATIVE OFFICIAL SOURCE',
+      label: 'OFFICIAL COMMUNICATION',
       detail:
-        'Verified official source (NWS Seattle or Everbridge WA EMD / KCOEM). Elevated in watch queue for rapid Spot/Incident Report inclusion.',
+        'Official emergency management communication. Elevated in watch queue for rapid Spot/Incident Report inclusion.',
       tone: 'info',
     });
   }

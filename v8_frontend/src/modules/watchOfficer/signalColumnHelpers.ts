@@ -291,6 +291,16 @@ export function resolveIncomingSenderGroup(sig: HazardSignal): string {
   if (/wa_emd|wa\s*emd|wa\s*seoc|\bseoc\b|washington\s+emergency\s+management/.test(combined)) {
     return 'WA SEOC / EMD';
   }
+  if (
+    /\bfema\b|national\s+watch\s+center|daily\s+operations\s+briefing/.test(
+      `${combined} ${(sig.title || '').toLowerCase()}`
+    )
+  ) {
+    return 'FEMA (Briefings & Bulletins)';
+  }
+  if (/auburn/.test(`${combined} ${(sig.title || '').toLowerCase()}`)) {
+    return 'Auburn EOC';
+  }
   if (/nws|noaa|national\s+weather/.test(combined)) {
     return 'NWS Seattle / NOAA';
   }
@@ -323,16 +333,63 @@ export function resolveIncomingSenderGroup(sig: HazardSignal): string {
   return fallback || 'Other Senders';
 }
 
+export type SenderGroupCategory =
+  | 'HAZARD_ALERTS'
+  | 'FEDERAL_REPORTS'
+  | 'JURISDICTIONS'
+  | 'OTHER';
+
+export const SENDER_GROUP_CATEGORY_META: Array<{
+  key: SenderGroupCategory;
+  label: string;
+}> = [
+  { key: 'HAZARD_ALERTS', label: 'Hazard Feeds & Alerts' },
+  { key: 'FEDERAL_REPORTS', label: 'Federal Reports & Cyber' },
+  { key: 'JURISDICTIONS', label: 'Local & State Jurisdictions' },
+  { key: 'OTHER', label: 'Other Senders' },
+];
+
+export function resolveIncomingSenderCategory(groupLabel: string): SenderGroupCategory {
+  if (
+    groupLabel === 'NWS Seattle / NOAA' ||
+    groupLabel === 'USGS / Tsunami' ||
+    groupLabel === 'PDC DisasterAWARE' ||
+    groupLabel === 'EPA / Air Quality'
+  ) {
+    return 'HAZARD_ALERTS';
+  }
+  if (
+    groupLabel === 'FEMA (Briefings & Bulletins)' ||
+    groupLabel === 'CISA / Cyber'
+  ) {
+    return 'FEDERAL_REPORTS';
+  }
+  if (
+    groupLabel === 'King County OEM (KCOEM)' ||
+    groupLabel === 'WA SEOC / EMD' ||
+    groupLabel === 'Snohomish County DEM' ||
+    groupLabel === 'Pierce County DEM' ||
+    groupLabel === 'Auburn EOC'
+  ) {
+    return 'JURISDICTIONS';
+  }
+  return 'OTHER';
+}
+
 export function collectIncomingSenderOptions(
   items: EvaluatedSignal[]
-): Array<{ label: string; count: number }> {
+): Array<{ label: string; count: number; category: SenderGroupCategory }> {
   const counts = new Map<string, number>();
   for (const item of items) {
     const label = resolveIncomingSenderGroup(item.signal);
     counts.set(label, (counts.get(label) || 0) + 1);
   }
   return Array.from(counts.entries())
-    .map(([label, count]) => ({ label, count }))
+    .map(([label, count]) => ({
+      label,
+      count,
+      category: resolveIncomingSenderCategory(label),
+    }))
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 

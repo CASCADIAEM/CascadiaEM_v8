@@ -144,7 +144,9 @@ async function fetchFromGmailRestApi(
         sender,
         body: bodyText.slice(0, 2000),
         receivedAt,
-        messageUrl: `https://mail.google.com/mail/u/0/#all/${encodeURIComponent(msg.id)}`,
+        messageUrl: matchedMailboxes[0]
+          ? `https://mail.google.com/mail/?authuser=${encodeURIComponent(matchedMailboxes[0])}#all/${encodeURIComponent(msg.id)}`
+          : `https://mail.google.com/mail/u/0/#all/${encodeURIComponent(msg.id)}`,
       } satisfies BridgeStoredMessage;
     })
   );

@@ -533,9 +533,10 @@ describe('Layout Deduplication: Signals Feed & Sidebar Master Settings', () => {
     expect(countMatches(html, /cem-signal-card--gmail-source/g)).toBe(2);
     expect(html).toContain('Source: Gmail inbox feed');
 
-    // Non-tsunami elevated Gmail card has ONLY severity in top-right (no OFFICIAL / PAGER GREEN / PNW pills)
-    // Tsunami card has severity + single key hazard tag (TSUNAMI) -> total 2 severity + 1 hazard = 3 top-right tags across 2 cards
-    expect(countMatches(html, /data-signal-tag="severity"/g)).toBe(2);
+    // Gmail cards express priority via the bold vertical left-edge EMAIL banner (no duplicate severity pill)
+    // Tsunami card retains single key hazard tag (TSUNAMI) in top-right
+    expect(countMatches(html, /data-signal-source-banner="EMAIL"/g)).toBe(2);
+    expect(countMatches(html, /data-signal-tag="severity"/g)).toBe(0);
     expect(countMatches(html, /data-signal-tag="hazard"/g)).toBe(1);
     expect(html).toContain('>TSUNAMI<');
 
@@ -701,7 +702,7 @@ describe('Layout Deduplication: Signals Feed & Sidebar Master Settings', () => {
       severity: 'ADVISORY',
       title: 'Substation Feeder Monitoring',
       summary: 'Utility partner monitoring feeder load.',
-      timestamp: '2026-12-11T20:10:00.000Z',
+      timestamp: new Date().toISOString(),
       region: 'Snohomish County, WA',
       verified: false,
     };

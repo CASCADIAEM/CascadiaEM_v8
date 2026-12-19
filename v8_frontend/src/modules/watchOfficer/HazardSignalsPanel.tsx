@@ -25,6 +25,8 @@ import {
   CloudRain,
   Building2,
   Flame,
+  Trash2,
+  LayoutDashboard,
 } from 'lucide-react';
 import { HelpTip } from '../../components/ui/HelpTip';
 import type { HazardSignal, HazardSource } from './types';
@@ -69,6 +71,7 @@ import {
   matchesFeedAreaFilter,
   resolveFeedTopBanner,
   resolveIncomingSenderGroup,
+  SENDER_GROUP_CATEGORY_META,
   sortColumnSignals,
   sortIncomingAlertSignals,
   type IncomingEmailSortMode,
@@ -80,6 +83,8 @@ import {
   saveLiveWeatherAlertSignals,
   savePersistedWatchSignals,
 } from './gmailSignalsStore';
+import { buildSignalGuidance } from './signalGuidance';
+import { WatchOfficerDashboardModal } from './WatchOfficerDashboardModal';
 import {
   describeSignalMapFlyTo,
   requestSignalMapFlyTo,
@@ -373,6 +378,11 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
   const [incomingSenderFilter, setIncomingSenderFilter] = useState<string>('ALL');
   const [incomingSort, setIncomingSort] = useState<IncomingEmailSortMode>('NEWEST');
   const [showIncomingSection, setShowIncomingSection] = useState(true);
+  const [collapsedAgeBuckets, setCollapsedAgeBuckets] = useState<Record<string, boolean>>({
+    LAST_48H: true,
+    OLDER: true,
+  });
+  const [showSnapshotDashboard, setShowSnapshotDashboard] = useState(false);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -458,6 +468,16 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
       );
       return { ...prev, [sig.id]: nextAck };
     });
+  };
+
+  const handleDismissSignal = (sig: HazardSignal) => {
+    setSignals((prev) => {
+      const next = prev.filter((item) => item.id !== sig.id);
+      savePersistedWatchSignals(next);
+      return next;
+    });
+    setOpenActionMenuId((prev) => (prev === sig.id ? null : prev));
+    setActionMsg(`Dismissed "${sig.title}" from the active signals queue.`);
   };
 
   const addedIdSet = useMemo(() => new Set(addedReportSignalIds), [addedReportSignalIds]);
@@ -999,6 +1019,7 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
       (!feedBanner &&
         !category.isSeocAwc &&
         !hasTsunamiMessage &&
+        category.key === 'WATCH_NOTICE' &&
         (tier === 'NEUTRAL' || tier === 'YELLOW'));
     const cardSurfaceClass = isMutedGraySurface
       ? 'cem-signal-card--muted-gray'
@@ -1019,7 +1040,8 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
     const mapTarget = resolveSignalMapTarget(sig);
     const flyToCopy = describeSignalMapFlyTo(mapTarget);
     const detailsId = `signal-details-${sig.id}`;
-    const hasAdditionalInfo = Boolean(sig.summary) || flags.length > 0;
+    const hasAdditionalInfo = isGmailSource || Boolean(sig.summary) || flags.length > 0;
+    const guidance = isExpanded ? buildSignalGuidance(item) : null;
     const hasCriticalFlag = flags.some((f) => f.tone === 'red' || f.tone === 'orange');
     const severityBadge = severityBadgeClasses(tier, isSecondaryAdvisory);
     const tsunamiLink = sig.tsunamiUrl || (hasTsunamiMessage ? 'https://www.tsunami.gov/' : null);
@@ -1115,15 +1137,66 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
         title={isGmailSource ? gmailSourceTooltip : undefined}
         className={`cem-signal-card ${cardSurfaceClass} ${
           feedBanner ? 'cem-signal-card--has-top-banner' : ''
-        } ${gmailEdgeClass} ${pulseClass}`}
+        } ${gmailEdgeClass} ${isGmailSource ? '!border-l-0 !border-r overflow-hidden' : ''} ${
+          keyHazardTag?.kind === 'UNVERIFIED' ? '!border-r-0 overflow-hidden' : ''
+        } ${pulseClass}`}
       >
+        <div
+          className={
+            isGmailSource || keyHazardTag?.kind === 'UNVERIFIED'
+              ? 'flex items-stretch min-w-0'
+              : 'min-w-0'
+          }
+        >
+          {isGmailSource && (() => {
+            const emailBannerTone =
+              tier === 'RED' || category.isSeocAwc || hasTsunamiMessage
+                ? 'bg-red-700 border-r border-red-400/70 text-white'
+                : tier === 'ORANGE'
+                  ? 'bg-amber-600 border-r border-amber-300/70 text-white'
+                  : tier === 'YELLOW'
+                    ? 'bg-yellow-400 border-r border-yellow-200/80 text-slate-950'
+                    : 'bg-sky-600 border-r border-sky-400/60 text-white';
+            return (
+              <div
+                data-signal-source-banner="EMAIL"
+                data-signal-priority={tier}
+                title={`${gmailSourceTooltip} · Priority: ${severityBadge.label}`}
+                aria-label={`Email signal — ${severityBadge.label} priority`}
+                className={`w-[22px] shrink-0 ${emailBannerTone} flex flex-col items-center justify-center gap-1 py-1.5 select-none`}
+              >
+                <Mail size={12} className="shrink-0 -rotate-90" aria-hidden="true" />
+                <span
+                  className="text-[10.5px] font-black uppercase tracking-[0.14em] leading-none"
+                  style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
+                >
+                  EMAIL
+                </span>
+              </div>
+            );
+          })()}
+          <div className="flex-1 min-w-0">
         {feedBanner && (
           <div
             data-signal-top-banner={feedBanner.kind}
             className={`cem-signal-top-banner ${feedBanner.bannerClass}`}
           >
             <span>{feedBanner.label}</span>
-            <span className="text-[10px] font-bold opacity-90">{category.label}</span>
+            <span className="inline-flex items-center gap-2 text-[10px] font-bold opacity-95 whitespace-nowrap">
+              <span>{category.label}</span>
+              <span aria-hidden="true" className="opacity-60">·</span>
+              <time
+                dateTime={sig.timestamp}
+                title={`Issued at ${new Date(sig.timestamp).toLocaleString()}`}
+              >
+                {new Date(sig.timestamp).toLocaleString(undefined, {
+                  month: 'numeric',
+                  day: 'numeric',
+                  hour: 'numeric',
+                  minute: '2-digit',
+                })}
+              </time>
+            </span>
           </div>
         )}
 
@@ -1141,14 +1214,6 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
               </span>
             )}
 
-            {isGmailSource && !hasRenderedSource && (
-              <span
-                className="text-[10px] font-semibold text-slate-400"
-                title={gmailSourceTooltip}
-              >
-                Gmail inbox feed
-              </span>
-            )}
           </div>
 
           <div
@@ -1156,6 +1221,21 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
             className="flex flex-wrap items-center gap-1.5 shrink-0"
           >
             {!feedBanner && (
+              <time
+                dateTime={sig.timestamp}
+                className="text-[11px] font-semibold text-slate-300 whitespace-nowrap shrink-0"
+                title={`Reported at ${new Date(sig.timestamp).toLocaleString()}`}
+              >
+                {new Date(sig.timestamp).toLocaleString(undefined, {
+                  month: 'numeric',
+                  day: 'numeric',
+                  hour: 'numeric',
+                  minute: '2-digit',
+                })}
+              </time>
+            )}
+
+            {!feedBanner && !isGmailSource && (
               <span
                 data-signal-tag="severity"
                 title={severityBadge.title}
@@ -1165,7 +1245,7 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
               </span>
             )}
 
-            {keyHazardTag && (
+            {keyHazardTag && keyHazardTag.kind !== 'UNVERIFIED' && (
               <span
                 data-signal-tag="hazard"
                 title={keyHazardTag.title}
@@ -1190,7 +1270,13 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
             {isElevatedPriority && (
               <span className="mt-0.5 shrink-0">{renderTierIcon(tier)}</span>
             )}
-            <h3 className="text-sm font-black uppercase tracking-wide text-[#f8fafc] leading-snug break-words min-w-0">
+            <h3
+              className={`text-sm font-black uppercase tracking-wide text-[#f8fafc] leading-snug break-words min-w-0 ${
+                hasAdditionalInfo ? 'cursor-pointer hover:text-[#FBBF24] transition-colors' : ''
+              }`}
+              onClick={hasAdditionalInfo ? () => toggleExpanded(sig.id) : undefined}
+              title={hasAdditionalInfo ? (isExpanded ? 'Hide summary & guidance' : 'Click to expand summary & recommended action') : undefined}
+            >
               {displayHazardHeading}
             </h3>
           </div>
@@ -1227,27 +1313,17 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
               </span>
             )}
 
-            <span aria-hidden="true" className="text-slate-500 shrink-0">·</span>
-            <time
-              dateTime={sig.timestamp}
-              className="text-slate-300 shrink-0"
-              title={`Reported at ${new Date(sig.timestamp).toLocaleString()}`}
-            >
-              {new Date(sig.timestamp).toLocaleString(undefined, {
-                month: 'numeric',
-                day: 'numeric',
-                hour: 'numeric',
-                minute: '2-digit',
-              })}
-            </time>
-
-            <span aria-hidden="true" className="text-slate-500 shrink-0">·</span>
-            <span
-              className="text-slate-200 font-semibold shrink-0"
-              title={`Distance from Watch Reference (${watchRefLocation.label})`}
-            >
-              {formatDistanceMiles(sig, watchRefLocation)}
-            </span>
+            {(category.key === 'SEISMIC' || category.key === 'WILDFIRE' || hasTsunamiMessage) && (
+              <>
+                <span aria-hidden="true" className="text-slate-500 shrink-0">·</span>
+                <span
+                  className="text-slate-200 font-semibold shrink-0"
+                  title={`Distance from Watch Reference (${watchRefLocation.label})`}
+                >
+                  {formatDistanceMiles(sig, watchRefLocation)}
+                </span>
+              </>
+            )}
 
             {sig.isAuthoritativeOfficial && (
               <>
@@ -1567,6 +1643,17 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
                 </button>
               )}
 
+              <button
+                type="button"
+                data-action="dismiss-signal"
+                onClick={() => handleDismissSignal(sig)}
+                aria-label={`Dismiss ${sig.title} from signals queue`}
+                title="Dismiss and remove this signal from your queue"
+                className="cem-signal-action-btn text-slate-400 hover:text-red-300"
+              >
+                <Trash2 size={16} aria-hidden="true" />
+              </button>
+
               <div className="relative" data-signal-action-menu>
                 <button
                   type="button"
@@ -1634,14 +1721,127 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
         </div>
 
         {isExpanded && hasAdditionalInfo && (
-          <div id={detailsId} className="pt-1.5 border-t border-white/10 space-y-1.5">
-            {sig.summary && (
+          <div id={detailsId} className="pt-2 border-t border-white/10 space-y-2">
+            {guidance && (
+              <div className="space-y-2.5">
+                <div className="rounded-lg bg-[#0d182e]/95 border border-sky-500/45 overflow-hidden">
+                  <div className="flex items-center justify-between gap-2 px-3 py-1 bg-sky-700/90 text-white">
+                    <span className="text-[11px] font-black uppercase tracking-wider">
+                      SUMMARY
+                    </span>
+                    <span className="text-[10px] font-black uppercase tracking-wider text-sky-100">
+                      {guidance.sourceType}
+                    </span>
+                  </div>
+                  <div className="p-3 space-y-1.5">
+                    <p className="text-xs text-slate-100 leading-relaxed m-0">
+                      {guidance.whatThisIs}
+                    </p>
+                    <p className="text-[11px] text-slate-300 leading-relaxed m-0 pt-0.5">
+                      {guidance.whyThisPriority}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-lg bg-[#161c2e]/95 border border-[#E0A905]/60 overflow-hidden">
+                  <div className="px-3 py-1 bg-[#E0A905] text-slate-950 text-[11px] font-black uppercase tracking-wider">
+                    RECOMMENDED ACTION
+                  </div>
+                  <div className="p-3">
+                    <p className="text-xs text-[#FDE68A] leading-relaxed m-0">
+                      {guidance.recommendedAction}
+                    </p>
+                  </div>
+                </div>
+
+                {(guidance.contact.pointOfContact ||
+                  guidance.contact.phone ||
+                  guidance.contact.email ||
+                  guidance.contact.links.length > 0 ||
+                  (isGmailSource && sig.messageUrl)) && (
+                  <div className="rounded-lg bg-[#0b1324]/95 border border-slate-600/60 overflow-hidden">
+                    <div className="flex items-center justify-between gap-2 px-3 py-1 bg-slate-700/90 text-slate-100">
+                      <span className="text-[11px] font-black uppercase tracking-wider">
+                        SOURCE CONTACT &amp; LINKS
+                      </span>
+                      {isGmailSource && sig.messageUrl && (
+                        <a
+                          href={sig.messageUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-sky-200 hover:text-[#FBBF24] transition-colors"
+                          title="Open the original full email in Gmail"
+                        >
+                          <Mail size={11} className="shrink-0" aria-hidden="true" />
+                          <span>Open in Gmail</span>
+                        </a>
+                      )}
+                    </div>
+                    <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-200 min-w-0">
+                        {guidance.contact.pointOfContact && (
+                          <span>
+                            <strong className="text-slate-400 font-bold">POC:</strong>{' '}
+                            {guidance.contact.pointOfContact}
+                          </span>
+                        )}
+                        {guidance.contact.phone && (
+                          <a
+                            href={`tel:${guidance.contact.phone.replace(/[^\d+]/g, '')}`}
+                            className="text-sky-300 hover:text-[#FBBF24] underline underline-offset-2 font-semibold"
+                          >
+                            {guidance.contact.phone}
+                          </a>
+                        )}
+                        {guidance.contact.email && (
+                          <a
+                            href={`mailto:${guidance.contact.email}`}
+                            className="text-sky-300 hover:text-[#FBBF24] underline underline-offset-2 font-semibold"
+                          >
+                            {guidance.contact.email}
+                          </a>
+                        )}
+                      </div>
+                      {guidance.contact.links.length > 0 && (
+                        <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                          {guidance.contact.links.map((url) => {
+                            let label = url;
+                            try {
+                              label = new URL(url).hostname.replace(/^www\./, '');
+                            } catch {
+                              // Keep raw URL as label
+                            }
+                            return (
+                              <a
+                                key={url}
+                                href={url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={`Open ${label}`}
+                                title={`Open source link: ${label} (${url})`}
+                                className="inline-flex items-center justify-center w-6 h-6 rounded bg-sky-500/15 border border-sky-400/40 text-sky-200 hover:text-[#FBBF24] hover:border-[#FBBF24]/50 transition-colors"
+                              >
+                                <ExternalLink size={12} className="shrink-0" aria-hidden="true" />
+                              </a>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {sig.summary && !guidance && (
               <p className="text-xs text-slate-100 leading-relaxed">{sig.summary}</p>
             )}
 
-            {flags.length > 0 && (
+            {flags.filter((f) => f.code !== 'OFFICIAL_AUTHORITATIVE_SOURCE').length > 0 && (
               <div className="space-y-1.5">
-                {flags.map((flag) => (
+                {flags
+                  .filter((f) => f.code !== 'OFFICIAL_AUTHORITATIVE_SOURCE')
+                  .map((flag) => (
                   <div
                     key={flag.code}
                     className={`px-2.5 py-1.5 rounded-md border text-xs leading-snug ${
@@ -1661,6 +1861,24 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
             )}
           </div>
         )}
+        </div>
+          </div>
+          {keyHazardTag?.kind === 'UNVERIFIED' && (
+            <div
+              data-signal-source-banner="UNVERIFIED"
+              title={keyHazardTag.title}
+              aria-label="Unverified signal"
+              className="w-[18px] shrink-0 bg-amber-600/90 border-l border-amber-300/70 text-slate-950 flex flex-col items-center justify-center gap-1 py-1.5 select-none"
+            >
+              <AlertTriangle size={10} className="shrink-0 rotate-90" aria-hidden="true" />
+              <span
+                className="text-[8.5px] font-black uppercase tracking-[0.1em] leading-none"
+                style={{ writingMode: 'vertical-rl' }}
+              >
+                UNVERIFIED
+              </span>
+            </div>
+          )}
         </div>
       </li>
     );
@@ -1729,14 +1947,20 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
                   e.target.value as 'NONE' | 'GMAIL' | 'SOCIAL' | 'CHAT' | 'CALENDAR' | 'MANUAL'
                 )
               }
-              className="eoc-input adaptive-control text-sm font-bold"
+              className="eoc-input py-1 px-2 text-xs font-bold w-auto"
             >
               <option value="NONE">Choose intake channel...</option>
-              <option value="GMAIL">Gmail Alert (PDC / WA EMD / AlertSense / USGS ENS)</option>
-              <option value="SOCIAL">Social / Facebook Quake or Hazard Lead (Unverified)</option>
-              <option value="CHAT">Google Chat Watch Space</option>
-              <option value="CALENDAR">Google Calendar / Meet Briefing</option>
-              <option value="MANUAL">Manual Watch Signal</option>
+              <optgroup label="── Official Alerts &amp; Briefings ──">
+                <option value="GMAIL">Gmail Alert (FEMA / NWS / PDC / WA EMD / USGS)</option>
+                <option value="CALENDAR">Google Calendar / Meet Briefing</option>
+              </optgroup>
+              <optgroup label="── Field &amp; Team Comms ──">
+                <option value="CHAT">Google Chat Watch Space</option>
+                <option value="MANUAL">Manual Watch Signal</option>
+              </optgroup>
+              <optgroup label="── Unverified Public Leads ──">
+                <option value="SOCIAL">Social / Facebook Quake or Hazard Lead (Unverified)</option>
+              </optgroup>
             </select>
           </div>
         </div>
@@ -1744,7 +1968,7 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
         {/* 4 Dashboard KPI Tiles */}
         <div
           aria-label="Watch Signals Dashboard Summary"
-          className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 flex-1 min-w-0"
+          className="grid grid-cols-2 sm:grid-cols-4 gap-2 flex-1 min-w-0 xl:max-w-[34rem] xl:ml-auto"
         >
           <button
             type="button"
@@ -1830,7 +2054,7 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
               text="PNW Priority Zone covers Washington State plus a 75-mile buffer along WA's OR, ID, and BC borders. PNW brackets: M2.0–3.5 Advisory (Yellow), M3.6–3.9 Elevated (Amber), >= M4.0 Warning (Red). Tsunami messages and PAGER Orange/Red elevate to Warning."
             />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5">
             {filter !== 'ALL' && (
               <button
                 type="button"
@@ -1842,12 +2066,22 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
             )}
             <button
               type="button"
+              onClick={() => setShowSnapshotDashboard(true)}
+              aria-label="Open Watch Officer Snapshot Dashboard"
+              title="Open Watch Officer Snapshot Dashboard"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-transparent hover:bg-slate-800/80 border-0 text-[#FBBF24] hover:text-[#FDE68A] cursor-pointer transition-colors shrink-0"
+            >
+              <LayoutDashboard size={18} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
               onClick={refreshFeeds}
               disabled={loading}
-              className="eoc-button adaptive-control text-sm shrink-0"
+              aria-label={loading ? 'Checking hazard feeds' : 'Refresh hazard feeds'}
+              title={loading ? 'Checking...' : 'Refresh Hazard Feeds'}
+              className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-transparent hover:bg-slate-800/80 border-0 text-slate-200 hover:text-[#FBBF24] cursor-pointer transition-colors shrink-0 disabled:opacity-60"
             >
-              <RefreshCw size={15} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
-              <span>{loading ? 'Checking...' : 'Refresh'}</span>
+              <RefreshCw size={17} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -2252,12 +2486,18 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
           )}
         </div>
       ) : (
-        <div className="space-y-4">
-          {/* 1. FULL-WIDTH INCOMING ALERTS & EMAILS (Distinct from Automated Public Feeds) */}
+        <div
+          className={
+            incomingAlertSignals.length > 0 && filter !== 'GMAIL_INTAKE'
+              ? 'grid grid-cols-1 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] gap-4 items-start'
+              : 'space-y-4'
+          }
+        >
+          {/* 1. LEFT SPLIT PANE: INCOMING ALERTS & EMAILS (Distinct from Automated Public Feeds) */}
           {incomingAlertSignals.length > 0 && (
             <section
               aria-labelledby="incoming-alerts-heading"
-              className="rounded-xl bg-[#0b0f19]/90 border border-sky-500/35 p-3 space-y-3"
+              className="rounded-xl bg-[#0b0f19]/90 border border-sky-500/40 p-3 space-y-3 min-w-0"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#243454]">
                 <button
@@ -2288,11 +2528,19 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
                     className="eoc-input py-1 px-2 text-xs font-bold w-auto"
                   >
                     <option value="ALL">All Senders ({incomingAlertSignals.length})</option>
-                    {incomingSenderOptions.map((opt) => (
-                      <option key={opt.label} value={opt.label}>
-                        {opt.label} ({opt.count})
-                      </option>
-                    ))}
+                    {SENDER_GROUP_CATEGORY_META.map((cat) => {
+                      const opts = incomingSenderOptions.filter((o) => o.category === cat.key);
+                      if (opts.length === 0) return null;
+                      return (
+                        <optgroup key={cat.key} label={`── ${cat.label} ──`}>
+                          {opts.map((opt) => (
+                            <option key={opt.label} value={opt.label}>
+                              {opt.label} ({opt.count})
+                            </option>
+                          ))}
+                        </optgroup>
+                      );
+                    })}
                   </select>
                   <select
                     aria-label="Sort incoming alerts and emails"
@@ -2314,32 +2562,67 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
                       No incoming emails match the selected sender filter.
                     </p>
                   ) : (
-                    incomingAgeBuckets.map((bucket) => (
-                      <div key={bucket.id} className="space-y-2">
-                        <div
-                          role="separator"
-                          aria-label={`${bucket.label} (${bucket.items.length})`}
-                          className="flex items-center gap-2.5 pt-0.5"
-                        >
-                          <span className="text-[11px] font-black uppercase tracking-wider text-[#FBBF24] whitespace-nowrap">
-                            {bucket.label} ({bucket.items.length})
-                          </span>
-                          <span className="h-px flex-1 bg-[#2c3e66]" aria-hidden="true" />
+                    incomingAgeBuckets.map((bucket) => {
+                      const isCollapsed = Boolean(collapsedAgeBuckets[bucket.id]);
+                      return (
+                        <div key={bucket.id} className="space-y-2">
+                          <button
+                            type="button"
+                            aria-expanded={!isCollapsed}
+                            aria-controls={`incoming-bucket-${bucket.id}`}
+                            onClick={() =>
+                              setCollapsedAgeBuckets((prev) => ({
+                                ...prev,
+                                [bucket.id]: !prev[bucket.id],
+                              }))
+                            }
+                            className="w-full flex items-center gap-2 pt-0.5 bg-transparent border-0 p-0 cursor-pointer group text-left"
+                          >
+                            <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-[#FBBF24] group-hover:text-[#FDE68A] whitespace-nowrap">
+                              {isCollapsed ? (
+                                <ChevronDown size={13} aria-hidden="true" />
+                              ) : (
+                                <ChevronUp size={13} aria-hidden="true" />
+                              )}
+                              <span>
+                                {bucket.label} ({bucket.items.length})
+                              </span>
+                            </span>
+                            <span
+                              className="h-px flex-1 bg-[#2c3e66] group-hover:bg-[#FBBF24]/50 transition-colors"
+                              aria-hidden="true"
+                            />
+                            <span className="text-[10px] font-semibold text-slate-400 group-hover:text-slate-200 whitespace-nowrap">
+                              {isCollapsed ? 'Show' : 'Hide'}
+                            </span>
+                          </button>
+                          {!isCollapsed && (
+                            <ul
+                              id={`incoming-bucket-${bucket.id}`}
+                              className="space-y-2"
+                              role="list"
+                            >
+                              {bucket.items.map(renderSignalCard)}
+                            </ul>
+                          )}
                         </div>
-                        <ul className="space-y-2" role="list">
-                          {bucket.items.map(renderSignalCard)}
-                        </ul>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               )}
             </section>
           )}
 
-          {/* 2. TWO-COLUMN PUBLIC FEEDS: EARTHQUAKES (LEFT) & WEATHER ALERTS (RIGHT) */}
+          {/* 2. RIGHT SPLIT PANE: AUTOMATED PUBLIC FEEDS (EARTHQUAKES & WEATHER ALERTS) */}
           {filter !== 'GMAIL_INTAKE' && (
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+            <div
+              className={
+                incomingAlertSignals.length > 0
+                  ? 'grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-1 gap-4 items-start min-w-0'
+                  : 'grid grid-cols-1 xl:grid-cols-2 gap-4 items-start min-w-0'
+              }
+            >
               {/* LEFT COLUMN: EARTHQUAKES & TSUNAMI */}
               <section
                 aria-labelledby="earthquakes-column-heading"
@@ -2391,9 +2674,55 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
                     {maxDistanceMiles > 0 ? ` within ${maxDistanceMiles} mi` : ''}.
                   </p>
                 ) : (
-                  <ul className="space-y-2" role="list">
-                    {visibleEarthquakeSignals.map(renderSignalCard)}
-                  </ul>
+                  <div className="space-y-3">
+                    {groupIncomingSignalsByAge(visibleEarthquakeSignals).map((bucket) => {
+                      const stateKey = `quake:${bucket.id}`;
+                      const isCollapsed = Boolean(collapsedAgeBuckets[stateKey]);
+                      return (
+                        <div key={bucket.id} className="space-y-2">
+                          <button
+                            type="button"
+                            aria-expanded={!isCollapsed}
+                            aria-controls={`quake-bucket-${bucket.id}`}
+                            onClick={() =>
+                              setCollapsedAgeBuckets((prev) => ({
+                                ...prev,
+                                [stateKey]: !prev[stateKey],
+                              }))
+                            }
+                            className="w-full flex items-center gap-2 pt-0.5 bg-transparent border-0 p-0 cursor-pointer group text-left"
+                          >
+                            <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-[#FBBF24] group-hover:text-[#FDE68A] whitespace-nowrap">
+                              {isCollapsed ? (
+                                <ChevronDown size={13} aria-hidden="true" />
+                              ) : (
+                                <ChevronUp size={13} aria-hidden="true" />
+                              )}
+                              <span>
+                                {bucket.label} ({bucket.items.length})
+                              </span>
+                            </span>
+                            <span
+                              className="h-px flex-1 bg-[#2c3e66] group-hover:bg-[#FBBF24]/50 transition-colors"
+                              aria-hidden="true"
+                            />
+                            <span className="text-[10px] font-semibold text-slate-400 group-hover:text-slate-200 whitespace-nowrap">
+                              {isCollapsed ? 'Show' : 'Hide'}
+                            </span>
+                          </button>
+                          {!isCollapsed && (
+                            <ul
+                              id={`quake-bucket-${bucket.id}`}
+                              className="space-y-2"
+                              role="list"
+                            >
+                              {bucket.items.map(renderSignalCard)}
+                            </ul>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
 
                 {hiddenEarthquakeCount > 0 && quakeAreaFilter !== 'ALL' && (
@@ -2461,9 +2790,55 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
                     {maxDistanceMiles > 0 ? ` within ${maxDistanceMiles} mi` : ''}.
                   </p>
                 ) : (
-                  <ul className="space-y-2" role="list">
-                    {visibleWeatherSignals.map(renderSignalCard)}
-                  </ul>
+                  <div className="space-y-3">
+                    {groupIncomingSignalsByAge(visibleWeatherSignals).map((bucket) => {
+                      const stateKey = `weather:${bucket.id}`;
+                      const isCollapsed = Boolean(collapsedAgeBuckets[stateKey]);
+                      return (
+                        <div key={bucket.id} className="space-y-2">
+                          <button
+                            type="button"
+                            aria-expanded={!isCollapsed}
+                            aria-controls={`weather-bucket-${bucket.id}`}
+                            onClick={() =>
+                              setCollapsedAgeBuckets((prev) => ({
+                                ...prev,
+                                [stateKey]: !prev[stateKey],
+                              }))
+                            }
+                            className="w-full flex items-center gap-2 pt-0.5 bg-transparent border-0 p-0 cursor-pointer group text-left"
+                          >
+                            <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-sky-300 group-hover:text-sky-200 whitespace-nowrap">
+                              {isCollapsed ? (
+                                <ChevronDown size={13} aria-hidden="true" />
+                              ) : (
+                                <ChevronUp size={13} aria-hidden="true" />
+                              )}
+                              <span>
+                                {bucket.label} ({bucket.items.length})
+                              </span>
+                            </span>
+                            <span
+                              className="h-px flex-1 bg-[#2c3e66] group-hover:bg-sky-400/50 transition-colors"
+                              aria-hidden="true"
+                            />
+                            <span className="text-[10px] font-semibold text-slate-400 group-hover:text-slate-200 whitespace-nowrap">
+                              {isCollapsed ? 'Show' : 'Hide'}
+                            </span>
+                          </button>
+                          {!isCollapsed && (
+                            <ul
+                              id={`weather-bucket-${bucket.id}`}
+                              className="space-y-2"
+                              role="list"
+                            >
+                              {bucket.items.map(renderSignalCard)}
+                            </ul>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
 
                 {hiddenWeatherCount > 0 && weatherAreaFilter !== 'ALL' && (
@@ -2511,6 +2886,29 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
           )}
         </div>
       )}
+
+      <WatchOfficerDashboardModal
+        isOpen={showSnapshotDashboard}
+        onClose={() => setShowSnapshotDashboard(false)}
+        incomingSignals={incomingAlertSignals}
+        earthquakeSignals={allEarthquakeSignals}
+        weatherSignals={allWeatherSignals}
+        acknowledgedIds={acknowledgedSignalIds}
+        onJumpToEmails={(senderFilter = 'ALL') => {
+          setIncomingSenderFilter(senderFilter);
+          setShowIncomingSection(true);
+          jumpToSection('incoming-alerts-heading');
+        }}
+        onJumpToEarthquakes={(area) => {
+          setFilter('ALL');
+          if (area) setQuakeAreaFilter(area);
+          jumpToSection('earthquakes-column-heading');
+        }}
+        onJumpToWeather={() => {
+          setFilter('ALL');
+          jumpToSection('weather-column-heading');
+        }}
+      />
     </section>
   );
 };
