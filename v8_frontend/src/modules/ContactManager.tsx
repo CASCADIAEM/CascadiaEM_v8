@@ -25,6 +25,7 @@ import {
   CanvaFormRow,
   CanvaDropdownCustomizer
 } from '../components/DesignSandbox';
+import { mergeSeocContactsSeed } from './contacts/seocContactsSeed';
 
 // ==========================================
 // 1. NESTED MASTER CONTACT SCHEMA INTERFACES
@@ -621,7 +622,27 @@ const ContactManager: React.FC = () => {
         </div>
 
         {/* Directory Controls Panel */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              const { merged, addedCount } = mergeSeocContactsSeed(contacts);
+              if (addedCount > 0) {
+                setContacts(merged);
+                dataBus.broadcast({
+                  type: 'SYSTEM',
+                  origin: 'CONTACT MANAGER',
+                  payload: { message: `Imported ${addedCount} WA State EMD / SEOC regional duty desk contacts.` },
+                  severity: 'low'
+                });
+              }
+            }}
+            className="eoc-button"
+            title="Import sanitized WA State EMD / SEOC and Puget Sound regional duty desks"
+          >
+            <Briefcase size={16} />
+            Seed SEOC Desks
+          </button>
           <label className="eoc-button cursor-pointer">
             <Upload size={16} />
             Import (.json)

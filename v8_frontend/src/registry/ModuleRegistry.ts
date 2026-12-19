@@ -58,6 +58,22 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
     category: 'core'
   },
   {
+    id: 'ics-214-activity-log',
+    name: 'ICS-214 Activity Log',
+    icon: ClipboardList,
+    description: 'Clean chronological ICS Form 214 append-only activity ledger with Exercise Mode isolation and AAR tagging.',
+    component: React.lazy(() => import('../modules/activityLog/Ics214ActivityLogView').then(m => ({ default: m.Ics214ActivityLogView }))),
+    category: 'core'
+  },
+  {
+    id: 'ics-213rr-resource-request',
+    name: 'ICS-213RR Resource Request',
+    icon: Package,
+    description: 'NIMS ICS Form 213RR resource request tracker with FEMA resource typing, status lifecycle, and estimated cost totals.',
+    component: React.lazy(() => import('../modules/resourceRequest/Ics213rrResourceRequestView').then(m => ({ default: m.Ics213rrResourceRequestView }))),
+    category: 'logistics'
+  },
+  {
     id: 'eoc-comms-board',
     name: 'Position Board & Notices',
     icon: MessageSquare,
