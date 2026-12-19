@@ -62,12 +62,12 @@ export const ResourceCatalogView: React.FC = () => {
   return (
     <div className="cem-workspace-container space-y-5">
       <header>
-        <h1 className="text-2xl font-black uppercase tracking-wide text-zinc-100 flex items-center gap-2">
+        <h1 className="text-2xl font-bold tracking-tight text-zinc-100 flex items-center gap-2">
           <Package size={24} className="text-[#e0a905]" aria-hidden="true" />
-          <span>Resource Catalog (FEMA Schedule)</span>
+          <span>Resource Catalog</span>
         </h1>
         <p className="text-sm text-zinc-300 mt-1">
-          Local SQLite resource inventory with FEMA equipment codes, asset tags, and NVMe inspection photos.
+          Equipment inventory with asset tags, equipment codes, and inspection photos.
         </p>
       </header>
 

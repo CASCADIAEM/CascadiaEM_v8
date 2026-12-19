@@ -116,12 +116,12 @@ export const MissionAssignmentsView: React.FC = () => {
   return (
     <div className="cem-workspace-container space-y-5">
       <header>
-        <h1 className="text-2xl font-black uppercase tracking-wide text-zinc-100 flex items-center gap-2">
+        <h1 className="text-2xl font-bold tracking-tight text-zinc-100 flex items-center gap-2">
           <ClipboardList size={24} className="text-[#e0a905]" aria-hidden="true" />
-          <span>Mission Assignments (ICS-204)</span>
+          <span>Mission Assignments</span>
         </h1>
         <p className="text-sm text-zinc-300 mt-1">
-          Assign personnel and FEMA-typed resources to operational missions with SHA-256 NVMe media attachments.
+          Assign staff and equipment to field assignments with site documentation.
         </p>
       </header>
 

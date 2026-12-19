@@ -131,15 +131,7 @@ export const SIDEBAR_TREE_NODES: MenuNode[] = [
             type: 'module',
             moduleId: 'worker-register',
             icon: UserCheck,
-            description: 'Worker registration, Check-In / Check-Out & live Time on Duty',
-          },
-          {
-            id: 'operations-personnel-node',
-            name: 'Personnel Roster',
-            type: 'module',
-            moduleId: 'operations-personnel',
-            icon: Users,
-            description: 'Staff qualifications, availability, rates & credentials',
+            description: 'Just-in-time spontaneous/mutual-aid worker registration, Check-In / Check-Out & Time on Duty',
           },
           {
             id: 'operations-resources-node',
@@ -213,7 +205,14 @@ export const SIDEBAR_TREE_NODES: MenuNode[] = [
         children: [
           { id: 'mission-builder-node', name: 'Mission Setup', type: 'module', moduleId: 'mission-builder', icon: ClipboardCheck },
           { id: 'ics-resources-node', name: 'Resource Manager', type: 'module', moduleId: 'ics-resources', icon: Shield },
-          { id: 'contact-manager-node', name: 'Contact Manager', type: 'module', moduleId: 'contact-manager', icon: BookOpen },
+          {
+            id: 'contact-manager-node',
+            name: 'Contacts & Personnel Directory',
+            type: 'module',
+            moduleId: 'contact-manager',
+            icon: BookOpen,
+            description: 'Master staff, SEOC duty desks, emergency contacts, qualifications & shift rates',
+          },
           { id: 'tactical-teams-node', name: 'Teams Manager', type: 'module', moduleId: 'tactical-teams', icon: Users },
           { id: 'logistics-facilities-node', name: 'Facilities Manager', type: 'module', moduleId: 'logistics-facilities', icon: Building2 },
         ],

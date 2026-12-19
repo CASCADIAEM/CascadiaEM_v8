@@ -14,8 +14,15 @@ import {
   Radio, 
   Compass, 
   RefreshCw,
-  FileText
+  FileText,
+  ExternalLink,
+  ClipboardList
 } from 'lucide-react';
+import {
+  appendIcs214Entry,
+  createIcs214Entry,
+} from './activityLog/ics214Store';
+import { useExerciseMode } from '../context/ExerciseModeContext';
 import { 
   CanvaGlassPanel, 
   CanvaButton, 
@@ -121,6 +128,8 @@ const isAlertActiveOnDay = (dayDateStr?: string, onsetStr?: string, endsStr?: st
 };
 
 export default function WeatherHazards() {
+  const { isExerciseMode } = useExerciseMode();
+  const [forecastActionNotice, setForecastActionNotice] = useState<string | null>(null);
   const [selectedPreset, setSelectedPreset] = useState<string>('98020');
   const [zipInput, setZipInput] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
@@ -482,12 +491,12 @@ export default function WeatherHazards() {
         </div>
         
         {/* Active Preset Station Dropdown */}
-        <div className="flex items-center gap-2">
-          <span className="text-[9.5px] font-mono font-black text-zinc-500 uppercase tracking-widest">Active Station:</span>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <span className="text-[10px] font-mono font-black text-zinc-400 uppercase tracking-widest whitespace-nowrap">Active Station:</span>
           <CanvaSelect 
             value={selectedPreset} 
             onChange={e => setSelectedPreset(e.target.value)} 
-            className="h-[36px] w-[210px] font-bold text-[10.5px] uppercase"
+            className="!py-1.5 !px-3 !w-auto min-w-[220px] sm:min-w-[260px] pr-8 font-bold text-xs uppercase leading-normal"
           >
             {Object.entries(WEATHER_PRESETS).map(([key, val]) => (
               <option key={key} value={key} className="bg-zinc-950 text-zinc-200">
@@ -548,6 +557,14 @@ export default function WeatherHazards() {
       <WildlandFireDangerCard defaultOpen={false} defaultLevel="MODERATE" />
 
       {/* 3. 7-Day Horizontal Forecast Ribbon */}
+      {forecastActionNotice && (
+        <div
+          role="status"
+          className="px-3 py-2 rounded-lg text-xs font-bold bg-emerald-950/80 text-emerald-200 border border-emerald-500/50"
+        >
+          {forecastActionNotice}
+        </div>
+      )}
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3.5">
         {forecastDays.length === 0 ? (
           Array.from({ length: 7 }).map((_, idx) => (
@@ -564,60 +581,207 @@ export default function WeatherHazards() {
           forecastDays.map((day, idx) => {
             const lowerCond = day.condition.toLowerCase();
             const isThunderstorm = lowerCond.includes('thunderstorm') || day.icon === 'cloud-lightning';
-            
-            // Check NWS Active Warnings with timezone-safe calendar date range overlap
-            const matchingRedFlag = nwsAlerts.find(alert => {
-              const isRedFlag = alert.type.toLowerCase().includes('red flag') || 
-                                alert.headline.toLowerCase().includes('red flag') || 
-                                alert.description.toLowerCase().includes('red flag');
-              if (!isRedFlag) return false;
-              return isAlertActiveOnDay(day.dateStr, alert.onset, alert.ends);
-            });
+            const isSnowOrIce =
+              day.icon === 'cloud-snow' ||
+              lowerCond.includes('snow') ||
+              lowerCond.includes('blizzard') ||
+              lowerCond.includes('sleet') ||
+              lowerCond.includes('freezing');
+            const isHighWind = day.windGust >= 35;
 
-            const matchingFireWeather = nwsAlerts.find(alert => {
-              const isFireWeather = alert.type.toLowerCase().includes('fire weather') || 
-                                    alert.headline.toLowerCase().includes('fire weather') || 
-                                    alert.description.toLowerCase().includes('fire weather');
-              if (!isFireWeather) return false;
-              return isAlertActiveOnDay(day.dateStr, alert.onset, alert.ends);
-            });
+            // Match ANY active NWS alert overlapping this calendar day
+            const dayAlerts = nwsAlerts.filter(alert =>
+              isAlertActiveOnDay(day.dateStr, alert.onset, alert.ends)
+            );
+            const primaryAlert = dayAlerts[0];
+            const alertText = primaryAlert
+              ? `${primaryAlert.type} ${primaryAlert.headline}`.toLowerCase()
+              : '';
 
+            let topBorderClass = '';
+            let threatBadge: { label: string; style: string; title: string } | null = null;
             let highlight: 'none' | 'yellow' | 'red' | 'amber-heavy' | 'red-heavy' = 'none';
             let bannerText: string | undefined = undefined;
 
-            if (matchingRedFlag || lowerCond.includes('red flag')) {
+            if (
+              primaryAlert &&
+              (primaryAlert.severity === 'extreme' ||
+                alertText.includes('warning') ||
+                alertText.includes('red flag'))
+            ) {
+              topBorderClass = 'border-t-4 border-t-red-600';
               highlight = 'red-heavy';
-              bannerText = 'RED FLAG';
-            } else if (matchingFireWeather || lowerCond.includes('fire weather')) {
+              bannerText = alertText.includes('red flag') ? 'RED FLAG' : 'WARNING';
+              threatBadge = {
+                label: bannerText,
+                style: 'bg-red-600 text-white',
+                title: primaryAlert.headline || primaryAlert.type,
+              };
+            } else if (
+              primaryAlert &&
+              (primaryAlert.severity === 'severe' || alertText.includes('advisory'))
+            ) {
+              topBorderClass = 'border-t-4 border-t-orange-500';
               highlight = 'amber-heavy';
-              bannerText = 'FIRE WEATHER';
-            } else if (day.tempMax > 85 || isThunderstorm) {
-              highlight = 'red';
-            } else if (day.tempMax > 75) {
+              bannerText = 'ADVISORY';
+              threatBadge = {
+                label: 'ADVISORY',
+                style: 'bg-orange-500 text-slate-950',
+                title: primaryAlert.headline || primaryAlert.type,
+              };
+            } else if (
+              primaryAlert &&
+              (primaryAlert.severity === 'moderate' || alertText.includes('watch'))
+            ) {
+              topBorderClass = 'border-t-4 border-t-amber-400';
               highlight = 'yellow';
+              bannerText = 'WATCH';
+              threatBadge = {
+                label: 'WATCH',
+                style: 'bg-amber-400 text-slate-950',
+                title: primaryAlert.headline || primaryAlert.type,
+              };
+            } else if (isThunderstorm || day.tempMax > 85) {
+              topBorderClass = 'border-t-4 border-t-red-600';
+              highlight = 'red';
+              threatBadge = {
+                label: isThunderstorm ? 'STORM' : 'HEAT',
+                style: 'bg-red-600 text-white',
+                title: day.condition,
+              };
+            } else if (isSnowOrIce) {
+              topBorderClass = 'border-t-4 border-t-orange-500';
+              highlight = 'amber-heavy';
+              threatBadge = {
+                label: 'SNOW / ICE',
+                style: 'bg-orange-500 text-slate-950',
+                title: `Hazardous winter forecast: ${day.condition}`,
+              };
+            } else if (isHighWind || day.tempMax > 75) {
+              topBorderClass = 'border-t-4 border-t-amber-400';
+              highlight = 'yellow';
+              threatBadge = isHighWind
+                ? {
+                    label: 'WIND WATCH',
+                    style: 'bg-amber-400 text-slate-950',
+                    title: `Gusts up to ${day.windGust} mph`,
+                  }
+                : null;
             }
 
+            const nwsUrl = `https://forecast.weather.gov/MapClick.php?lat=${coordinates[0]}&lon=${coordinates[1]}`;
+            const handleDayClick = () => {
+              window.open(nwsUrl, '_blank', 'noopener,noreferrer');
+            };
+
             return (
-              <CanvaGlassPanel 
-                key={idx} 
-                highlight={highlight}
-                bannerText={bannerText}
-                className="p-3.5 text-center space-y-2 flex flex-col justify-between hover:border-zinc-700/60 transition-all select-none duration-150"
+              <div
+                key={idx}
+                role="button"
+                tabIndex={0}
+                onClick={handleDayClick}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleDayClick();
+                  }
+                }}
+                title={
+                  primaryAlert
+                    ? `${primaryAlert.headline} — Click to open official NWS messaging`
+                    : `Open official NWS forecast for ${day.dayName}`
+                }
+                className="cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#E0A905] rounded-xl"
               >
-                <span className="text-[10px] font-mono font-black text-zinc-500 tracking-wider">{day.dayName}</span>
-                <div className="flex justify-center py-1">
-                  {renderWeatherIcon(day.icon, 28, day.icon === 'sun' ? 'text-amber-500' : 'text-zinc-400')}
-                </div>
-                <div className="space-y-0.5">
-                  <span className="text-xs font-black text-zinc-200 tracking-wide block">{day.tempMax}° / {day.tempMin}°</span>
-                  <span className="text-[8.5px] text-zinc-500 font-extrabold uppercase tracking-wide block truncate" title={day.condition}>
-                    {day.condition}
-                  </span>
-                  <div className="text-[8px] font-mono font-bold text-zinc-400 uppercase tracking-tight mt-1.5 pt-1.5 border-t border-zinc-900/50">
-                    WIND: {day.windSpeed} mph <span className="text-zinc-600">|</span> GUSTS: {day.windGust} mph
+                <CanvaGlassPanel 
+                  highlight={highlight}
+                  className={`h-full p-2.5 text-center space-y-1 flex flex-col justify-between overflow-hidden hover:border-[#E0A905]/70 transition-all select-none duration-150 ${threatBadge ? '' : topBorderClass}`}
+                >
+                  <div className="flex flex-col items-center gap-1">
+                    {threatBadge && (
+                      <div
+                        title={threatBadge.title}
+                        className={`w-[calc(100%+1.25rem)] -mx-2.5 -mt-2.5 px-2 py-0.5 text-xs leading-none font-black uppercase tracking-wider text-center ${threatBadge.style}`}
+                      >
+                        {threatBadge.label}
+                      </div>
+                    )}
+                    <span className="text-xs font-mono font-black text-zinc-400 tracking-wider leading-tight">{day.dayName}</span>
                   </div>
-                </div>
-              </CanvaGlassPanel>
+                  <div className="flex justify-center py-0.5">
+                    {renderWeatherIcon(day.icon, 40, day.icon === 'sun' ? 'text-amber-500' : 'text-zinc-300')}
+                  </div>
+                  <div className="space-y-0.5">
+                    <span className="text-base sm:text-sm font-black text-zinc-100 tracking-wide leading-tight block">{day.tempMax}° / {day.tempMin}°</span>
+                    <span className="text-xs text-zinc-300 font-bold uppercase tracking-wide block leading-tight line-clamp-2" title={day.condition}>
+                      {day.condition}
+                    </span>
+                    <div className="text-[10px] font-mono font-bold text-zinc-300 uppercase tracking-tight mt-0.5 pt-1 border-t border-zinc-900/50 leading-none whitespace-nowrap">
+                      WIND {day.windSpeed} <span className="text-zinc-600">|</span> GUSTS {day.windGust} mph
+                    </div>
+                    <div className="flex items-center justify-center gap-2 pt-1 mt-0.5 border-t border-zinc-900/50">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDayClick();
+                        }}
+                        title={`Open official NWS messaging for ${day.dayName}`}
+                        aria-label={`Open official NWS messaging for ${day.dayName}`}
+                        className="p-1.5 rounded-md bg-zinc-900/80 text-[#E0A905] hover:bg-[#E0A905] hover:text-slate-950 transition-colors"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const summary = `${day.dayName} (${cityLabel}): ${threatBadge ? `[${threatBadge.label}] ` : ''}${day.condition}, ${day.tempMax}°/${day.tempMin}°, Wind ${day.windSpeed} mph / Gusts ${day.windGust} mph`;
+                          dataBus.broadcast({
+                            type: 'INCIDENT',
+                            origin: 'WEATHER FORECAST',
+                            payload: {
+                              action: 'ADD_TO_SPOT_REPORT',
+                              summary,
+                              day: day.dayName,
+                              condition: day.condition,
+                              threat: threatBadge?.label ?? 'ROUTINE',
+                            },
+                            severity: primaryAlert ? 'high' : 'low',
+                          });
+                          setForecastActionNotice(`Added ${day.dayName} (${day.condition}) to Spot Report queue.`);
+                        }}
+                        title={`Add ${day.dayName} threat to Spot Report`}
+                        aria-label={`Add ${day.dayName} threat to Spot Report`}
+                        className="p-1.5 rounded-md bg-zinc-900/80 text-sky-400 hover:bg-sky-400 hover:text-slate-950 transition-colors"
+                      >
+                        <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const narrative = `[WEATHER FLAG] ${day.dayName} (${cityLabel}): ${threatBadge ? `${threatBadge.label} — ` : ''}${day.condition} (${day.tempMax}°/${day.tempMin}°, Wind ${day.windSpeed} mph / Gusts ${day.windGust} mph)`;
+                          const entry = createIcs214Entry({
+                            narrative,
+                            sourcePosition: 'WATCH-DESK',
+                            sourceType: 'Human-Verified',
+                            aarFlag: false,
+                            isExercise: isExerciseMode,
+                          });
+                          appendIcs214Entry(isExerciseMode, entry);
+                          setForecastActionNotice(`Logged ${day.dayName} (${day.condition}) to ICS-214 Activity Log.`);
+                        }}
+                        title={`Log ${day.dayName} threat to ICS-214 Unit Activity Log`}
+                        aria-label={`Log ${day.dayName} threat to ICS-214 Unit Activity Log`}
+                        className="p-1.5 rounded-md bg-zinc-900/80 text-emerald-400 hover:bg-emerald-400 hover:text-slate-950 transition-colors"
+                      >
+                        <ClipboardList className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                </CanvaGlassPanel>
+              </div>
             );
           })
         )}

@@ -68,6 +68,9 @@ export interface ProfessionalProfile {
   isVolunteer: boolean;
   isContractor: boolean;
   hourlyRate: number;
+  standbyRateUsd?: number;
+  responseRateUsd?: number;
+  benefitsRatePct?: number;
   cbaUnitClassification: string;
 }
 

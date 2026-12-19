@@ -7,6 +7,7 @@ import {
   ShieldAlert,
   Shield,
   Users,
+  UserCheck,
   Kanban,
   CloudLightning,
   Map,
@@ -84,7 +85,7 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'worker-register',
     name: 'Emergency Worker Register',
-    icon: Users,
+    icon: UserCheck,
     description: 'Emergency Worker registration, Check-In / Check-Out timestamps, and live Time on Duty tracking.',
     component: React.lazy(() => import('../modules/eocOperations/EmergencyWorkerRegisterView').then(m => ({ default: m.EmergencyWorkerRegisterView }))),
     category: 'core'

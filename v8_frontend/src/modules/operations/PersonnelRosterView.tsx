@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Users, PlusCircle } from 'lucide-react';
+import { Users, PlusCircle, Paperclip } from 'lucide-react';
 import { useLocalLedger } from '../../db/useLocalLedger';
 import { localLedger } from '../../db/localLedger';
 import { generateUuidV7 } from '../../db/uuidv7';
@@ -30,6 +30,7 @@ export const PersonnelRosterView: React.FC = () => {
   const [rtltType, setRtltType] = useState('Type 3 Field Responder');
   const [responseRate, setResponseRate] = useState('55');
   const [fringePct, setFringePct] = useState('28');
+  const [expandedAttachmentsId, setExpandedAttachmentsId] = useState<string | null>(null);
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,12 +70,12 @@ export const PersonnelRosterView: React.FC = () => {
   return (
     <div className="cem-workspace-container space-y-5">
       <header>
-        <h1 className="text-2xl font-black uppercase tracking-wide text-zinc-100 flex items-center gap-2">
+        <h1 className="text-2xl font-bold tracking-tight text-zinc-100 flex items-center gap-2">
           <Users size={24} className="text-[#e0a905]" aria-hidden="true" />
-          <span>Personnel Roster (NIMS RTLT)</span>
+          <span>Personnel Roster</span>
         </h1>
         <p className="text-sm text-zinc-300 mt-1">
-          ICS-aligned personnel directory with NIMS RTLT typing, fringe rates, and NVMe credential attachments.
+          Staff directory with qualifications, shift rates, and credential files.
         </p>
       </header>
 
@@ -120,39 +121,68 @@ export const PersonnelRosterView: React.FC = () => {
         </div>
       </form>
 
-      <ul className="space-y-3" role="list">
+      <ul className="space-y-2" role="list">
         {snapshot.personnel_roster.map((person) => {
           const attachments = snapshot.media_attachments.filter(
             (m) => m.entity_type === 'PERSONNEL' && m.entity_id === person.id && m.is_exercise === exerciseFlag
           );
+          const isAttachmentsOpen = expandedAttachmentsId === person.id;
           return (
-            <li key={person.id} className="glass-card adaptive-card">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-extrabold text-zinc-100">{person.full_name}</h2>
-                  <p className="text-xs font-mono text-zinc-300 mt-0.5">
-                    {person.ics_role} · {person.affiliation_group} · {person.nims_rtlt_kind} ({person.nims_rtlt_type})
-                  </p>
-                  <p className="text-xs font-mono text-zinc-300 mt-0.5">
-                    Standby: ${person.standby_rate_usd}/hr · Response: ${person.response_rate_usd}/hr · Fringe: {person.fringe_rate_pct}%
+            <li key={person.id} className="glass-card p-2.5 sm:px-3.5 sm:py-2.5 rounded-lg">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <h2 className="text-sm font-bold text-zinc-100 leading-tight">{person.full_name}</h2>
+                    <span className="text-xs text-zinc-300 leading-tight">
+                      {person.ics_role} · {person.affiliation_group} · {person.nims_rtlt_kind} ({person.nims_rtlt_type})
+                    </span>
+                  </div>
+                  <p className="text-[11px] font-mono text-zinc-400 leading-tight mt-0.5">
+                    Standby ${person.standby_rate_usd}/hr · Response ${person.response_rate_usd}/hr · Benefits {person.fringe_rate_pct}%
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => toggleStatus(person)}
-                  className="eoc-button adaptive-control font-mono text-xs"
-                >
-                  Status: {person.availability_status}
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => toggleStatus(person)}
+                    title="Toggle availability status"
+                    className="px-2.5 py-1 rounded-md border border-zinc-700 bg-zinc-900/80 hover:border-[#e0a905] font-mono text-[11px] font-bold text-zinc-200 transition-colors"
+                  >
+                    {person.availability_status}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedAttachmentsId(isAttachmentsOpen ? null : person.id)
+                    }
+                    aria-expanded={isAttachmentsOpen}
+                    aria-label={`Credentials and attachments for ${person.full_name} (${attachments.length})`}
+                    title={`Credentials & attachments (${attachments.length})`}
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-xs font-bold transition-colors ${
+                      isAttachmentsOpen
+                        ? 'border-[#e0a905] bg-[#e0a905]/15 text-[#e0a905]'
+                        : 'border-zinc-700 bg-zinc-900/80 text-zinc-300 hover:border-[#e0a905] hover:text-[#e0a905]'
+                    }`}
+                  >
+                    <Paperclip size={14} aria-hidden="true" />
+                    {attachments.length > 0 && (
+                      <span className="text-[10px] font-mono">{attachments.length}</span>
+                    )}
+                  </button>
+                </div>
               </div>
-              <MediaAttachmentStrip
-                entityType="PERSONNEL"
-                entityId={person.id}
-                incidentId={null}
-                attachments={attachments}
-                isExercise={exerciseFlag}
-                actorId={session.actorId}
-              />
+              {isAttachmentsOpen && (
+                <div className="mt-2 pt-2 border-t border-zinc-800/80">
+                  <MediaAttachmentStrip
+                    entityType="PERSONNEL"
+                    entityId={person.id}
+                    incidentId={null}
+                    attachments={attachments}
+                    isExercise={exerciseFlag}
+                    actorId={session.actorId}
+                  />
+                </div>
+              )}
             </li>
           );
         })}
