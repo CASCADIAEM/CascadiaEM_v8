@@ -5,12 +5,14 @@ import {
   Circle,
   Clock,
   FileText,
+  MapPin,
   RotateCcw,
   Shield,
   Users,
 } from 'lucide-react';
 import { useExerciseMode } from '../../context/ExerciseModeContext';
 import { LifelineBadge } from './LifelineBadge';
+import { EdmondsReadinessTab } from './EdmondsReadinessTab';
 import {
   LIFELINE_ORDER,
   nextLifelineStatus,
@@ -31,7 +33,7 @@ import {
   type RunCardsState,
 } from './runCardsStore';
 
-type ActiveTab = 'runcard' | 'positions' | 'timeline';
+type ActiveTab = 'runcard' | 'positions' | 'timeline' | 'edmonds';
 
 const CIR_BADGE_STYLES: Record<CirStatus, string> = {
   VERIFIED: 'bg-emerald-100 text-emerald-950 border-emerald-500',
@@ -159,6 +161,7 @@ export const RunCardsView: React.FC = () => {
           { id: 'runcard' as const, label: 'Scenario Run Card', icon: Shield },
           { id: 'positions' as const, label: 'Position Guides', icon: Users },
           { id: 'timeline' as const, label: 'First-2-Hour Timeline', icon: Clock },
+          { id: 'edmonds' as const, label: 'Edmonds Readiness', icon: MapPin },
         ].map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -459,6 +462,11 @@ export const RunCardsView: React.FC = () => {
             </div>
           ))}
         </div>
+      )}
+
+      {/* TAB 4: CITY OF EDMONDS READINESS */}
+      {activeTab === 'edmonds' && (
+        <EdmondsReadinessTab isExerciseMode={isExerciseMode} />
       )}
     </section>
   );
