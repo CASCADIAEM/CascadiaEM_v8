@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MapPin, RefreshCw, Shield, X, Layers, Users, Command, Compass } from 'lucide-react';
+import { MapPin, RefreshCw, Shield, X, Layers, Users, Command, Compass, Globe, Columns3, PanelLeft, PanelRight, Square } from 'lucide-react';
 import { collection, onSnapshot, doc, updateDoc, deleteDoc, addDoc, setDoc, query, where } from 'firebase/firestore';
 import { db, auth } from '../services/Firebase';
 import { synthService } from '../services/SynthService';
@@ -12,6 +12,7 @@ import {
   OSM_KEYLESS_TILE_URL,
 } from './GisModule/utils/mapTiles';
 import { dataBus } from '../services/DataBus';
+import { NAVIGATE_MODULE_EVENT } from './watchOfficer/watchReportDraftStore';
 import { CanvaIncidentCard, CanvaGlassPanel, CanvaButton, CanvaTextarea, CanvaUnitBadge, CanvaInput } from '../components/DesignSandbox';
 
 // -------------------------------------------------------------
@@ -264,16 +265,19 @@ const IncidentMap: React.FC = () => {
     const satellite = L.tileLayer(ESRI_SATELLITE_TILE_URL, { maxZoom: 19, attribution: '© Esri World Imagery', zIndex: 1 });
     const topo = L.tileLayer(ESRI_TOPO_TILE_URL, { maxZoom: 18, attribution: '© Esri World Topo', zIndex: 1 });
 
-    // Build Map Object with keyless OpenStreetMap default + offline coordinate grid underneath
+    // Build Map Object with keyless OpenStreetMap as the sole default base layer
     const map = L.map(mapContainerRef.current, {
       zoomControl: false,
       attributionControl: true,
-      layers: [offlineGrid, street]
+      layers: [street]
     }).setView([47.6062, -122.3321], 13);
 
     const detachHealth = attachTileHealthListeners(street, (health) => {
       setMapStatus(health === 'LIVE_TILES' ? 'LIVE' : 'OFFLINE');
     });
+    setTimeout(() => {
+      map.invalidateSize();
+    }, 150);
 
     // Add Layer Toggles & Zoom Controls
     const baseLayers = { "Street Map (OpenStreetMap)": street, "Satellite Imagery": satellite, "Topographic": topo, "Offline Local Grid": offlineGrid };
@@ -862,86 +866,148 @@ const IncidentMap: React.FC = () => {
       initial={{ opacity: 0, scale: 0.99 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 0.3 }}
-      className="p-6 h-full flex flex-col space-y-6 overflow-hidden relative"
+      className="px-2 pt-0 pb-2 -mt-4 h-full flex flex-col space-y-2 overflow-hidden relative"
     >
       {/* Header Operational Layer */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 z-10 shrink-0">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 z-10 shrink-0">
         <div>
-          <h1 className="text-3xl font-bold text-[var(--neon-amber)] flex items-center gap-3">
-            <MapPin className="text-[var(--neon-amber)]" />
-            <span>Tactical GIS Mapping Interface</span>
+          <h1 className="text-2xl font-bold tracking-tight text-zinc-100 flex items-center gap-2.5">
+            <MapPin className="text-[#e0a905]" />
+            <span>Incident Operations Map</span>
           </h1>
-          <p className="text-xs text-gray-400 mt-1">
-            Native React CAD/COP mapping. Drag resources onto waypoints or double click map to drop a coordinate pin.
+          <p className="text-xs text-zinc-300 mt-0.5">
+            Drag units onto incidents or click the map to place a pin.
           </p>
         </div>
 
-        {/* Tactical Actions bar */}
-        <div className="flex items-center gap-3 flex-wrap md:flex-nowrap">
+        {/* Compact Right-Aligned Actions Bar */}
+        <div className="flex items-center gap-2 ml-auto shrink-0">
+          {/* Open Regional Hazard Map (Globe Icon) */}
           <button
+            type="button"
             onClick={() => {
               synthService.playDropletSound();
+              window.dispatchEvent(
+                new CustomEvent(NAVIGATE_MODULE_EVENT, {
+                  detail: { moduleId: 'gis-cop-suite' },
+                })
+              );
               dataBus.broadcast({
                 type: 'SYSTEM',
-                origin: 'TACTICAL_MAP',
+                origin: 'INCIDENT_MAP',
                 severity: 'low',
-                payload: { moduleId: 'gis-cop-suite', message: 'User launched GIS COP Suite' }
+                payload: { moduleId: 'gis-cop-suite', message: 'User opened Regional Hazard & COP Map' }
               });
             }}
-            className="px-3.5 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-cyan-950/80 border border-cyan-700/80 text-cyan-400 hover:bg-cyan-900 hover:text-white transition-all shadow-lg flex items-center gap-2"
+            title="Open Regional Hazard & COP Map"
+            aria-label="Open Regional Hazard & COP Map"
+            className="p-2 rounded-lg bg-cyan-950/80 border border-cyan-700/80 text-cyan-400 hover:bg-cyan-900 hover:text-white transition-all shadow-sm"
           >
-            <Compass className="w-4 h-4 text-cyan-400 animate-pulse" /> Launch GIS COP Suite
+            <Globe size={16} aria-hidden="true" />
           </button>
 
-          {/* Column Visibility Toggles */}
-          <div className="flex items-center gap-2 border border-zinc-800 bg-zinc-950/40 p-1 rounded-xl">
+          {/* Panel Layout Toggles (3-Panel / 2-Panel / 1-Panel) */}
+          <div className="flex items-center gap-1 border border-zinc-800 bg-zinc-950/60 p-1 rounded-lg">
             <button
+              type="button"
               onClick={() => {
                 synthService.playDropletSound();
-                setShowLeft(!showLeft);
+                setShowLeft(true);
+                setShowRight(true);
               }}
-              className={`px-3 py-1.5 rounded-lg text-[10px] font-mono font-bold uppercase tracking-wider transition-all select-none ${
-                showLeft 
-                  ? 'bg-amber-500/15 border border-amber-500/30 text-amber-400' 
-                  : 'bg-zinc-900/60 border border-zinc-800/80 text-zinc-500 hover:text-zinc-300'
+              title="3-Panel View (Resources + Map + Incidents)"
+              aria-label="3-Panel View"
+              className={`p-1.5 rounded-md transition-colors ${
+                showLeft && showRight
+                  ? 'bg-[#e0a905]/20 text-[#e0a905]'
+                  : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
-              CAD Sidebar: {showLeft ? 'ON' : 'OFF'}
+              <Columns3 size={15} aria-hidden="true" />
             </button>
             <button
+              type="button"
               onClick={() => {
                 synthService.playDropletSound();
-                setShowRight(!showRight);
+                setShowLeft(true);
+                setShowRight(false);
               }}
-              className={`px-3 py-1.5 rounded-lg text-[10px] font-mono font-bold uppercase tracking-wider transition-all select-none ${
-                showRight 
-                  ? 'bg-amber-500/15 border border-amber-500/30 text-amber-400' 
-                  : 'bg-zinc-900/60 border border-zinc-800/80 text-zinc-500 hover:text-zinc-300'
+              title="2-Panel View (Resources + Map)"
+              aria-label="2-Panel Left View"
+              className={`p-1.5 rounded-md transition-colors ${
+                showLeft && !showRight
+                  ? 'bg-[#e0a905]/20 text-[#e0a905]'
+                  : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
-              Incident Log: {showRight ? 'ON' : 'OFF'}
+              <PanelLeft size={15} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                synthService.playDropletSound();
+                setShowLeft(false);
+                setShowRight(true);
+              }}
+              title="2-Panel View (Map + Incidents)"
+              aria-label="2-Panel Right View"
+              className={`p-1.5 rounded-md transition-colors ${
+                !showLeft && showRight
+                  ? 'bg-[#e0a905]/20 text-[#e0a905]'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <PanelRight size={15} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                synthService.playDropletSound();
+                setShowLeft(false);
+                setShowRight(false);
+              }}
+              title="1-Panel View (Full Map)"
+              aria-label="1-Panel Full Map View"
+              className={`p-1.5 rounded-md transition-colors ${
+                !showLeft && !showRight
+                  ? 'bg-[#e0a905]/20 text-[#e0a905]'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <Square size={15} aria-hidden="true" />
             </button>
           </div>
 
-          {/* Status Indicator */}
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-zinc-950/60 border border-zinc-800 rounded-xl text-[10px] font-mono select-none">
-            <span className={`w-2 h-2 rounded-full ${mapStatus === 'LIVE' ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
-            <span className="text-slate-300">NATIVE GIS: {mapStatus}</span>
-          </div>
-
-          {/* Force Sync Override */}
-          <button
-            onClick={reloadMap}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl border border-[var(--neon-amber)] bg-[rgba(255,191,0,0.15)] text-[var(--neon-amber)] hover:bg-[rgba(255,191,0,0.25)] text-xs font-bold uppercase transition-all select-none active:scale-95 shadow-md shrink-0"
+          {/* Pulsating Status Dot Only */}
+          <div
+            title={`Map Status: ${mapStatus}`}
+            aria-label={`Map Status: ${mapStatus}`}
+            className="flex items-center justify-center p-2 bg-zinc-950/60 border border-zinc-800 rounded-lg select-none"
           >
-            <RefreshCw size={14} className={mapStatus === 'CONNECTING' ? 'animate-spin' : ''} />
-            <span>Reset Map View</span>
+            <span
+              className={`w-2.5 h-2.5 rounded-full ${
+                mapStatus === 'LIVE'
+                  ? 'bg-emerald-400 animate-pulse'
+                  : 'bg-amber-400 animate-pulse'
+              }`}
+            />
+          </div>
+
+          {/* Reset Map View (Icon Only) */}
+          <button
+            type="button"
+            onClick={reloadMap}
+            title="Reset Map View"
+            aria-label="Reset Map View"
+            className="p-2 rounded-lg border border-[#e0a905] bg-[#e0a905]/15 text-[#e0a905] hover:bg-[#e0a905]/25 transition-all active:scale-95 shrink-0"
+          >
+            <RefreshCw size={15} className={mapStatus === 'CONNECTING' ? 'animate-spin' : ''} aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {/* Main Premium Three-Column Layout Split */}
-      <div className="flex flex-col lg:flex-row gap-6 flex-1 min-h-0 overflow-hidden">
+      {/* Main Three-Column Layout Split */}
+      <div className="flex flex-col lg:flex-row gap-3 flex-1 min-h-0 overflow-hidden">
         
         {/* COLUMN 1: CAD Collapsible Resource Directory Sidebar (Left) */}
         {showLeft && (
@@ -1288,15 +1354,15 @@ const IncidentMap: React.FC = () => {
           />
         </div>
 
-        {/* COLUMN 3: Active Incidents List (Right - Design Standard #5) */}
+        {/* COLUMN 3: Active Incidents List (Right) */}
         {showRight && (
-          <CanvaGlassPanel className="w-full lg:w-[480px] shrink-0 p-5 flex flex-col h-full overflow-hidden bg-zinc-950/40">
-            <div className="flex items-center gap-2 pb-3 mb-4 border-b border-[var(--glass-border)] text-sm font-black tracking-wider text-slate-200 font-sans">
-              <Layers size={16} className="text-[var(--neon-amber)]" />
-              <span>ACTIVE INCIDENT CONTROLLERS ({incidents.length})</span>
+          <CanvaGlassPanel className="w-full lg:w-[340px] shrink-0 p-3 flex flex-col h-full overflow-hidden bg-zinc-950/40">
+            <div className="flex items-center gap-2 pb-2 mb-2.5 border-b border-[var(--glass-border)] text-xs font-bold tracking-wider text-slate-200 font-sans uppercase">
+              <Layers size={14} className="text-[#e0a905]" />
+              <span>Active Incidents ({incidents.length})</span>
             </div>
 
-            <div className="flex-1 overflow-y-auto space-y-4 pr-1 custom-scroll">
+            <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 custom-scroll">
               {incidents.length === 0 ? (
                 <div className="text-center py-20 text-zinc-650 font-mono text-[10px] italic">
                   NO ACTIVE INCIDENT SCENES LOGGED.

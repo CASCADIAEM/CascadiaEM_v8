@@ -11,6 +11,7 @@ import {
   Kanban,
   CloudLightning,
   Map,
+  Globe,
   Siren,
   Radio,
   Package,
@@ -229,7 +230,7 @@ export const SIDEBAR_TREE_NODES: MenuNode[] = [
         name: 'Weather, Hazards & COP Maps',
         type: 'folder',
         children: [
-          { id: 'gis-cop-suite-node', name: 'Regional Hazard & COP Map', type: 'module', moduleId: 'gis-cop-suite', icon: Map },
+          { id: 'gis-cop-suite-node', name: 'Regional Hazard & COP Map', type: 'module', moduleId: 'gis-cop-suite', icon: Globe },
           { id: 'tactical-map-node', name: 'Incident Operations Map', type: 'module', moduleId: 'tactical-map', icon: Map },
           { id: 'weather-hazards-node', name: 'Weather Forecast', type: 'module', moduleId: 'weather-hazards', icon: CloudLightning },
         ],

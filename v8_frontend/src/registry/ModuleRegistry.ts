@@ -11,6 +11,7 @@ import {
   Kanban,
   CloudLightning,
   Map,
+  Globe,
   Siren,
   FileText,
   DollarSign,
@@ -189,7 +190,7 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'gis-cop-suite',
     name: 'Regional Hazard Map',
-    icon: Map,
+    icon: Globe,
     description: 'Pacific and regional hazard map with KML overlays, drawing tools, and map snapshots.',
     component: React.lazy(() => import('../modules/GisModule/GisModule').then(m => ({ default: m.GisModule }))),
     category: 'tactical'
