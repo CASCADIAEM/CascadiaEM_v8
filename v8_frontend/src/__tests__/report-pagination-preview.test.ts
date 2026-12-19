@@ -143,7 +143,7 @@ describe('Paginated Document Preview & Print Parity Engine', () => {
     expect(watchReportTemplateHtml).toContain('display: table-header-group;');
   });
 
-  it('omits SPOT REPORT (SR), Location / Area, and Prepared By from the upper header, places Incident / Event | Date / Time under the org kicker, and moves Prepared By to the footer', () => {
+  it('consolidates the upper header with Report Type, upper-right urgency badge, prominent Hazard Alert Title, and Report ID | Date / Time while keeping org attribution and Prepared By in the footer', () => {
     const pkg = createBasePackage({
       preparedBy: 'Duty Watch Officer — Shift A',
     });
@@ -159,30 +159,34 @@ describe('Paginated Document Preview & Print Parity Engine', () => {
 
     expect(headerHtml).not.toContain('SPOT REPORT (SR)');
     expect(headerHtml).not.toContain('Spot Report (SR)');
+    expect(headerHtml).not.toContain('Cascadia Emergency Management, LLC</div>');
+    expect(headerHtml).not.toContain('Incident / Event:');
     expect(headerHtml).not.toContain('Location / Area:');
     expect(headerHtml).not.toContain('Prepared By:');
+    expect(headerHtml).toContain('class="header-title-row"');
     expect(headerHtml).toContain('class="report-type-hero">SPOT REPORT</div>');
-    expect(headerHtml).toContain('class="agency-attribution">Cascadia Emergency Management, LLC</div>');
-    expect(headerHtml).toContain('class="header-incident-line"');
-    expect(headerHtml).toContain('<strong>Incident / Event:</strong> Puget Sound Wind Storm');
-    expect(headerHtml).toContain('class="header-meta-divider"');
-    expect(headerHtml).toContain('<strong>Date / Time:</strong>');
-    expect(headerHtml.indexOf('report-type-hero')).toBeLessThan(
-      headerHtml.indexOf('header-incident-line')
-    );
-    expect(headerHtml).toContain('class="header-id-urgency-row"');
     expect(headerHtml).toContain('class="header-urgency-badge"');
     expect(headerHtml).toContain('INCIDENT MONITORING');
+    expect(headerHtml).toContain('<h1>Puget Sound Wind Storm</h1>');
+    expect(headerHtml).toContain('class="header-incident-line"');
+    expect(headerHtml).toContain('<strong>Report ID:</strong>');
+    expect(headerHtml).toContain('class="header-meta-divider"');
+    expect(headerHtml).toContain('<strong>Date / Time:</strong>');
+    expect(headerHtml.indexOf('header-urgency-badge')).toBeLessThan(headerHtml.indexOf('<h1>'));
+    expect(headerHtml.indexOf('<h1>')).toBeLessThan(headerHtml.indexOf('header-incident-line'));
 
     expect(footerHtml).toContain('<strong>Prepared By:</strong> Duty Watch Officer — Shift A');
+    expect(footerHtml).toContain('Cascadia Emergency Management, LLC');
     expect(footerHtml).toContain('© 2026 Cascadia Emergency Management, LLC. All rights reserved.');
 
-    // Formatted email also mirrors header polish and places Prepared By in the footer
+    // Formatted email also mirrors consolidated header and places org + Prepared By in the footer
     const email = buildFormattedEmailReport(pkg);
     expect(email.htmlBody).not.toContain('Spot Report (SR)');
-    expect(email.htmlBody).toContain('Incident / Event:');
+    expect(email.htmlBody).not.toContain('Incident / Event:');
+    expect(email.htmlBody).toContain('Report ID:');
     expect(email.htmlBody).toContain('Date / Time:');
-    expect(email.plainTextBody).toContain('Incident / Event: Puget Sound Wind Storm | Date / Time:');
+    expect(email.plainTextBody).toContain('Report ID:');
+    expect(email.plainTextBody).toContain('| Date / Time:');
     expect(email.plainTextBody.indexOf('Prepared By: Duty Watch Officer — Shift A')).toBeGreaterThan(
       email.plainTextBody.indexOf('OPERATIONAL REPORT ENTRIES')
     );
@@ -213,14 +217,15 @@ describe('Paginated Document Preview & Print Parity Engine', () => {
     expect(result.html).not.toContain('Sequence:');
     expect(result.html).not.toContain('SR #01');
 
-    // Single-paragraph summary with source/timestamp attribution & [UNCONFIRMED] tagging
+    // Single-paragraph summary with [UNCONFIRMED] tagging and no provenance/source/updated footer clutter
     expect(result.html).toContain('class="executive-summary-box');
     expect(result.html).toContain(
       '[UNCONFIRMED] Line one of Watch Officer summary. Line two confirming utility liaisons are monitoring coastal gusts.'
     );
-    expect(result.html).toContain('AI-DRAFTED SUMMARY');
-    expect(result.html).toContain('Watch Officer Desk (AI-Assisted)');
-    expect(result.html).toContain('<strong>Updated:</strong>');
+    expect(result.html).not.toContain('executive-summary-meta');
+    expect(result.html).not.toContain('AI-DRAFTED SUMMARY');
+    expect(result.html).not.toContain('WATCH OFFICER SUMMARY');
+    expect(result.html).not.toContain('<strong>Updated:</strong>');
 
     // Formatted email preserves same Item 1 Lifelines -> Item 2 SUMMARY order without Op Period
     const email = buildFormattedEmailReport(pkg);
@@ -254,7 +259,7 @@ describe('Paginated Document Preview & Print Parity Engine', () => {
         dateTimeIso: '2026-12-12T19:29:00-08:00',
         timeZone: 'America/Los_Angeles',
       })
-    ).toBe('WINDSTORM-1929PST-20261212');
+    ).toBe('261212-WX-01');
 
     expect(
       formatIncidentIdentifier({
@@ -263,7 +268,24 @@ describe('Paginated Document Preview & Print Parity Engine', () => {
         timeZone: 'America/New_York',
         updateNumber: 1,
       })
-    ).toBe('WINDSTORMCOASTAL-2229EST-20261212-UPD1');
+    ).toBe('261212-WX-02');
+
+    expect(
+      formatIncidentIdentifier({
+        hazard: 'M4.2 Earthquake — Edmonds',
+        dateTimeIso: '2026-12-13T15:30:00-08:00',
+        timeZone: 'America/Los_Angeles',
+      })
+    ).toBe('261213-EQ-01');
+
+    expect(
+      formatIncidentIdentifier({
+        hazard: 'Tsunami Warning',
+        dateTimeIso: '2026-12-13T15:30:00-08:00',
+        timeZone: 'America/Los_Angeles',
+        updateNumber: 2,
+      })
+    ).toBe('261213-TSU-03');
 
     expect(extractAssembledTitleSubject('Puget Sound Feeder Outages')).toBe(
       'Puget Sound Feeder Outages'

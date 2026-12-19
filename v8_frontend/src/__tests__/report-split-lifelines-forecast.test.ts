@@ -254,8 +254,8 @@ describe('Live Report Preview outputs include FEMA Community Lifelines & 7-Day F
     expect(panelSource).toContain('cem-report-page-svg');
     expect(panelSource).toContain('cem-report-preview-scroll');
     expect(panelSource).toContain('syncPreviewIframeHeight');
-    expect(panelSource).toContain('useState<boolean>(true)');
-    expect(panelSource).toContain('const [includeForecast, setIncludeForecast] = useState<boolean>(true);');
+    expect(panelSource).toContain('initialDraft?.includeLifelines ?? true');
+    expect(panelSource).toContain('initialDraft?.includeForecast ?? true');
     expect(panelSource).toContain('aria-pressed={previewLayoutMode === \'SPLIT\'}');
     expect(editorSource).toContain('aria-label=');
     expect(editorSource).toContain('handleCycleLifeline');

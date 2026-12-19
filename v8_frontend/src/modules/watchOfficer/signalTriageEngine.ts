@@ -6,14 +6,37 @@ import type { HazardSignal } from './types';
 
 export type SignalSeverityTier = 'RED' | 'ORANGE' | 'YELLOW' | 'NEUTRAL';
 export type SignalSortMode = 'PRIORITY' | 'NEWEST' | 'SEVERITY' | 'LOCAL_FIRST';
+export type FeedAreaFilter = 'WA_ONLY' | 'PNW_PRIORITY' | 'ALL';
+export type ColumnSortMode = 'SEVERITY' | 'DISTANCE' | 'NEWEST';
 export type SeismicRegionGroup = 'US_CANADA' | 'INTERNATIONAL';
 export type PagerTier = 'green' | 'yellow' | 'orange' | 'red';
 export type TsunamiMessageLevel = 'WARNING_ADVISORY_WATCH' | 'STATEMENT';
+
+export interface WatchReferenceLocation {
+  label: string;
+  lat: number;
+  lon: number;
+}
+
+export const WATCH_LOCATION_PRESETS: WatchReferenceLocation[] = [
+  { label: 'Edmonds / South Snohomish (98026)', lat: 47.8107, lon: -122.3774 },
+  { label: 'Seattle / King County', lat: 47.6062, lon: -122.3321 },
+  { label: 'Tacoma / Pierce County', lat: 47.2529, lon: -122.4443 },
+  { label: 'Everett / Snohomish County', lat: 47.979, lon: -122.2021 },
+  { label: 'Olympia / WA SEOC (Camp Murray)', lat: 47.112, lon: -122.567 },
+  { label: 'Bellingham / Whatcom County', lat: 48.7519, lon: -122.4787 },
+  { label: 'Spokane / Eastern WA', lat: 47.6588, lon: -117.426 },
+];
+
+export const DEFAULT_WATCH_LOCATION: WatchReferenceLocation = WATCH_LOCATION_PRESETS[0];
 
 export interface TriageProfileSettings {
   tribalClientReview: boolean;
   urmDistrictReview: boolean;
   lifeSafetyPulseEnabled: boolean;
+  defaultFeedAreaFilter?: FeedAreaFilter;
+  watchReferenceLocation?: WatchReferenceLocation;
+  distanceFilterMaxMiles?: number;
 }
 
 export interface TriageFlag {
@@ -81,7 +104,34 @@ export const DEFAULT_TRIAGE_SETTINGS: TriageProfileSettings = {
   tribalClientReview: true,
   urmDistrictReview: true,
   lifeSafetyPulseEnabled: true,
+  defaultFeedAreaFilter: 'WA_ONLY',
+  watchReferenceLocation: DEFAULT_WATCH_LOCATION,
+  distanceFilterMaxMiles: 0,
 };
+
+export function resolveWatchReferenceLocation(
+  settings?: TriageProfileSettings | null
+): WatchReferenceLocation {
+  const loc = settings?.watchReferenceLocation;
+  if (
+    loc &&
+    typeof loc.lat === 'number' &&
+    typeof loc.lon === 'number' &&
+    Number.isFinite(loc.lat) &&
+    Number.isFinite(loc.lon)
+  ) {
+    return loc;
+  }
+  return DEFAULT_WATCH_LOCATION;
+}
+
+export function resolveDefaultFeedAreaFilter(
+  settings?: TriageProfileSettings | null
+): FeedAreaFilter {
+  const val = settings?.defaultFeedAreaFilter;
+  if (val === 'WA_ONLY' || val === 'PNW_PRIORITY' || val === 'ALL') return val;
+  return 'WA_ONLY';
+}
 
 export function loadTriageSettings(): TriageProfileSettings {
   if (typeof window === 'undefined') return DEFAULT_TRIAGE_SETTINGS;

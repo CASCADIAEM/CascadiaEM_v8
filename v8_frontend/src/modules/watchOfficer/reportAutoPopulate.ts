@@ -76,7 +76,7 @@ function deriveUrgencyTagFromSignal(signal: HazardSignal): string {
   if (signal.severity === 'ADVISORY') {
     return 'INCIDENT MONITORING';
   }
-  return 'ROUTINE / INFORMATIONAL';
+  return 'INFORMATION ONLY';
 }
 
 function formatSignalLocationWithCoords(signal: HazardSignal): string {

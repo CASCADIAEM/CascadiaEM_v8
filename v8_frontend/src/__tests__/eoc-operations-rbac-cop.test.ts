@@ -39,11 +39,14 @@ describe('EOC Operations, Activation Posture, RBAC, Worker Duty & Discipline COP
     expect(ids).toEqual(
       expect.arrayContaining([
         'watch-officer',
+        'duty-supervisor',
+        'eoc-manager',
         'operations',
         'planning',
         'logistics',
         'finance',
-        'administration',
+        'admin',
+        'agency-liaison',
         'police-esf13',
         'fire-esf4',
         'public-works-esf3',
@@ -52,6 +55,7 @@ describe('EOC Operations, Activation Posture, RBAC, Worker Duty & Discipline COP
         'partner-liaison',
       ])
     );
+    expect(ids).not.toContain('administration');
   });
 
   it('enforces module-level RBAC restricting Finance and System edits by role', () => {

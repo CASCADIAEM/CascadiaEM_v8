@@ -19,7 +19,9 @@ import {
   renderNwsAlertMapSnapshotDataUrl,
   renderNwsAlertSvgDataUrl,
   REPORT_MAP_PRESETS,
+  REPORT_URGENCY_GROUPS,
   REPORT_URGENCY_TAGS,
+  resolveDefaultReportHazardTitle,
   stripDateStampsFromSubject,
   syncReportTitleForTypeSwitch,
   syncReportTitleUrgencyAndDate,
@@ -401,9 +403,20 @@ describe('ICS-201 Style Spot/Incident Report Header & Optional Map Attachment', 
   });
 
   it('formats report titles as [REPORT TYPE]: [SUBJECT] - [YYYY-MM-DD] [[URGENCY]] and verifies print polish', () => {
-    expect(REPORT_URGENCY_TAGS).toEqual(
-      expect.arrayContaining(['INCIDENT MONITORING', 'ACTION REQUIRED', 'EOC ACTIVATION'])
-    );
+    expect(REPORT_URGENCY_TAGS).toEqual([
+      'INFORMATION ONLY',
+      'INCIDENT MONITORING',
+      'ACTION REQUIRED',
+      'IMMEDIATE LIFE SAFETY',
+      'EOC ACTIVATION',
+    ]);
+    expect(REPORT_URGENCY_TAGS).not.toContain('ROUTINE / INFORMATIONAL');
+    expect(REPORT_URGENCY_GROUPS).toEqual([
+      ['INFORMATION ONLY'],
+      ['INCIDENT MONITORING'],
+      ['ACTION REQUIRED', 'IMMEDIATE LIFE SAFETY'],
+      ['EOC ACTIVATION'],
+    ]);
 
     const formatted = formatWatchReportTitle({
       reportType: 'SPOT_REPORT',
@@ -488,9 +501,9 @@ describe('ICS-201 Style Spot/Incident Report Header & Optional Map Attachment', 
     });
     expect(tokens.REPORT_TITLE).toBe('SPOT REPORT: WIND STORM - 2026-12-10 [INCIDENT MONITORING]');
 
-    // Single-line title/subject and unclipped emblem container on page 1
+    // Consolidated header title row and unclipped emblem container on page 1
     expect(watchReportTemplateHtml).toContain('white-space: nowrap;');
-    expect(watchReportTemplateHtml).toContain('class="report-title-bar"');
+    expect(watchReportTemplateHtml).toContain('class="header-title-row"');
     expect(watchReportTemplateHtml).toContain('width: 76px;');
     expect(watchReportTemplateHtml).toContain('width: 60px;');
     expect(watchReportTemplateHtml).toContain('max-width: 60px;');
@@ -513,6 +526,22 @@ describe('ICS-201 Style Spot/Incident Report Header & Optional Map Attachment', 
     expect(iorTitle).toBe(
       'INITIAL OPERATING REPORT: CASCADIA WIND STORM - 2026-12-10 [EOC ACTIVATION]'
     );
+
+    // Generic steady-state "Cascadia Watch Center" never leaks into header hazard title
+    expect(
+      resolveDefaultReportHazardTitle('Cascadia Watch Center', 'SPOT_REPORT', [
+        { text: 'WINTER WEATHER ADVISORY (King County) — Snow above 1500 ft' },
+      ])
+    ).toBe('WINTER WEATHER ADVISORY');
+    expect(
+      resolveDefaultReportHazardTitle('Cascadia Watch Center', 'SPOT_REPORT', [])
+    ).toBe('Spot Report');
+    expect(
+      resolveDefaultReportHazardTitle('Cascadia Watch Center', 'DAILY_SA_REPORT', [])
+    ).toBe('Daily Situational Awareness Report');
+    expect(
+      resolveDefaultReportHazardTitle('WIND STORM | 2026-12-10', 'SPOT_REPORT', [])
+    ).toBe('WIND STORM');
 
     const switchedToDsar = syncReportTitleForTypeSwitch(
       iorTitle,

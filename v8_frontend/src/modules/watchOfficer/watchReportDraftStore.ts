@@ -116,6 +116,15 @@ export function removeWatchReportDraftEntry(exerciseFlag: 0 | 1, id: string): Wa
   return next;
 }
 
+export function replaceWatchReportDraftEntries(
+  exerciseFlag: 0 | 1,
+  entries: WatchReportEntry[]
+): WatchReportEntry[] {
+  const normalized = entries.map(normalizeWatchReportEntry);
+  saveWatchReportDraftEntries(exerciseFlag, normalized);
+  return normalized;
+}
+
 export function updateWatchReportDraftEntry(
   exerciseFlag: 0 | 1,
   id: string,

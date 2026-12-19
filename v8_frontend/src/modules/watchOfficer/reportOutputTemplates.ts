@@ -37,6 +37,17 @@ import {
   type ReportPhotoAttachment,
 } from './reportAttachmentsModel';
 import {
+  buildRegionalEocStatusReportHtml,
+  buildSpecialNotesAndGeneralMessagesReportHtml,
+  buildWeatherAlertsBelowForecastHtml,
+  formatRegionalEocStatusPlainText,
+  formatSpecialNotesAndGeneralMessagesPlainText,
+  formatWeatherAlertsBelowForecastPlainText,
+  type ReportWeatherAlertItem,
+} from './reportSupplementalSections';
+import type { JurisdictionEocBoardState } from './jurisdictionEocStatusStore';
+import type { GeneralNoticeRecord } from '../eocOperations/eocOpsStore';
+import {
   buildPaginatedReportDocument,
   type PaginatedReportResult,
 } from './reportPaginationEngine';
@@ -127,6 +138,14 @@ export interface WatchReportPackageInput {
   timeZone?: string;
   /** Optional update/revision sequence number (>= 1 appends UPDATE N in the email subject) */
   updateNumber?: number;
+  /** Regional EOC Status board pulled from the Report Composer */
+  eocStatus?: JurisdictionEocBoardState | null;
+  /** Active NWS weather alerts rendered directly below the 7-Day Forecast */
+  weatherAlerts?: ReportWeatherAlertItem[] | null;
+  /** Watch Officer Special Notes / General Message rendered at the end of the report */
+  specialNotes?: string;
+  /** Active EOC General Message Notices rendered at the end of the report */
+  generalMessages?: GeneralNoticeRecord[];
 }
 
 export interface FormattedEmailOutput {
@@ -238,6 +257,11 @@ function resolveUpdateRevisionNumber(input: WatchReportPackageInput): number {
   if (idMatch) {
     const parsed = Number.parseInt(idMatch[1], 10);
     if (Number.isFinite(parsed) && parsed >= 1) return parsed;
+  }
+  const compactMatch = (input.header.reportId || '').trim().match(/^\d{6}-[A-Z0-9]{2,6}-(\d{2,3})$/i);
+  if (compactMatch) {
+    const version = Number.parseInt(compactMatch[1], 10);
+    if (Number.isFinite(version) && version >= 2) return version - 1;
   }
   return 0;
 }
@@ -727,22 +751,8 @@ export function buildSingleParagraphExecutiveSummary(
 
 export function buildExecutiveSummaryBoxHtml(input: WatchReportPackageInput): string {
   const summary = buildSingleParagraphExecutiveSummary(input);
-  const provenanceBadge = summary.isAiDrafted
-    ? '<span class="status-badge status-ai-draft">AI-DRAFTED SUMMARY</span>'
-    : '<span class="status-badge status-verified">WATCH OFFICER SUMMARY</span>';
-  const verificationBadge = summary.isUnconfirmed
-    ? '<span class="status-badge status-unconfirmed">[UNCONFIRMED]</span>'
-    : '<span class="status-badge status-verified">VERIFIED</span>';
-
   return `<div class="executive-summary-box report-atomic-block" aria-label="Executive Summary">
       <p class="executive-summary-text">${escapeTemplateText(summary.paragraph)}</p>
-      <div class="executive-summary-meta">
-        ${provenanceBadge}
-        ${verificationBadge}
-        <span><strong>Source:</strong> ${escapeTemplateText(summary.sourceAttribution)}</span>
-        <span aria-hidden="true">·</span>
-        <span><strong>Updated:</strong> ${escapeTemplateText(summary.timestampDisplay)}</span>
-      </div>
     </div>`;
 }
 
@@ -847,17 +857,13 @@ export function buildFormattedEmailReport(input: WatchReportPackageInput): Forma
   }
   plainLines.push(subject);
   plainLines.push('='.repeat(Math.min(subject.length, 84)));
-  plainLines.push(`Report Type: ${reportTypeHero}`);
-  plainLines.push(`Organization: ${brand.headerOrganization}`);
-  plainLines.push(
-    `Incident / Event: ${input.missionName} | Date / Time: ${preparedAtDisplay}`
-  );
+  plainLines.push(`Report Type: ${reportTypeHero} | Concern / Urgency: ${urgencyUpper}`);
+  plainLines.push(`Hazard / Alert: ${assembledTitle}`);
+  plainLines.push(`Report ID: ${incidentId} | Date / Time: ${preparedAtDisplay}`);
   if (brand.operatingAuthorityLine) {
     plainLines.push(`Operating Authority: ${brand.operatingAuthorityLine}`);
   }
-  plainLines.push(
-    `Report ID: ${incidentId} | Concern / Urgency: ${urgencyUpper} | Provenance: ${verificationLine}`
-  );
+  plainLines.push(`Provenance: ${verificationLine}`);
   plainLines.push('');
 
   const execSummary = buildSingleParagraphExecutiveSummary(input);
@@ -869,9 +875,6 @@ export function buildFormattedEmailReport(input: WatchReportPackageInput): Forma
   plainLines.push(input.femaLifelines && input.femaLifelines.length > 0 ? '2. SUMMARY' : 'SUMMARY');
   plainLines.push('----------');
   plainLines.push(execSummary.paragraph);
-  plainLines.push(
-    `[${execSummary.provenanceLabel}] Source: ${execSummary.sourceAttribution} · Updated: ${execSummary.timestampDisplay}`
-  );
   plainLines.push('');
 
   for (const block of structured.blocks) {
@@ -895,8 +898,25 @@ export function buildFormattedEmailReport(input: WatchReportPackageInput): Forma
     plainLines.push('');
   }
 
+  const hasExplicitWeatherAlerts =
+    input.weatherAlerts !== undefined && input.weatherAlerts !== null;
+
   if (input.sevenDayForecast && input.sevenDayForecast.days.length > 0) {
-    plainLines.push(...formatSevenDayForecastPlainText(input.sevenDayForecast, effectiveTz));
+    plainLines.push(
+      ...formatSevenDayForecastPlainText(input.sevenDayForecast, effectiveTz, {
+        suppressInlineAlerts: hasExplicitWeatherAlerts,
+      })
+    );
+  }
+
+  if (hasExplicitWeatherAlerts && input.weatherAlerts) {
+    plainLines.push(
+      ...formatWeatherAlertsBelowForecastPlainText(input.weatherAlerts, effectiveTz)
+    );
+  }
+
+  if (input.eocStatus) {
+    plainLines.push(...formatRegionalEocStatusPlainText(input.eocStatus, effectiveTz));
   }
 
   if (input.procedureChecklist?.includeInReport) {
@@ -919,6 +939,15 @@ export function buildFormattedEmailReport(input: WatchReportPackageInput): Forma
         `${idx + 1}. [${entry.status}] ${entry.text} — ${entry.source} (${entry.timestamp})`
       );
     });
+  }
+
+  const specialNotesPlain = formatSpecialNotesAndGeneralMessagesPlainText({
+    specialNotes: input.specialNotes,
+    generalMessages: input.generalMessages,
+    timeZone: effectiveTz,
+  });
+  if (specialNotesPlain.length > 0) {
+    plainLines.push('', ...specialNotesPlain);
   }
 
   plainLines.push('', '---');
@@ -974,8 +1003,22 @@ export function buildFormattedEmailReport(input: WatchReportPackageInput): Forma
       : '';
   const forecastEmailHtml =
     input.sevenDayForecast && input.sevenDayForecast.days.length > 0
-      ? buildSevenDayForecastReportHtml(input.sevenDayForecast, effectiveTz)
+      ? buildSevenDayForecastReportHtml(input.sevenDayForecast, effectiveTz, {
+          suppressInlineAlertCallout: hasExplicitWeatherAlerts,
+        })
       : '';
+  const weatherAlertsEmailHtml =
+    hasExplicitWeatherAlerts && input.weatherAlerts
+      ? buildWeatherAlertsBelowForecastHtml(input.weatherAlerts, effectiveTz)
+      : '';
+  const eocStatusEmailHtml = input.eocStatus
+    ? buildRegionalEocStatusReportHtml(input.eocStatus, effectiveTz)
+    : '';
+  const specialNotesEmailHtml = buildSpecialNotesAndGeneralMessagesReportHtml({
+    specialNotes: input.specialNotes,
+    generalMessages: input.generalMessages,
+    timeZone: effectiveTz,
+  });
   const checklistEmailHtml = input.procedureChecklist?.includeInReport
     ? buildProcedureChecklistReportHtml(input.procedureChecklist, input.isExerciseMode)
     : '';
@@ -988,10 +1031,7 @@ export function buildFormattedEmailReport(input: WatchReportPackageInput): Forma
   const emailSummaryHeading = hasEmailLifelines ? '2. SUMMARY' : 'SUMMARY';
   const emailSummaryBoxHtml = `<div style="margin:0 0 12px 0;padding:10px 12px;border:1px solid #94a3b8;border-left:4px solid #b45309;border-radius:4px;background:#f8fafc;">
       <div style="font-size:12px;font-weight:800;text-transform:uppercase;color:#0f172a;margin-bottom:6px;">${escapeTemplateText(emailSummaryHeading)}</div>
-      <p style="margin:0 0 6px 0;font-size:13px;line-height:1.48;color:#111827;overflow-wrap:anywhere;word-break:break-word;">${escapeTemplateText(execSummary.paragraph)}</p>
-      <div style="font-size:11px;font-weight:700;color:#334155;">
-        <strong>${escapeTemplateText(execSummary.provenanceLabel)}</strong> · <strong>Source:</strong> ${escapeTemplateText(execSummary.sourceAttribution)} · <strong>Updated:</strong> ${escapeTemplateText(execSummary.timestampDisplay)}
-      </div>
+      <p style="margin:0;font-size:13px;line-height:1.48;color:#111827;overflow-wrap:anywhere;word-break:break-word;">${escapeTemplateText(execSummary.paragraph)}</p>
     </div>`;
 
   const htmlBody = `<!DOCTYPE html>
@@ -1018,11 +1058,20 @@ export function buildFormattedEmailReport(input: WatchReportPackageInput): Forma
         : ''
     }
     <tr>
-      <td style="background:#0B1120;color:#f8fafc;padding:14px 18px;border-bottom:4px solid #F59E0B;">
-        <div style="font-size:18px;font-weight:900;letter-spacing:0.04em;text-transform:uppercase;color:#FBBF24;line-height:1.15;">${escapeTemplateText(reportTypeHero)}</div>
-        <div style="margin-top:2px;font-size:11px;font-weight:800;letter-spacing:0.03em;text-transform:uppercase;color:#e2e8f0;">${escapeTemplateText(brand.headerOrganization)}</div>
-        <div style="margin-top:3px;font-size:11px;font-weight:600;color:#e2e8f0;line-height:1.4;min-width:0;overflow-wrap:anywhere;">
-          <strong style="color:#ffffff;">Incident / Event:</strong> ${escapeTemplateText(input.missionName)}
+      <td style="background:#0B1120;color:#f8fafc;padding:12px 16px;border-bottom:4px solid #F59E0B;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;">
+          <tr>
+            <td style="vertical-align:top;">
+              <div style="font-size:13px;font-weight:900;letter-spacing:0.05em;text-transform:uppercase;color:#FBBF24;line-height:1.2;">${escapeTemplateText(reportTypeHero)}</div>
+            </td>
+            <td align="right" style="vertical-align:top;padding-left:10px;">
+              <span style="display:inline-block;padding:2px 8px;border-radius:4px;background:#0f172a;color:#fef3c7;border:1.5px solid #F59E0B;font-size:10px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;white-space:nowrap;">${escapeTemplateText(urgencyUpper)}</span>
+            </td>
+          </tr>
+        </table>
+        <div class="email-subject-title" style="margin-top:3px;font-size:17px;font-weight:900;color:#ffffff;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${escapeTemplateText(assembledTitle)}</div>
+        <div style="margin-top:4px;font-size:11px;font-weight:600;color:#e2e8f0;line-height:1.35;min-width:0;overflow-wrap:anywhere;">
+          <strong style="color:#ffffff;">Report ID:</strong> ${escapeTemplateText(incidentId)}
           <span style="margin:0 6px;color:#94a3b8;" aria-hidden="true">|</span>
           <strong style="color:#ffffff;">Date / Time:</strong> ${escapeTemplateText(preparedAtDisplay)}
         </div>
@@ -1031,32 +1080,24 @@ export function buildFormattedEmailReport(input: WatchReportPackageInput): Forma
             ? `<div style="font-size:11px;font-weight:700;color:#cbd5e1;margin-top:2px;">${escapeTemplateText(brand.operatingAuthorityLine)}</div>`
             : ''
         }
-        <div class="email-subject-title" style="margin-top:6px;font-size:14px;font-weight:800;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${escapeTemplateText(assembledTitle)}</div>
       </td>
     </tr>
     <tr>
       <td style="padding:14px 18px;">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;margin:0 0 12px 0;border-collapse:collapse;">
-          <tr>
-            <td style="font-size:12px;color:#334155;vertical-align:middle;">
-              <strong>Report ID:</strong> ${escapeTemplateText(incidentId)}
-            </td>
-            <td align="right" style="vertical-align:middle;">
-              <span style="display:inline-block;padding:2px 8px;border-radius:4px;background:#0f172a;color:#fef3c7;border:1.5px solid #92400e;font-size:10px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;">${escapeTemplateText(urgencyUpper)}</span>
-            </td>
-          </tr>
-        </table>
         ${lifelinesEmailHtml}
         ${emailSummaryBoxHtml}
         ${sectionsHtml}
         ${mapEmailBlock}
         ${forecastEmailHtml}
+        ${weatherAlertsEmailHtml}
+        ${eocStatusEmailHtml}
         ${checklistEmailHtml}
         ${photosEmailHtml}
         <div style="margin:0 0 6px 0;">
           <h3 style="margin:0 0 6px 0;font-size:12px;font-weight:800;text-transform:uppercase;color:#0f172a;">Operational Entries (${cleanEntries.length})</h3>
           ${entriesHtml}
         </div>
+        ${specialNotesEmailHtml}
       </td>
     </tr>
     <tr>

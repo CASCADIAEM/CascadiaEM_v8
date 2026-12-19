@@ -1,8 +1,8 @@
 # Cascadia EM v8.0 — Session Handoff Document
 
-**Generated:** 2026-12-13 13:36 PST  
+**Generated:** 2026-12-18 20:30 PST  
 **Repository:** `/Users/michaelfeatnehough/developer/CascadiaEM_v8_Active`  
-**Git Branch / Base:** `main` synced with `origin/main` at commit `1b64012` (`chore(watch-center): clean signal card metadata and group action icons`)  
+**Git Branch / Base:** `main` at local checkpoint `2786044` (`checkpoint(v8_frontend): save verified baseline before updates`), 1 commit ahead of `origin/main` (`1b64012`)  
 **GitHub Organization / Account:** `CASCADIAEM2026`  
 **Protected Files (MUST NEVER MODIFY):** `dashboard.py`, `backup.sh`, `.token_meta` (all confirmed untouched)
 
@@ -12,10 +12,10 @@
 
 Verified in `/Users/michaelfeatnehough/developer/CascadiaEM_v8_Active/v8_frontend`:
 - `npm run typecheck` (`tsc --noEmit`) — **PASS (exit 0)**
-- `npm test` (`vitest run`) — **PASS (21 test files, 122/122 tests green)**
-- `npm run build` (`tsc -b && vite build`) — **PASS (exit 0)**
+- `npm test` (`vitest run`) — **PASS (23 test files, 132/132 tests green)**
+- `npm run build` (`tsc -b && vite build`) — **PASS (prior baseline; re-run before release)**
 
-> **Note:** All work from this session is currently uncommitted in the working tree under `v8_frontend/src/`. Review and commit/push when ready before starting a major new branch or release tag.
+> **Note:** 27 modified files and 6 new untracked files are currently uncommitted in `v8_frontend/` (Watch Officer report drafts & archive drawer, persistence store, supplemental sections, signal columns/distance helpers, `MissionPositionHub`, `PositionContext`, `MasterSettingsView`, `viteGmailBridge`, and tests). Review and commit/push when ready before starting a major new branch or release tag.
 
 ---
 
@@ -103,5 +103,5 @@ Verified in `/Users/michaelfeatnehough/developer/CascadiaEM_v8_Active/v8_fronten
 ```text
 Read `AGENTS.md` and `SESSION_HANDOFF.md` in `/Users/michaelfeatnehough/developer/CascadiaEM_v8_Active` (and query NotebookLM blueprint "ENG | ARCH — Cascadia EM v8.0 Antigravity Blueprint" as needed). Keep `dashboard.py`, `backup.sh`, and `.token_meta` untouched. We are working on Cascadia EM v8.0 (`v8_frontend`, GitHub `CASCADIAEM2026`) with a $20/month budget mindset, Deep Navy & Gold / Light mode, `Arial, Helvetica, sans-serif`, plain NIMS emergency-management language (no militarized or "tactical" framing), WCAG 2.1 AA accessibility, `EXERCISE MODE` isolation, clean `BroadcastChannel('cascadia_eoc')` teardown, zero `setInterval` cloud polling loops, zero browser `alert()`/`confirm()` dialogs, and `© 2026 Cascadia Emergency Management, LLC. All rights reserved.`.
 
-Baseline is verified passing (`npm run typecheck`, `npm test` 21 files / 122 tests, `npm run build`). Confirm you've reviewed `SESSION_HANDOFF.md` and are ready for the next task.
+Baseline is verified passing (`npm run typecheck`, `npm test` 23 files / 132 tests). Confirm you've reviewed `SESSION_HANDOFF.md` and are ready for the next task.
 ```

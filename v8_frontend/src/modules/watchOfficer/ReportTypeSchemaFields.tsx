@@ -26,9 +26,9 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
 }) => {
   if (reportType === 'SPOT_REPORT') {
     return (
-      <div className="space-y-3 pt-1">
-        <div className="space-y-1">
-          <label htmlFor="sr-window" className="block text-xs font-bold text-slate-200">
+      <div className="space-y-3.5 pt-1">
+        <div className="space-y-1.5">
+          <label htmlFor="sr-window" className="block text-sm font-bold text-slate-200">
             Timing / Effective Window
           </label>
           <input
@@ -41,18 +41,18 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
               }))
             }
             placeholder="e.g., 2026-12-10 14:00–22:00 PT"
-            className="eoc-input adaptive-control text-xs"
+            className="eoc-input adaptive-control text-base"
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="space-y-1">
-            <label htmlFor="sr-briefing" className="block text-xs font-bold text-slate-200">
+        <div className="grid grid-cols-1 gap-3.5">
+          <div className="space-y-1.5">
+            <label htmlFor="sr-briefing" className="block text-sm font-bold text-slate-200">
               Briefing Summary / Current Situation
             </label>
             <textarea
               id="sr-briefing"
-              rows={2}
+              rows={3}
               value={schema.spot.briefingSummary}
               onChange={(e) =>
                 onChange((prev) => ({
@@ -61,16 +61,16 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
                 }))
               }
               placeholder="Time-sensitive situational summary..."
-              className="eoc-input text-xs"
+              className="eoc-input text-base leading-relaxed"
             />
           </div>
-          <div className="space-y-1">
-            <label htmlFor="sr-impacts" className="block text-xs font-bold text-slate-200">
+          <div className="space-y-1.5">
+            <label htmlFor="sr-impacts" className="block text-sm font-bold text-slate-200">
               Known &amp; Projected Impacts
             </label>
             <textarea
               id="sr-impacts"
-              rows={2}
+              rows={3}
               value={schema.spot.knownAndProjectedImpacts}
               onChange={(e) =>
                 onChange((prev) => ({
@@ -79,16 +79,16 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
                 }))
               }
               placeholder="Utilities, roadways, critical facilities, community lifelines..."
-              className="eoc-input text-xs"
+              className="eoc-input text-base leading-relaxed"
             />
           </div>
-          <div className="space-y-1">
-            <label htmlFor="sr-actions" className="block text-xs font-bold text-slate-200">
+          <div className="space-y-1.5">
+            <label htmlFor="sr-actions" className="block text-sm font-bold text-slate-200">
               Potential Actions / Protective Measures
             </label>
             <textarea
               id="sr-actions"
-              rows={2}
+              rows={3}
               value={schema.spot.potentialActions}
               onChange={(e) =>
                 onChange((prev) => ({
@@ -97,7 +97,7 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
                 }))
               }
               placeholder="Recommended protective measures, partner alerts, standby posture..."
-              className="eoc-input text-xs"
+              className="eoc-input text-base leading-relaxed"
             />
           </div>
         </div>
@@ -107,20 +107,20 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
 
   if (reportType === 'INCIDENT_REPORT') {
     return (
-      <div className="space-y-3 pt-1">
-        <div className="text-[11px] font-semibold text-slate-300 bg-[#111d35] border border-[#2c3e66] rounded-lg px-3 py-1.5">
+      <div className="space-y-3.5 pt-1">
+        <div className="text-xs font-semibold text-slate-200 bg-[#111d35] border border-[#2c3e66] rounded-lg px-3.5 py-2">
           Standalone Operational Action Report — Carries forward Spot Report details and aligns with{' '}
           <strong className="text-[#FBBF24]">ICS-201 / ICS-202 / ICS-203</strong> (informs formal IAP inputs without replacing a full IAP).
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1">
-            <label htmlFor="ir-briefing" className="block text-xs font-bold text-slate-200">
+        <div className="grid grid-cols-1 gap-3.5">
+          <div className="space-y-1.5">
+            <label htmlFor="ir-briefing" className="block text-sm font-bold text-slate-200">
               Situation Summary (Carried Forward · ICS-201)
             </label>
             <textarea
               id="ir-briefing"
-              rows={2}
+              rows={3}
               value={schema.incident.briefingSummary}
               onChange={(e) =>
                 onChange((prev) => ({
@@ -129,16 +129,16 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
                 }))
               }
               placeholder="Current incident scope, hazard status, and verified conditions..."
-              className="eoc-input text-xs"
+              className="eoc-input text-base leading-relaxed"
             />
           </div>
-          <div className="space-y-1">
-            <label htmlFor="ir-impacts" className="block text-xs font-bold text-slate-200">
+          <div className="space-y-1.5">
+            <label htmlFor="ir-impacts" className="block text-sm font-bold text-slate-200">
               Known &amp; Projected Impacts
             </label>
             <textarea
               id="ir-impacts"
-              rows={2}
+              rows={3}
               value={schema.incident.knownAndProjectedImpacts}
               onChange={(e) =>
                 onChange((prev) => ({
@@ -147,19 +147,19 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
                 }))
               }
               placeholder="Life-safety, infrastructure, shelter, and lifeline impacts..."
-              className="eoc-input text-xs"
+              className="eoc-input text-base leading-relaxed"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="space-y-1">
-            <label htmlFor="ir-team" className="block text-xs font-bold text-slate-200">
+        <div className="grid grid-cols-1 gap-3.5">
+          <div className="space-y-1.5">
+            <label htmlFor="ir-team" className="block text-sm font-bold text-slate-200">
               Team Standby / Activation
             </label>
             <textarea
               id="ir-team"
-              rows={2}
+              rows={3}
               value={schema.incident.teamStandbyOrActivation}
               onChange={(e) =>
                 onChange((prev) => ({
@@ -167,16 +167,16 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
                   incident: { ...prev.incident, teamStandbyOrActivation: e.target.value },
                 }))
               }
-              className="eoc-input text-xs"
+              className="eoc-input text-base leading-relaxed"
             />
           </div>
-          <div className="space-y-1">
-            <label htmlFor="ir-facility" className="block text-xs font-bold text-slate-200">
+          <div className="space-y-1.5">
+            <label htmlFor="ir-facility" className="block text-sm font-bold text-slate-200">
               Facility &amp; Resource Staging
             </label>
             <textarea
               id="ir-facility"
-              rows={2}
+              rows={3}
               value={schema.incident.facilityAndResourceStaging}
               onChange={(e) =>
                 onChange((prev) => ({
@@ -184,16 +184,16 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
                   incident: { ...prev.incident, facilityAndResourceStaging: e.target.value },
                 }))
               }
-              className="eoc-input text-xs"
+              className="eoc-input text-base leading-relaxed"
             />
           </div>
-          <div className="space-y-1">
-            <label htmlFor="ir-timelines" className="block text-xs font-bold text-slate-200">
+          <div className="space-y-1.5">
+            <label htmlFor="ir-timelines" className="block text-sm font-bold text-slate-200">
               Reporting &amp; Staging Timelines
             </label>
             <textarea
               id="ir-timelines"
-              rows={2}
+              rows={3}
               value={schema.incident.reportingAndStagingTimelines}
               onChange={(e) =>
                 onChange((prev) => ({
@@ -201,19 +201,19 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
                   incident: { ...prev.incident, reportingAndStagingTimelines: e.target.value },
                 }))
               }
-              className="eoc-input text-xs"
+              className="eoc-input text-base leading-relaxed"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1">
-            <label htmlFor="ir-ics201" className="block text-xs font-bold text-slate-200">
+        <div className="grid grid-cols-1 gap-3.5">
+          <div className="space-y-1.5">
+            <label htmlFor="ir-ics201" className="block text-sm font-bold text-slate-200">
               Initial Actions &amp; Operational Status (ICS-201)
             </label>
             <textarea
               id="ir-ics201"
-              rows={2}
+              rows={3}
               value={schema.incident.ics201InitialActions}
               onChange={(e) =>
                 onChange((prev) => ({
@@ -222,16 +222,16 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
                 }))
               }
               placeholder="Actions taken, notifications issued, initial resource assignments..."
-              className="eoc-input text-xs"
+              className="eoc-input text-base leading-relaxed"
             />
           </div>
-          <div className="space-y-1">
-            <label htmlFor="ir-ics202-obj" className="block text-xs font-bold text-slate-200">
+          <div className="space-y-1.5">
+            <label htmlFor="ir-ics202-obj" className="block text-sm font-bold text-slate-200">
               Operational Objectives (ICS-202)
             </label>
             <textarea
               id="ir-ics202-obj"
-              rows={2}
+              rows={3}
               value={schema.incident.ics202Objectives}
               onChange={(e) =>
                 onChange((prev) => ({
@@ -239,11 +239,11 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
                   incident: { ...prev.incident, ics202Objectives: e.target.value },
                 }))
               }
-              className="eoc-input text-xs"
+              className="eoc-input text-base leading-relaxed"
             />
           </div>
-          <div className="space-y-1">
-            <label htmlFor="ir-ics202-safety" className="block text-xs font-bold text-slate-200">
+          <div className="space-y-1.5">
+            <label htmlFor="ir-ics202-safety" className="block text-sm font-bold text-slate-200">
               Safety Message (ICS-202)
             </label>
             <input
@@ -255,11 +255,11 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
                   incident: { ...prev.incident, ics202SafetyMessage: e.target.value },
                 }))
               }
-              className="eoc-input adaptive-control text-xs"
+              className="eoc-input adaptive-control text-base"
             />
           </div>
-          <div className="space-y-1">
-            <label htmlFor="ir-ics203" className="block text-xs font-bold text-slate-200">
+          <div className="space-y-1.5">
+            <label htmlFor="ir-ics203" className="block text-sm font-bold text-slate-200">
               Organization / Supervisory Assignments (ICS-203)
             </label>
             <input
@@ -271,13 +271,13 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
                   incident: { ...prev.incident, ics203OrgAssignments: e.target.value },
                 }))
               }
-              className="eoc-input adaptive-control text-xs"
+              className="eoc-input adaptive-control text-base"
             />
           </div>
         </div>
 
-        <div className="space-y-1">
-          <label htmlFor="ir-iap-refs" className="block text-xs font-bold text-slate-200">
+        <div className="space-y-1.5">
+          <label htmlFor="ir-iap-refs" className="block text-sm font-bold text-slate-200">
             Optional Planning / Resource References (IAP Input)
           </label>
           <input
@@ -289,7 +289,7 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
                 incident: { ...prev.incident, iapInputReferences: e.target.value },
               }))
             }
-            className="eoc-input adaptive-control text-xs"
+            className="eoc-input adaptive-control text-base"
           />
         </div>
       </div>
@@ -298,10 +298,10 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
 
   if (reportType === 'INITIAL_OPERATING_REPORT') {
     return (
-      <div className="space-y-3 pt-1">
+      <div className="space-y-3.5 pt-1">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1">
-            <label htmlFor="ior-posture" className="block text-xs font-bold text-slate-200">
+          <div className="space-y-1.5">
+            <label htmlFor="ior-posture" className="block text-sm font-bold text-slate-200">
               Activation Level / Posture
             </label>
             <input
@@ -313,11 +313,11 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
                   ior: { ...prev.ior, activationLevelPosture: e.target.value },
                 }))
               }
-              className="eoc-input adaptive-control text-xs font-bold"
+              className="eoc-input adaptive-control text-base font-bold"
             />
           </div>
-          <div className="space-y-1">
-            <label htmlFor="ior-reporting" className="block text-xs font-bold text-slate-200">
+          <div className="space-y-1.5">
+            <label htmlFor="ior-reporting" className="block text-sm font-bold text-slate-200">
               Reporting Location, Date &amp; Time
             </label>
             <input
@@ -329,19 +329,19 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
                   ior: { ...prev.ior, reportingLocationDateTime: e.target.value },
                 }))
               }
-              className="eoc-input adaptive-control text-xs"
+              className="eoc-input adaptive-control text-base"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1">
-            <label htmlFor="ior-teams" className="block text-xs font-bold text-slate-200">
+        <div className="grid grid-cols-1 gap-3.5">
+          <div className="space-y-1.5">
+            <label htmlFor="ior-teams" className="block text-sm font-bold text-slate-200">
               Activated Teams / Personnel / Roles
             </label>
             <textarea
               id="ior-teams"
-              rows={2}
+              rows={3}
               value={schema.ior.activatedTeamsPersonnelRoles}
               onChange={(e) =>
                 onChange((prev) => ({
@@ -349,16 +349,16 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
                   ior: { ...prev.ior, activatedTeamsPersonnelRoles: e.target.value },
                 }))
               }
-              className="eoc-input text-xs"
+              className="eoc-input text-base leading-relaxed"
             />
           </div>
-          <div className="space-y-1">
-            <label htmlFor="ior-assignments" className="block text-xs font-bold text-slate-200">
+          <div className="space-y-1.5">
+            <label htmlFor="ior-assignments" className="block text-sm font-bold text-slate-200">
               Assignments
             </label>
             <textarea
               id="ior-assignments"
-              rows={2}
+              rows={3}
               value={schema.ior.assignments}
               onChange={(e) =>
                 onChange((prev) => ({
@@ -366,16 +366,16 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
                   ior: { ...prev.ior, assignments: e.target.value },
                 }))
               }
-              className="eoc-input text-xs"
+              className="eoc-input text-base leading-relaxed"
             />
           </div>
-          <div className="space-y-1">
-            <label htmlFor="ior-safety" className="block text-xs font-bold text-slate-200">
+          <div className="space-y-1.5">
+            <label htmlFor="ior-safety" className="block text-sm font-bold text-slate-200">
               Safety Message
             </label>
             <textarea
               id="ior-safety"
-              rows={2}
+              rows={3}
               value={schema.ior.safetyMessage}
               onChange={(e) =>
                 onChange((prev) => ({
@@ -383,16 +383,16 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
                   ior: { ...prev.ior, safetyMessage: e.target.value },
                 }))
               }
-              className="eoc-input text-xs"
+              className="eoc-input text-base leading-relaxed"
             />
           </div>
-          <div className="space-y-1">
-            <label htmlFor="ior-weather" className="block text-xs font-bold text-slate-200">
+          <div className="space-y-1.5">
+            <label htmlFor="ior-weather" className="block text-sm font-bold text-slate-200">
               Weather / Environmental Conditions
             </label>
             <textarea
               id="ior-weather"
-              rows={2}
+              rows={3}
               value={schema.ior.weatherEnvironmentalConditions}
               onChange={(e) =>
                 onChange((prev) => ({
@@ -400,7 +400,7 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
                   ior: { ...prev.ior, weatherEnvironmentalConditions: e.target.value },
                 }))
               }
-              className="eoc-input text-xs"
+              className="eoc-input text-base leading-relaxed"
             />
           </div>
         </div>
@@ -410,9 +410,9 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
 
   // DAILY_SA_REPORT (DSAR)
   return (
-    <div className="space-y-3 pt-1">
-      <div className="space-y-1">
-        <label htmlFor="dsar-op-context" className="block text-xs font-bold text-slate-200">
+    <div className="space-y-3.5 pt-1">
+      <div className="space-y-1.5">
+        <label htmlFor="dsar-op-context" className="block text-sm font-bold text-slate-200">
           Operational Period Context
         </label>
         <input
@@ -424,18 +424,18 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
               dsar: { ...prev.dsar, operationalPeriodContext: e.target.value },
             }))
           }
-          className="eoc-input adaptive-control text-xs"
+          className="eoc-input adaptive-control text-base"
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="space-y-1">
-          <label htmlFor="dsar-summary" className="block text-xs font-bold text-slate-200">
+      <div className="grid grid-cols-1 gap-3.5">
+        <div className="space-y-1.5">
+          <label htmlFor="dsar-summary" className="block text-sm font-bold text-slate-200">
             Active Monitoring / Response Summary
           </label>
           <textarea
             id="dsar-summary"
-            rows={3}
+            rows={4}
             value={schema.dsar.activeMonitoringSummary}
             onChange={(e) =>
               onChange((prev) => ({
@@ -444,17 +444,17 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
               }))
             }
             placeholder="Daily watch summary across active hazards, incidents, and partner feeds..."
-            className="eoc-input text-xs"
+            className="eoc-input text-base leading-relaxed"
           />
         </div>
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <label htmlFor="dsar-outlook" className="block text-xs font-bold text-slate-200">
+            <label htmlFor="dsar-outlook" className="block text-sm font-bold text-slate-200">
               Weather &amp; Hazard Outlook
             </label>
             <div className="flex items-center gap-2">
               {dsarWeatherFreshness && (
-                <span className="text-[11px] font-semibold text-slate-300">
+                <span className="text-xs font-semibold text-slate-300">
                   {dsarWeatherFreshness}
                 </span>
               )}
@@ -465,12 +465,12 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
                   disabled={isRefreshingDsarWeather}
                   title="Pull current NWS weather alerts, USGS regional seismic activity, and local Watch Desk signals into the DSAR outlook without clearing your existing entries"
                   aria-label="Refresh Weather and Hazard Outlook"
-                  className="eoc-button px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-[#FBBF24]"
+                  className="eoc-button px-2.5 py-1 text-xs font-extrabold inline-flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-[#FBBF24]"
                 >
                   {isRefreshingDsarWeather ? (
-                    <RefreshCw size={12} className="animate-spin text-[#FBBF24]" aria-hidden="true" />
+                    <RefreshCw size={13} className="animate-spin text-[#FBBF24]" aria-hidden="true" />
                   ) : (
-                    <CloudSun size={12} className="text-[#FBBF24]" aria-hidden="true" />
+                    <CloudSun size={13} className="text-[#FBBF24]" aria-hidden="true" />
                   )}
                   <span>{isRefreshingDsarWeather ? 'Refreshing...' : 'Refresh Outlook'}</span>
                 </button>
@@ -479,7 +479,7 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
           </div>
           <textarea
             id="dsar-outlook"
-            rows={3}
+            rows={4}
             value={schema.dsar.weatherAndHazardOutlook}
             onChange={(e) =>
               onChange((prev) => ({
@@ -487,20 +487,20 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
                 dsar: { ...prev.dsar, weatherAndHazardOutlook: e.target.value },
               }))
             }
-            className="eoc-input text-xs"
+            className="eoc-input text-base leading-relaxed"
           />
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="space-y-1">
+      <div className="grid grid-cols-1 gap-3.5">
+        <div className="space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <label htmlFor="dsar-readiness" className="block text-xs font-bold text-slate-200">
+            <label htmlFor="dsar-readiness" className="block text-sm font-bold text-slate-200">
               Readiness Summary (Teams, Facilities &amp; Resources)
             </label>
             <div className="flex items-center gap-2">
               {dsarReadinessFreshness && schema.dsar.readinessSummary && (
-                <span className="text-[11px] font-semibold text-slate-300">
+                <span className="text-xs font-semibold text-slate-300">
                   {dsarReadinessFreshness}
                 </span>
               )}
@@ -510,9 +510,9 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
                   onClick={onInsertDsarReadiness}
                   title="Insert a current readiness snapshot covering operational teams/units, facilities posture, personnel, and available resources without altering existing entries"
                   aria-label="Insert Readiness Summary into DSAR"
-                  className="eoc-button px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-[#FBBF24]"
+                  className="eoc-button px-2.5 py-1 text-xs font-extrabold inline-flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-[#FBBF24]"
                 >
-                  <Building2 size={12} className="text-[#FBBF24]" aria-hidden="true" />
+                  <Building2 size={13} className="text-[#FBBF24]" aria-hidden="true" />
                   <span>Insert Readiness Summary</span>
                 </button>
               )}
@@ -520,7 +520,7 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
           </div>
           <textarea
             id="dsar-readiness"
-            rows={3}
+            rows={4}
             value={schema.dsar.readinessSummary || ''}
             onChange={(e) =>
               onChange((prev) => ({
@@ -529,16 +529,16 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
               }))
             }
             placeholder="Operational units deployed/staging, facility posture, available equipment & personnel readiness..."
-            className="eoc-input text-xs"
+            className="eoc-input text-base leading-relaxed"
           />
         </div>
-        <div className="space-y-1">
-          <label htmlFor="dsar-turnover" className="block text-xs font-bold text-slate-200">
+        <div className="space-y-1.5">
+          <label htmlFor="dsar-turnover" className="block text-sm font-bold text-slate-200">
             Watch Turnover &amp; Priorities
           </label>
           <textarea
             id="dsar-turnover"
-            rows={3}
+            rows={4}
             value={schema.dsar.watchTurnoverPriorities}
             onChange={(e) =>
               onChange((prev) => ({
@@ -546,7 +546,7 @@ export const ReportTypeSchemaFields: React.FC<ReportTypeSchemaFieldsProps> = ({
                 dsar: { ...prev.dsar, watchTurnoverPriorities: e.target.value },
               }))
             }
-            className="eoc-input text-xs"
+            className="eoc-input text-base leading-relaxed"
           />
         </div>
       </div>

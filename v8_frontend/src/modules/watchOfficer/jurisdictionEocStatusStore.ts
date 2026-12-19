@@ -130,12 +130,18 @@ export function loadJurisdictionEocState(): JurisdictionEocBoardState {
         }
       }
     }
+    const rawAwc = {
+      ...fallback.seocAwc,
+      ...(parsed.seocAwc || {}),
+    };
+    const isDec10PlaceholderAwc =
+      /wa emd alert & warning center — phone disruption/i.test(rawAwc.headline || '') &&
+      typeof rawAwc.updatedAt === 'string' &&
+      rawAwc.updatedAt.startsWith('2026-12-10');
+
     return {
       jurisdictions: mergedJurisdictions,
-      seocAwc: {
-        ...fallback.seocAwc,
-        ...(parsed.seocAwc || {}),
-      },
+      seocAwc: isDec10PlaceholderAwc ? fallback.seocAwc : rawAwc,
     };
   } catch {
     return fallback;

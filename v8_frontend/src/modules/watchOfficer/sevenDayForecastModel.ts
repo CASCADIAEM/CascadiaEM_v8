@@ -1423,7 +1423,8 @@ export function weatherIconSvgMarkup(icon: WeatherIconKind, color = '#0f172a'): 
  */
 export function buildSevenDayForecastReportHtml(
   forecast: SevenDayForecastState | null,
-  timeZone: string = DEFAULT_REPORT_TIME_ZONE
+  timeZone: string = DEFAULT_REPORT_TIME_ZONE,
+  options?: { suppressInlineAlertCallout?: boolean }
 ): string {
   if (!forecast || forecast.days.length === 0) return '';
 
@@ -1461,7 +1462,7 @@ export function buildSevenDayForecastReportHtml(
     .join('\n');
 
   const alertCalloutHtml =
-    alertDays.length === 0
+    options?.suppressInlineAlertCallout || alertDays.length === 0
       ? ''
       : `<div role="note" aria-label="Active Weather Alerts" style="margin-top:8px;padding:8px 10px;border:1.5px solid #b45309;border-left:5px solid #b91c1c;background:#fffbeb;color:#0f172a;border-radius:6px;box-sizing:border-box;">
           <div style="font-size:8.25pt;font-weight:900;color:#78350f;text-transform:uppercase;letter-spacing:0.03em;margin-bottom:4px;">
@@ -1516,7 +1517,8 @@ export function formatLifelinesPlainText(lifelines: ReadonlyArray<FemaLifelineEn
 
 export function formatSevenDayForecastPlainText(
   forecast: SevenDayForecastState | null,
-  timeZone: string = DEFAULT_REPORT_TIME_ZONE
+  timeZone: string = DEFAULT_REPORT_TIME_ZONE,
+  options?: { suppressInlineAlerts?: boolean }
 ): string[] {
   if (!forecast || forecast.days.length === 0) return [];
   const alertDays = forecast.days.filter((d) => d.hasAlert);
@@ -1537,7 +1539,7 @@ export function formatSevenDayForecastPlainText(
     compactStrip,
   ];
 
-  if (alertDays.length > 0) {
+  if (!options?.suppressInlineAlerts && alertDays.length > 0) {
     lines.push('ACTIVE WEATHER ALERTS:');
     for (const day of alertDays) {
       for (const a of day.alerts) {

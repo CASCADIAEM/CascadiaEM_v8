@@ -825,7 +825,7 @@ export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorPr
                 id="wr-map-preset"
                 value={map.presetKind}
                 onChange={(e) => handleSelectPreset(e.target.value as ReportMapPresetKind)}
-                className="eoc-input adaptive-control text-xs"
+                className="eoc-input adaptive-control text-base"
               >
                 {REPORT_MAP_PRESETS.filter((p) => p.kind !== 'CUSTOM_UPLOAD').map((p) => (
                   <option key={p.kind} value={p.kind}>
@@ -1074,46 +1074,46 @@ export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorPr
           {/* Plain-Language Map Metadata Fields */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="wr-map-title" className="block text-xs font-bold text-slate-100 mb-1">
+              <label htmlFor="wr-map-title" className="block text-sm font-bold text-slate-100 mb-1.5">
                 Map Title
               </label>
               <input
                 id="wr-map-title"
                 value={map.title}
                 onChange={(e) => onChange({ ...map, title: e.target.value })}
-                className="eoc-input adaptive-control text-xs"
+                className="eoc-input adaptive-control text-base"
               />
             </div>
             <div>
-              <label htmlFor="wr-map-source" className="block text-xs font-bold text-slate-100 mb-1">
+              <label htmlFor="wr-map-source" className="block text-sm font-bold text-slate-100 mb-1.5">
                 Source Attribution (NWS, Local Map Library, or Uploaded Reference)
               </label>
               <input
                 id="wr-map-source"
                 value={map.sourceAttribution}
                 onChange={(e) => onChange({ ...map, sourceAttribution: e.target.value })}
-                className="eoc-input adaptive-control text-xs"
+                className="eoc-input adaptive-control text-base"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="wr-map-caption" className="block text-xs font-bold text-slate-100 mb-1">
+            <label htmlFor="wr-map-caption" className="block text-sm font-bold text-slate-100 mb-1.5">
               Plain-Language Caption
             </label>
             <textarea
               id="wr-map-caption"
-              rows={2}
+              rows={3}
               value={map.caption}
               onChange={(e) => onChange({ ...map, caption: e.target.value })}
               placeholder="Explain what this map shows (e.g., active NWS advisory area, search sectors, or staging hubs)..."
-              className="eoc-input text-xs"
+              className="eoc-input text-base leading-relaxed"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label htmlFor="wr-map-time" className="block text-xs font-bold text-slate-100 mb-1">
+              <label htmlFor="wr-map-time" className="block text-sm font-bold text-slate-100 mb-1.5">
                 Map Timestamp
               </label>
               <input
@@ -1128,11 +1128,11 @@ export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorPr
                       : new Date().toISOString(),
                   })
                 }
-                className="eoc-input adaptive-control text-xs"
+                className="eoc-input adaptive-control text-base"
               />
             </div>
             <div>
-              <label htmlFor="wr-map-url" className="block text-xs font-bold text-slate-100 mb-1">
+              <label htmlFor="wr-map-url" className="block text-sm font-bold text-slate-100 mb-1.5">
                 Reference URL (Optional)
               </label>
               <input
@@ -1141,7 +1141,7 @@ export const OptionalMapAttachmentEditor: React.FC<OptionalMapAttachmentEditorPr
                 value={map.referenceUrl}
                 onChange={(e) => onChange({ ...map, referenceUrl: e.target.value })}
                 placeholder="https://www.weather.gov/sew/"
-                className="eoc-input adaptive-control text-xs"
+                className="eoc-input adaptive-control text-base"
               />
             </div>
           </div>

@@ -24,6 +24,11 @@ import {
   buildSevenDayForecastReportHtml,
   type SevenDayForecastState,
 } from './sevenDayForecastModel';
+import {
+  buildRegionalEocStatusReportHtml,
+  buildSpecialNotesAndGeneralMessagesReportHtml,
+  buildWeatherAlertsBelowForecastHtml,
+} from './reportSupplementalSections';
 import { WATCH_REPORT_LABELS, type WatchReportEntry } from './types';
 import { splitEntryTextAndUrl } from './watchReportDraftStore';
 import {
@@ -334,23 +339,75 @@ export function buildPaginatedReportDocument(params: {
     );
   }
 
-  // 5. 7-Day Weather Forecast Strip + Conditional Alert Callout (atomic — never sever strip & alerts)
+  // 5. 7-Day Weather Forecast Strip + Active Weather Alerts directly below it
+  const hasExplicitWeatherAlerts =
+    input.weatherAlerts !== undefined && input.weatherAlerts !== null;
+  const weatherAlertsList = hasExplicitWeatherAlerts ? input.weatherAlerts || [] : [];
+  const weatherAlertsHtml = hasExplicitWeatherAlerts
+    ? buildWeatherAlertsBelowForecastHtml(weatherAlertsList, effectiveTz)
+    : '';
+  const weatherAlertsPx = hasExplicitWeatherAlerts
+    ? weatherAlertsList.length === 0
+      ? 48
+      : 54 + weatherAlertsList.length * 42
+    : 0;
+
   if (input.sevenDayForecast && input.sevenDayForecast.days.length > 0) {
     const forecastHtml = buildSevenDayForecastReportHtml(
       input.sevenDayForecast as SevenDayForecastState,
-      effectiveTz
+      effectiveTz,
+      { suppressInlineAlertCallout: hasExplicitWeatherAlerts }
     );
     if (forecastHtml) {
-      const alertCount = input.sevenDayForecast.days.reduce(
-        (sum, d) => sum + (d.alerts?.length || 0),
-        0
-      );
-      const forecastPx = 185 + (alertCount > 0 ? 44 + alertCount * 34 : 0);
-      pushAtomicBlock(
-        `<div class="report-atomic-block">${forecastHtml}</div>`,
-        forecastPx,
-        '7-Day Weather Forecast'
-      );
+      if (hasExplicitWeatherAlerts && weatherAlertsHtml) {
+        const combinedPx = 185 + weatherAlertsPx;
+        if (combinedPx <= 540) {
+          pushAtomicBlock(
+            `<div class="report-atomic-block">${forecastHtml}${weatherAlertsHtml}</div>`,
+            combinedPx,
+            '7-Day Weather Forecast & Alerts'
+          );
+        } else {
+          pushAtomicBlock(
+            `<div class="report-atomic-block">${forecastHtml}</div>`,
+            185,
+            '7-Day Weather Forecast'
+          );
+          pushAtomicBlock(
+            `<div class="report-atomic-block">${weatherAlertsHtml}</div>`,
+            Math.min(weatherAlertsPx, LETTER_PAGE_CONTENT_BUDGET_PX - 40),
+            'Active Weather Alerts'
+          );
+        }
+      } else {
+        const alertCount = input.sevenDayForecast.days.reduce(
+          (sum, d) => sum + (d.alerts?.length || 0),
+          0
+        );
+        const forecastPx = 185 + (alertCount > 0 ? 44 + alertCount * 34 : 0);
+        pushAtomicBlock(
+          `<div class="report-atomic-block">${forecastHtml}</div>`,
+          forecastPx,
+          '7-Day Weather Forecast'
+        );
+      }
+    }
+  } else if (hasExplicitWeatherAlerts && weatherAlertsHtml && weatherAlertsList.length > 0) {
+    pushAtomicBlock(
+      `<section aria-label="Active Weather Alerts" class="report-atomic-block" style="margin: 14px 0;">
+        <h2>Active Weather Alerts</h2>
+        ${weatherAlertsHtml}
+      </section>`,
+      Math.min(48 + weatherAlertsPx, LETTER_PAGE_CONTENT_BUDGET_PX - 40),
+      'Active Weather Alerts'
+    );
+  }
+
+  // 5b. Regional EOC Status (pulled from Report Composer)
+  if (input.eocStatus) {
+    const eocStatusHtml = buildRegionalEocStatusReportHtml(input.eocStatus, effectiveTz);
+    if (eocStatusHtml) {
+      pushAtomicBlock(eocStatusHtml, 310, 'Regional EOC Status');
     }
   }
 
@@ -539,7 +596,26 @@ export function buildPaginatedReportDocument(params: {
     }
   }
 
-  // 9. Combination Distribution Metadata + Locked Document Footer
+  // 9. Special Notes & General Messages (at the end of the report, above footer)
+  const specialNotesHtml = buildSpecialNotesAndGeneralMessagesReportHtml({
+    specialNotes: input.specialNotes,
+    generalMessages: input.generalMessages,
+    timeZone: effectiveTz,
+  });
+  if (specialNotesHtml) {
+    const notesTextPx = input.specialNotes?.trim()
+      ? 48 + estimateParagraphHeightPx(input.specialNotes, 82, 17)
+      : 0;
+    const noticesCount = input.generalMessages?.length || 0;
+    const noticesPx = noticesCount > 0 ? 48 + noticesCount * 46 : 0;
+    pushAtomicBlock(
+      specialNotesHtml,
+      Math.min(54 + notesTextPx + noticesPx, LETTER_PAGE_CONTENT_BUDGET_PX - 40),
+      'Special Notes & General Messages'
+    );
+  }
+
+  // 10. Combination Distribution Metadata + Locked Document Footer
   if (combinationDistributionHtml) {
     pushAtomicBlock(combinationDistributionHtml, 86, 'Distribution Metadata');
   }

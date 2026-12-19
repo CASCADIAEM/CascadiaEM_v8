@@ -3,12 +3,14 @@ import type { IcsRole } from '../db/types';
 
 export type PositionId =
   | 'watch-officer'
+  | 'duty-supervisor'
+  | 'eoc-manager'
   | 'operations'
   | 'planning'
   | 'logistics'
   | 'finance'
-  | 'duty-supervisor'
-  | 'administration'
+  | 'admin'
+  | 'agency-liaison'
   | 'police-esf13'
   | 'fire-esf4'
   | 'public-works-esf3'
@@ -53,6 +55,52 @@ export const OPERATOR_POSITIONS: OperatorPosition[] = [
       'gis-cop-suite',
       'guided-escalation',
       'executive-sitrep',
+    ],
+  },
+  {
+    id: 'duty-supervisor',
+    title: 'Duty Supervisor',
+    section: 'Command & Watch',
+    group: 'ICS_EOC',
+    icsRole: 'EOC_MANAGER',
+    summary:
+      'Supervise 24/7 watch operations, verify and approve Spot/Incident reports, oversee shift turnover, and trigger escalations.',
+    focusAreas: [
+      'Watch Center supervision, Spot/Incident report approval & shift turnover',
+      'Escalation triggers, Position Message Board & General Notices',
+      'Real-time regional hazard monitoring & duty roster visibility',
+    ],
+    defaultModuleId: 'watch-officer-desk',
+    recommendedModuleIds: [
+      'watch-officer-desk',
+      'eoc-comms-board',
+      'guided-escalation',
+      'watch-center',
+      'gis-cop-suite',
+      'executive-sitrep',
+    ],
+  },
+  {
+    id: 'eoc-manager',
+    title: 'EOC Manager',
+    section: 'Command & Management',
+    group: 'ICS_EOC',
+    icsRole: 'EOC_MANAGER',
+    summary:
+      'Manage EOC Activation Phase & Level, oversee the Common Operating Picture, approve Executive SitReps, and dispatch General Notices.',
+    focusAreas: [
+      'EOC Activation Phase (1–3) & Level (4–1) posture management',
+      'Unified Common Operating Picture (COP) & Executive SitRep approval',
+      'General Notices, mission oversight & cost threshold tracking',
+    ],
+    defaultModuleId: 'gis-cop-suite',
+    recommendedModuleIds: [
+      'gis-cop-suite',
+      'executive-sitrep',
+      'eoc-comms-board',
+      'watch-officer-desk',
+      'worker-register',
+      'finance-fema',
     ],
   },
   {
@@ -125,7 +173,7 @@ export const OPERATOR_POSITIONS: OperatorPosition[] = [
   },
   {
     id: 'finance',
-    title: 'Finance & Admin',
+    title: 'Finance',
     section: 'Finance Section',
     group: 'ICS_EOC',
     icsRole: 'FINANCE',
@@ -146,40 +194,17 @@ export const OPERATOR_POSITIONS: OperatorPosition[] = [
     ],
   },
   {
-    id: 'duty-supervisor',
-    title: 'Duty Supervisor / EOC Manager',
-    section: 'Command & Watch',
-    group: 'ICS_EOC',
-    icsRole: 'EOC_MANAGER',
-    summary:
-      'Manage EOC Activation Phase & Level, oversee Common Operating Picture, approve reports, and dispatch General Notices.',
-    focusAreas: [
-      'EOC Activation Phase (1–3) & Level (4–1) posture management',
-      'General Notices, Position Board & Executive SitRep review',
-      'Active missions, worker duty roster & cost posture',
-    ],
-    defaultModuleId: 'watch-officer-desk',
-    recommendedModuleIds: [
-      'watch-officer-desk',
-      'eoc-comms-board',
-      'gis-cop-suite',
-      'executive-sitrep',
-      'worker-register',
-      'finance-fema',
-    ],
-  },
-  {
-    id: 'administration',
-    title: 'Administration',
-    section: 'Administration',
+    id: 'admin',
+    title: 'Admin',
+    section: 'Administration Section',
     group: 'ICS_EOC',
     icsRole: 'ADMIN',
     summary:
-      'Manage local system health, NVMe backups, optional field add-ons, RBAC policies, and agency thresholds.',
+      'Manage local system health, NVMe backups, optional field add-ons, RBAC policies, worker documentation, and agency thresholds.',
     focusAreas: [
-      'Local system status & NVMe backup snapshots',
-      'Optional field add-ons (MeshCore & Nomad Archive)',
-      'Emergency Worker Register, Finance thresholds & system controls',
+      'Local system status, NVMe backup snapshots & off-grid field add-ons',
+      'Emergency Worker Register, Personnel Roster & RBAC settings',
+      'Agency Finance thresholds, General Notices & Master Settings',
     ],
     defaultModuleId: 'appliance-control',
     recommendedModuleIds: [
@@ -188,6 +213,28 @@ export const OPERATOR_POSITIONS: OperatorPosition[] = [
       'eoc-comms-board',
       'finance-fema',
       'watch-center',
+    ],
+  },
+  {
+    id: 'agency-liaison',
+    title: 'Agency Liaison',
+    section: 'Command Staff',
+    group: 'ICS_EOC',
+    icsRole: 'WATCH_OFFICER',
+    summary:
+      'Coordinate interagency, tribal, municipal, and utility partners, manage shared COP reporting, and route partner requests.',
+    focusAreas: [
+      'Shared Partner Situation Reports (auto-redacted) & interagency briefs',
+      'Position Message Board, General Notices & partner coordination',
+      'Common Operating Picture (COP) & Incident/Unit Log tracking',
+    ],
+    defaultModuleId: 'eoc-comms-board',
+    recommendedModuleIds: [
+      'eoc-comms-board',
+      'executive-sitrep',
+      'gis-cop-suite',
+      'watch-center',
+      'worker-register',
     ],
   },
   {
@@ -319,7 +366,8 @@ const PositionContext = createContext<PositionContextValue | undefined>(undefine
 export const PositionProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [positionId, setPositionId] = useState<PositionId | null>(() => {
     if (typeof window === 'undefined') return null;
-    const saved = window.localStorage.getItem(POSITION_KEY) as PositionId | null;
+    const rawSaved = window.localStorage.getItem(POSITION_KEY);
+    const saved = (rawSaved === 'administration' ? 'admin' : rawSaved) as PositionId | null;
     return OPERATOR_POSITIONS.some((p) => p.id === saved) ? saved : null;
   });
 

@@ -193,7 +193,7 @@ export const ReportPhotoAttachmentsSection: React.FC<
                 onChange={(e) => setRefCaption(e.target.value)}
                 placeholder="Photo caption (e.g., SR-104 eastbound slide)"
                 aria-label="Photo caption"
-                className="eoc-input !py-1.5 !px-2.5 !text-xs"
+                className="eoc-input !py-2 !px-3 !text-base"
               />
               <input
                 type="text"
@@ -201,7 +201,7 @@ export const ReportPhotoAttachmentsSection: React.FC<
                 onChange={(e) => setRefSource(e.target.value)}
                 placeholder="Source attribution (e.g., WSDOT / Field Team)"
                 aria-label="Photo source attribution"
-                className="eoc-input !py-1.5 !px-2.5 !text-xs"
+                className="eoc-input !py-2 !px-3 !text-base"
               />
               <div className="flex items-center gap-1.5">
                 <input
@@ -216,7 +216,7 @@ export const ReportPhotoAttachmentsSection: React.FC<
                   }}
                   placeholder="https://... or /vault/media/photo.jpg"
                   aria-label="Photo URL or vault path reference"
-                  className="eoc-input !py-1.5 !px-2.5 !text-xs min-w-0 flex-1"
+                  className="eoc-input !py-2 !px-3 !text-base min-w-0 flex-1"
                 />
                 <button
                   type="button"
@@ -281,7 +281,7 @@ export const ReportPhotoAttachmentsSection: React.FC<
                           )
                         )
                       }
-                      className="eoc-input !py-1 !px-2 !text-xs font-bold"
+                      className="eoc-input !py-1.5 !px-2.5 !text-base font-bold"
                     />
                     <div className="text-[10px] text-slate-300 break-all">
                       <strong>Source:</strong> {photo.sourceAttribution} ·{' '}

@@ -80,7 +80,15 @@ describe('Layout Deduplication: Signals Feed & Sidebar Master Settings', () => {
 
     expect(countMatches(html, /id="hazard-signals-heading"/g)).toBe(1);
     expect(countMatches(html, /Hazard Feeds &amp; Watch Signals/g)).toBe(1);
-    expect(countMatches(html, /Regional EOC Status \(Report-Driven\)/g)).toBe(1);
+    // Removed redundant subtitle & distance pill; replaced with 4 header dashboard KPIs
+    expect(html).not.toContain('On-demand USGS, NWS/NOAA, NIFC, and Workspace triage signals.');
+    expect(html).not.toContain('Distance from:');
+    expect(html).toContain('Urgent Items');
+    expect(html).toContain('Gmails');
+    expect(html).toContain('Weather Alerts');
+    expect(html).toContain('Earthquakes');
+    // Regional EOC Status moved from Signals panel to bottom of Report Composer
+    expect(countMatches(html, /Regional EOC Status \(Report-Driven\)/g)).toBe(0);
     expect(countMatches(html, /Tribal Client Older-Dwelling Review/g)).toBe(1);
     expect(countMatches(html, /GMAIL \/ EMAIL/g)).toBe(1);
     expect(countMatches(html, /Sync Gmail/g)).toBe(1);

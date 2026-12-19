@@ -391,7 +391,7 @@ export const ReportLifelinesAndForecastSection: React.FC<
                         title={`Enter concise impact, location, or restoration note for ${item.name}`}
                         onChange={(e) => handleUpdateComment(idx, e.target.value)}
                         placeholder={`Describe ${item.name.toLowerCase()} disruption, affected area, or restoration ETA...`}
-                        className="eoc-input !py-1.5 !px-2.5 !text-xs"
+                        className="eoc-input !py-2 !px-3 !text-base leading-snug"
                       />
                     </div>
                   );
@@ -522,10 +522,10 @@ export const ReportLifelinesAndForecastSection: React.FC<
             {/* Clean City or ZIP Code Forecast Location Control (Coordinates Resolved Behind the Scenes) */}
             <div className="cem-teams-subcard rounded-lg p-2.5 space-y-2">
               <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-2 items-end">
-                <div className="space-y-1 min-w-0">
+                <div className="space-y-1.5 min-w-0">
                   <label
                     htmlFor="cem-forecast-location"
-                    className="block text-[11px] font-extrabold uppercase tracking-wide text-slate-200"
+                    className="block text-sm font-bold text-slate-200"
                   >
                     Forecast Location (City or ZIP Code)
                   </label>
@@ -548,7 +548,7 @@ export const ReportLifelinesAndForecastSection: React.FC<
                     placeholder="e.g., Seattle, WA · 98101 · Edmonds · Portland, OR · 97204"
                     aria-label="7-day forecast city name or ZIP code"
                     title="Enter a US city name (e.g., Portland, OR) or 5-digit ZIP code (e.g., 98101) and press Enter or click Update Forecast"
-                    className="eoc-input !py-1.5 !px-2.5 !text-xs font-semibold"
+                    className="eoc-input !py-2 !px-3 !text-base font-semibold"
                   />
                 </div>
 

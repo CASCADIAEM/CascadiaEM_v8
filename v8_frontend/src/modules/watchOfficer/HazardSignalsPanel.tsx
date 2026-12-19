@@ -13,7 +13,6 @@ import {
   ChevronUp,
   Waves,
   Globe,
-  MapPin,
   Gauge,
   Activity,
   Check,
@@ -45,31 +44,40 @@ import {
 } from '../../services/googleWorkspace/workspaceConnectorClient';
 import {
   dedupeSignals,
-  detectEarthquakeSwarms,
   detectRawUsgsSwarmClusters,
   evaluateSignalTriage,
   mergeSignalsInPlace,
   normalizePagerTier,
+  resolveDefaultFeedAreaFilter,
+  resolveWatchReferenceLocation,
   selectPrioritizedNwsAlerts,
   selectPrioritizedUsgsQuakes,
   sortEvaluatedSignals,
   useTriageSettings,
+  type ColumnSortMode,
   type EarthquakeSwarmCluster,
   type EvaluatedSignal,
+  type FeedAreaFilter,
   type PagerTier,
   type SignalSeverityTier,
-  type SignalSortMode,
 } from './signalTriageEngine';
 import {
-  clearDismissedSwarmIds,
-  dismissSwarmIds,
-  filterDismissedSwarms,
-  loadDismissedSwarmIds,
-  useJurisdictionEocStatus,
-} from './jurisdictionEocStatusStore';
-import { JurisdictionEocStatusBoard } from './JurisdictionEocStatusBoard';
+  classifySignalLane,
+  collectIncomingSenderOptions,
+  formatDistanceMiles,
+  groupIncomingSignalsByAge,
+  matchesFeedAreaFilter,
+  resolveFeedTopBanner,
+  resolveIncomingSenderGroup,
+  sortColumnSignals,
+  sortIncomingAlertSignals,
+  type IncomingEmailSortMode,
+} from './signalColumnHelpers';
+import { useJurisdictionEocStatus } from './jurisdictionEocStatusStore';
 import {
+  isPlaceholderSeedSignal,
   loadPersistedWatchSignals,
+  saveLiveWeatherAlertSignals,
   savePersistedWatchSignals,
 } from './gmailSignalsStore';
 import {
@@ -284,7 +292,7 @@ async function fetchPublicHazardSignals(): Promise<{
 
   if (nwsRes.status === 'fulfilled' && nwsRes.value.ok) {
     const data = (await nwsRes.value.json()) as { features?: Array<{ id: string; properties: Record<string, any> }> };
-    const prioritizedAlerts = selectPrioritizedNwsAlerts(data.features || [], 12);
+    const prioritizedAlerts = selectPrioritizedNwsAlerts(data.features || [], 18);
     for (const f of prioritizedAlerts) {
       const props = f.properties || {};
       const sev = String(props.severity || '').toLowerCase();
@@ -292,6 +300,9 @@ async function fetchPublicHazardSignals(): Promise<{
       const alertSummary = String(props.headline || props.description || 'Active NWS / NOAA advisory.').slice(0, 220);
       const tsunamiFlag = /\btsunami\b/i.test(`${eventTitle} ${alertSummary}`);
       const alertUrl = buildNwsWebAlertUrl(props);
+      const areaDesc = String(props.areaDesc || 'WA / OR').slice(0, 110);
+      const ugcCodes: string[] = Array.isArray(props.geocode?.UGC) ? props.geocode.UGC : [];
+      const hasWaUgc = ugcCodes.some((code) => /^WA[ZC]/i.test(String(code)));
       signals.push({
         id: `nws-${f.id || props.id || Math.random()}`,
         source: 'NWS_NOAA',
@@ -299,7 +310,8 @@ async function fetchPublicHazardSignals(): Promise<{
         title: eventTitle,
         summary: alertSummary,
         timestamp: String(props.sent || props.effective || new Date().toISOString()),
-        region: String(props.areaDesc || 'WA / OR').slice(0, 90),
+        region: areaDesc,
+        extractedLocation: hasWaUgc ? `${areaDesc} (WA)` : areaDesc,
         url: alertUrl,
         sourceUrl: alertUrl,
         tsunamiUrl: tsunamiFlag ? alertUrl || 'https://www.tsunami.gov/' : null,
@@ -345,23 +357,28 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
 }) => {
   const { config: gwsConfig } = useGoogleWorkspaceConfig();
   const { settings: triageSettings, updateSettings: updateTriageSettings } = useTriageSettings();
-  const {
-    state: eocStatusState,
-    updateJurisdiction: updateJurisdictionStatus,
-    updateAwc: updateSeocAwc,
-    ingestSignals: ingestSignalsForEocStatus,
-  } = useJurisdictionEocStatus();
+  const { ingestSignals: ingestSignalsForEocStatus } = useJurisdictionEocStatus();
   const [signals, setSignals] = useState<HazardSignal[]>(
     () => initialSignals ?? loadPersistedWatchSignals()
   );
-  const [rawUsgsSwarms, setRawUsgsSwarms] = useState<EarthquakeSwarmCluster[]>([]);
-  const [dismissedSwarmIds, setDismissedSwarmIds] = useState<string[]>(() =>
-    loadDismissedSwarmIds()
-  );
   const [warnings, setWarnings] = useState<string[]>([]);
   const [filter, setFilter] = useState<'ALL' | HazardSource>('ALL');
-  const [sortMode, setSortMode] = useState<SignalSortMode>('PRIORITY');
+  const defaultAreaFilter = resolveDefaultFeedAreaFilter(triageSettings);
+  const watchRefLocation = resolveWatchReferenceLocation(triageSettings);
+  const maxDistanceMiles = triageSettings.distanceFilterMaxMiles ?? 0;
+  const [quakeAreaFilter, setQuakeAreaFilter] = useState<FeedAreaFilter>(defaultAreaFilter);
+  const [quakeSort, setQuakeSort] = useState<ColumnSortMode>('SEVERITY');
+  const [weatherAreaFilter, setWeatherAreaFilter] = useState<FeedAreaFilter>(defaultAreaFilter);
+  const [weatherSort, setWeatherSort] = useState<ColumnSortMode>('SEVERITY');
+  const [incomingSenderFilter, setIncomingSenderFilter] = useState<string>('ALL');
+  const [incomingSort, setIncomingSort] = useState<IncomingEmailSortMode>('NEWEST');
+  const [showIncomingSection, setShowIncomingSection] = useState(true);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setQuakeAreaFilter(defaultAreaFilter);
+    setWeatherAreaFilter(defaultAreaFilter);
+  }, [defaultAreaFilter]);
   const [intakeDrawer, setIntakeDrawer] = useState<'NONE' | 'GMAIL' | 'SOCIAL' | 'CHAT' | 'CALENDAR' | 'MANUAL'>('NONE');
   const [manualTitle, setManualTitle] = useState('');
   const [manualSummary, setManualSummary] = useState('');
@@ -474,20 +491,22 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
     rawMessages: RawGmailBridgeMessage[],
     options: { connected: boolean; bridgeReachable: boolean; announce?: boolean }
   ) => {
-    const parsedGmail = rawMessages.map((m) =>
-      parseGmailSignalDraft(m.subject, m.sender, m.body, {
-        timestampIso: m.receivedAt,
-        corroborated: gwsConfig.gmailDefaultUnconfirmed ? undefined : true,
-        messageId: m.messageId || m.id,
-        threadId: m.threadId,
-        eventId: m.eventId,
-        messageUrl: m.messageUrl,
-        sourceUrl: m.sourceUrl,
-        mailbox: m.mailbox,
-        deliveredMailboxes: m.deliveredMailboxes,
-        inboxCategory: m.inboxCategory || m.labels?.join(', '),
-      })
-    );
+    const parsedGmail = rawMessages
+      .map((m) =>
+        parseGmailSignalDraft(m.subject, m.sender, m.body, {
+          timestampIso: m.receivedAt,
+          corroborated: gwsConfig.gmailDefaultUnconfirmed ? undefined : true,
+          messageId: m.messageId || m.id,
+          threadId: m.threadId,
+          eventId: m.eventId,
+          messageUrl: m.messageUrl,
+          sourceUrl: m.sourceUrl,
+          mailbox: m.mailbox,
+          deliveredMailboxes: m.deliveredMailboxes,
+          inboxCategory: m.inboxCategory || m.labels?.join(', '),
+        })
+      )
+      .filter((s) => !isPlaceholderSeedSignal(s));
 
     if (!gwsConfig.gmailEnabled) {
       setGmailBridgeState('IDLE');
@@ -505,7 +524,12 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
       );
       if (parsedGmail.length > 0) {
         setSignals((prev) => {
-          const next = dedupeSignals(mergeSignalsInPlace(prev, parsedGmail));
+          const nonBridgeSignals = prev.filter(
+            (s) =>
+              !isPlaceholderSeedSignal(s) &&
+              (s.source !== 'GMAIL_INTAKE' || !s.externalMessageId)
+          );
+          const next = dedupeSignals(mergeSignalsInPlace(nonBridgeSignals, parsedGmail));
           savePersistedWatchSignals(next);
           return next;
         });
@@ -577,19 +601,22 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
       setSignals((prev) => {
         const localOnes = prev.filter(
           (s) =>
-            s.source === 'MANUAL_WATCH' ||
-            s.source === 'SOCIAL_LEAD' ||
-            s.source === 'GOOGLE_CHAT' ||
-            s.source === 'CALENDAR_MEET'
+            !isPlaceholderSeedSignal(s) &&
+            (s.source === 'MANUAL_WATCH' ||
+              s.source === 'SOCIAL_LEAD' ||
+              s.source === 'GOOGLE_CHAT' ||
+              s.source === 'CALENDAR_MEET' ||
+              (s.source === 'GMAIL_INTAKE' && !s.externalMessageId))
         );
-        const existingFeedAndGmail = prev.filter(
+        const existingFeeds = prev.filter(
           (s) =>
-            s.source === 'USGS' ||
-            s.source === 'NWS_NOAA' ||
-            s.source === 'NIFC_WILDFIRE' ||
-            s.source === 'GMAIL_INTAKE'
+            !isPlaceholderSeedSignal(s) &&
+            (s.source === 'USGS' ||
+              s.source === 'NWS_NOAA' ||
+              s.source === 'NIFC_WILDFIRE' ||
+              (parsedGmail.length === 0 && s.source === 'GMAIL_INTAKE'))
         );
-        const mergedIncoming = mergeSignalsInPlace(existingFeedAndGmail, [
+        const mergedIncoming = mergeSignalsInPlace(existingFeeds, [
           ...parsedGmail,
           ...result.signals,
         ]);
@@ -597,10 +624,10 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
         savePersistedWatchSignals(nextAll);
         return nextAll;
       });
-      setRawUsgsSwarms(result.rawUsgsSwarms);
       if (parsedGmail.length > 0 || result.signals.length > 0) {
         ingestSignalsForEocStatus([...parsedGmail, ...result.signals]);
       }
+      saveLiveWeatherAlertSignals(result.signals);
       setWarnings(Array.from(new Set(result.warnings)));
     } finally {
       setLoading(false);
@@ -777,24 +804,8 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
     const deduped = dedupeSignals(signals);
     const filtered = filter === 'ALL' ? deduped : deduped.filter((s) => s.source === filter);
     const evaluated = filtered.map((sig) => evaluateSignalTriage(sig, triageSettings));
-    return sortEvaluatedSignals(evaluated, sortMode);
-  }, [signals, filter, triageSettings, sortMode]);
-
-  const activeSwarms = useMemo(() => {
-    const fromSignals = detectEarthquakeSwarms(signals);
-    const mergedById = new Map<string, EarthquakeSwarmCluster>();
-    for (const s of [...rawUsgsSwarms, ...fromSignals]) {
-      mergedById.set(s.id, s);
-    }
-    return Array.from(mergedById.values());
-  }, [rawUsgsSwarms, signals]);
-
-  const visibleSwarms = useMemo(
-    () => filterDismissedSwarms(activeSwarms, dismissedSwarmIds),
-    [activeSwarms, dismissedSwarmIds]
-  );
-
-  const dismissedSwarmCount = Math.max(0, activeSwarms.length - visibleSwarms.length);
+    return sortEvaluatedSignals(evaluated, 'PRIORITY');
+  }, [signals, filter, triageSettings]);
 
   const renderTierIcon = (tier: SignalSeverityTier) => {
     if (tier === 'RED') return <AlertOctagon size={15} className="text-red-400 shrink-0" aria-hidden="true" />;
@@ -823,35 +834,81 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
     }
   };
 
-  const activeEvaluatedSignals = useMemo(
-    () => evaluatedSignals.filter((item) => !item.isFilteredLowPriority),
-    [evaluatedSignals]
-  );
-
   const filteredArchiveSignals = useMemo(
     () => evaluatedSignals.filter((item) => item.isFilteredLowPriority),
     [evaluatedSignals]
   );
 
-  const urgentTsunamiSignals = useMemo(
-    () => activeEvaluatedSignals.filter((item) => item.hasTsunamiMessage),
-    [activeEvaluatedSignals]
+  // Full-width lane: Incoming Alerts & Emails (Gmail, Chat, Calendar, Social, Manual)
+  const incomingAlertSignals = useMemo(
+    () =>
+      evaluatedSignals.filter(
+        (item) =>
+          classifySignalLane(item) === 'INCOMING_ALERT' &&
+          !isPlaceholderSeedSignal(item.signal)
+      ),
+    [evaluatedSignals]
   );
 
-  const usCanadaAndRegionalSignals = useMemo(
-    () =>
-      activeEvaluatedSignals.filter(
-        (item) => !item.hasTsunamiMessage && item.seismicRegionGroup !== 'INTERNATIONAL'
-      ),
-    [activeEvaluatedSignals]
+  const incomingSenderOptions = useMemo(
+    () => collectIncomingSenderOptions(incomingAlertSignals),
+    [incomingAlertSignals]
   );
 
-  const internationalQuakeSignals = useMemo(
+  const filteredIncomingAlertSignals = useMemo(() => {
+    const bySender =
+      incomingSenderFilter === 'ALL'
+        ? incomingAlertSignals
+        : incomingAlertSignals.filter(
+            (item) => resolveIncomingSenderGroup(item.signal) === incomingSenderFilter
+          );
+    return sortIncomingAlertSignals(bySender, incomingSort);
+  }, [incomingAlertSignals, incomingSenderFilter, incomingSort]);
+
+  const incomingAgeBuckets = useMemo(
+    () => groupIncomingSignalsByAge(filteredIncomingAlertSignals),
+    [filteredIncomingAlertSignals]
+  );
+
+  // Left column lane: Earthquakes & Tsunami (USGS + public tsunami alerts)
+  const allEarthquakeSignals = useMemo(
     () =>
-      activeEvaluatedSignals.filter(
-        (item) => !item.hasTsunamiMessage && item.seismicRegionGroup === 'INTERNATIONAL'
-      ),
-    [activeEvaluatedSignals]
+      evaluatedSignals.filter((item) => classifySignalLane(item) === 'EARTHQUAKE'),
+    [evaluatedSignals]
+  );
+
+  const visibleEarthquakeSignals = useMemo(() => {
+    const matching = allEarthquakeSignals.filter((item) => {
+      if (quakeAreaFilter !== 'ALL' && item.isFilteredLowPriority && !item.hasTsunamiMessage) {
+        return false;
+      }
+      return matchesFeedAreaFilter(item, quakeAreaFilter, watchRefLocation, maxDistanceMiles);
+    });
+    return sortColumnSignals(matching, quakeSort, watchRefLocation);
+  }, [allEarthquakeSignals, quakeAreaFilter, quakeSort, watchRefLocation, maxDistanceMiles]);
+
+  const hiddenEarthquakeCount = Math.max(
+    0,
+    allEarthquakeSignals.length - visibleEarthquakeSignals.length
+  );
+
+  // Right column lane: Weather Alerts & Wildfire (NWS/NOAA + NIFC)
+  const allWeatherSignals = useMemo(
+    () =>
+      evaluatedSignals.filter((item) => classifySignalLane(item) === 'WEATHER'),
+    [evaluatedSignals]
+  );
+
+  const visibleWeatherSignals = useMemo(() => {
+    const matching = allWeatherSignals.filter((item) =>
+      matchesFeedAreaFilter(item, weatherAreaFilter, watchRefLocation, maxDistanceMiles)
+    );
+    return sortColumnSignals(matching, weatherSort, watchRefLocation);
+  }, [allWeatherSignals, weatherAreaFilter, weatherSort, watchRefLocation, maxDistanceMiles]);
+
+  const hiddenWeatherCount = Math.max(
+    0,
+    allWeatherSignals.length - visibleWeatherSignals.length
   );
 
   const pagerTierDescriptions: Record<PagerTier, string> = {
@@ -932,12 +989,20 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
       flags,
     } = item;
     const category = classifySignalCardCategory(item);
+    const feedBanner = resolveFeedTopBanner(item);
     const isElevatedPriority =
       tier === 'RED' || tier === 'ORANGE' || category.isSeocAwc || hasTsunamiMessage;
     const isSecondaryAdvisory = !isElevatedPriority;
     const isGmailSource = sig.source === 'GMAIL_INTAKE';
-    const cardSurfaceClass =
-      tier === 'RED' || category.isSeocAwc
+    const isMutedGraySurface =
+      Boolean(feedBanner?.useMutedGrayContainer) ||
+      (!feedBanner &&
+        !category.isSeocAwc &&
+        !hasTsunamiMessage &&
+        (tier === 'NEUTRAL' || tier === 'YELLOW'));
+    const cardSurfaceClass = isMutedGraySurface
+      ? 'cem-signal-card--muted-gray'
+      : tier === 'RED' || category.isSeocAwc
         ? category.isSeocAwc
           ? 'cem-signal-card--cat-seoc'
           : 'cem-signal-card--red'
@@ -1048,17 +1113,33 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
         data-signal-category={category.key}
         data-signal-source={sig.source}
         title={isGmailSource ? gmailSourceTooltip : undefined}
-        className={`cem-signal-card ${cardSurfaceClass} ${gmailEdgeClass} ${pulseClass} px-3 py-2.5 space-y-1.5`}
+        className={`cem-signal-card ${cardSurfaceClass} ${
+          feedBanner ? 'cem-signal-card--has-top-banner' : ''
+        } ${gmailEdgeClass} ${pulseClass}`}
       >
-        {/* Top Category & Priority Row: Clear Category Eyebrow + Severity (+ at most 1 Key Hazard Tag) */}
+        {feedBanner && (
+          <div
+            data-signal-top-banner={feedBanner.kind}
+            className={`cem-signal-top-banner ${feedBanner.bannerClass}`}
+          >
+            <span>{feedBanner.label}</span>
+            <span className="text-[10px] font-bold opacity-90">{category.label}</span>
+          </div>
+        )}
+
+        <div className="px-3 py-2 space-y-1.5">
+        {/* Top Category & Priority Row: Hidden for top-banner public feed cards unless key hazard tag exists */}
+        {(!feedBanner || keyHazardTag) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-            <span
-              className={`inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider ${category.labelClass}`}
-            >
-              {renderCategoryIcon(category, hasTsunamiMessage)}
-              <span>{category.label}</span>
-            </span>
+            {!feedBanner && (
+              <span
+                className={`inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider ${category.labelClass}`}
+              >
+                {renderCategoryIcon(category, hasTsunamiMessage)}
+                <span>{category.label}</span>
+              </span>
+            )}
 
             {isGmailSource && !hasRenderedSource && (
               <span
@@ -1074,13 +1155,15 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
             data-signal-top-tags
             className="flex flex-wrap items-center gap-1.5 shrink-0"
           >
-            <span
-              data-signal-tag="severity"
-              title={severityBadge.title}
-              className={severityBadge.className}
-            >
-              {severityBadge.label}
-            </span>
+            {!feedBanner && (
+              <span
+                data-signal-tag="severity"
+                title={severityBadge.title}
+                className={severityBadge.className}
+              >
+                {severityBadge.label}
+              </span>
+            )}
 
             {keyHazardTag && (
               <span
@@ -1099,26 +1182,34 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
             )}
           </div>
         </div>
+        )}
 
-        {/* Primary Hazard Headline */}
-        <div className="flex items-start gap-1.5 min-w-0">
-          {isElevatedPriority && (
-            <span className="mt-0.5 shrink-0">{renderTierIcon(tier)}</span>
+        {/* Primary Hazard Headline + Clear Location Subtitle for Weather Alerts */}
+        <div className="space-y-0.5 min-w-0">
+          <div className="flex items-start gap-1.5 min-w-0">
+            {isElevatedPriority && (
+              <span className="mt-0.5 shrink-0">{renderTierIcon(tier)}</span>
+            )}
+            <h3 className="text-sm font-black uppercase tracking-wide text-[#f8fafc] leading-snug break-words min-w-0">
+              {displayHazardHeading}
+            </h3>
+          </div>
+          {sig.source === 'NWS_NOAA' && sig.region && (
+            <div className="text-xs font-semibold text-sky-200/90 leading-snug truncate" title={sig.region}>
+              {sig.region}
+            </div>
           )}
-          <h3 className="text-sm font-black uppercase tracking-wide text-[#f8fafc] leading-snug break-words min-w-0">
-            {displayHazardHeading}
-          </h3>
         </div>
 
-        {/* Secondary Metadata Row (Plain Muted Metadata + Tooltips) + Essential Interactive Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-slate-400 font-normal min-w-0">
+        {/* Single-Line Condensed Metadata & Action Icons Row (Never Wraps) */}
+        <div className="flex flex-nowrap items-center justify-between gap-2 min-h-[1.75rem]">
+          <div className="flex flex-nowrap items-center gap-x-1.5 text-[11px] text-slate-400 font-normal min-w-0 flex-1 overflow-hidden whitespace-nowrap">
             {sourceLink ? (
               <a
                 href={sourceLink}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-semibold text-slate-200 hover:text-[#FBBF24] underline decoration-slate-500 underline-offset-2 transition-colors"
+                className="font-semibold text-slate-200 hover:text-[#FBBF24] underline decoration-slate-500 underline-offset-2 transition-colors shrink-0"
                 title={
                   isGmailSource
                     ? `Open ${displaySourceName} source (${gmailSourceTooltip})`
@@ -1129,27 +1220,40 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
               </a>
             ) : (
               <span
-                className="font-semibold text-slate-200"
+                className="font-semibold text-slate-200 shrink-0"
                 title={isGmailSource ? gmailSourceTooltip : undefined}
               >
                 {displaySourceName}
               </span>
             )}
 
-            <span aria-hidden="true" className="text-slate-500">·</span>
+            <span aria-hidden="true" className="text-slate-500 shrink-0">·</span>
             <time
               dateTime={sig.timestamp}
-              className="text-slate-300"
+              className="text-slate-300 shrink-0"
               title={`Reported at ${new Date(sig.timestamp).toLocaleString()}`}
             >
-              {new Date(sig.timestamp).toLocaleString()}
+              {new Date(sig.timestamp).toLocaleString(undefined, {
+                month: 'numeric',
+                day: 'numeric',
+                hour: 'numeric',
+                minute: '2-digit',
+              })}
             </time>
+
+            <span aria-hidden="true" className="text-slate-500 shrink-0">·</span>
+            <span
+              className="text-slate-200 font-semibold shrink-0"
+              title={`Distance from Watch Reference (${watchRefLocation.label})`}
+            >
+              {formatDistanceMiles(sig, watchRefLocation)}
+            </span>
 
             {sig.isAuthoritativeOfficial && (
               <>
-                <span aria-hidden="true" className="text-slate-500">·</span>
+                <span aria-hidden="true" className="text-slate-500 shrink-0">·</span>
                 <span
-                  className="inline-flex items-center gap-0.5 text-slate-300"
+                  className="inline-flex items-center gap-0.5 text-slate-300 shrink-0"
                   title={
                     sig.officialSourceBadge
                       ? `Authoritative official source: ${sig.officialSourceBadge}`
@@ -1164,9 +1268,9 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
 
             {!sig.isAuthoritativeOfficial && sig.verified === true && verificationBadgeText && (
               <>
-                <span aria-hidden="true" className="text-slate-500">·</span>
+                <span aria-hidden="true" className="text-slate-500 shrink-0">·</span>
                 <span
-                  className="inline-flex items-center gap-0.5 text-slate-300"
+                  className="inline-flex items-center gap-0.5 text-slate-300 shrink-0"
                   title={sig.confirmedBySource || verificationBadgeText}
                 >
                   <BadgeCheck size={11} className="text-emerald-400 shrink-0" aria-hidden="true" />
@@ -1177,9 +1281,9 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
 
             {showPagerAsMetadata && pagerTier && pagerMetadataLabel && (
               <>
-                <span aria-hidden="true" className="text-slate-500">·</span>
+                <span aria-hidden="true" className="text-slate-500 shrink-0">·</span>
                 <span
-                  className="text-slate-300"
+                  className="text-slate-300 shrink-0"
                   title={pagerTierDescriptions[pagerTier]}
                 >
                   {pagerMetadataLabel}
@@ -1189,8 +1293,8 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
 
             {pnwZoneText && (
               <>
-                <span aria-hidden="true" className="text-slate-500">·</span>
-                <span className="text-slate-300" title={pnwZoneTooltip}>
+                <span aria-hidden="true" className="text-slate-500 shrink-0">·</span>
+                <span className="text-slate-300 truncate" title={pnwZoneTooltip}>
                   {pnwZoneText}
                 </span>
               </>
@@ -1198,8 +1302,8 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
 
             {sig.region && isGmailSource && (
               <>
-                <span aria-hidden="true" className="text-slate-500">·</span>
-                <span className="text-slate-300" title={`Reported location: ${sig.region}`}>
+                <span aria-hidden="true" className="text-slate-500 shrink-0">·</span>
+                <span className="text-slate-300 truncate" title={`Reported location: ${sig.region}`}>
                   {sig.region}
                 </span>
               </>
@@ -1207,9 +1311,9 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
 
             {isGmailSource && deliveredMailboxList.length > 0 && (
               <>
-                <span aria-hidden="true" className="text-slate-500">·</span>
+                <span aria-hidden="true" className="text-slate-500 shrink-0">·</span>
                 <span
-                  className="text-slate-400"
+                  className="text-slate-400 truncate"
                   title={`Source: Gmail inbox feed — delivered to: ${deliveredMailboxList.join(', ')}`}
                 >
                   {deliveredMailboxList.length > 1
@@ -1557,101 +1661,196 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
             )}
           </div>
         )}
+        </div>
       </li>
     );
   };
 
+  const gmailSignalsCount = useMemo(
+    () =>
+      dedupeSignals(signals).filter(
+        (s) => s.source === 'GMAIL_INTAKE' && !isPlaceholderSeedSignal(s)
+      ).length,
+    [signals]
+  );
+
+  const urgentItemsCount = useMemo(() => {
+    const activePool = [
+      ...incomingAlertSignals,
+      ...visibleEarthquakeSignals,
+      ...visibleWeatherSignals,
+    ];
+    return activePool.filter((item) => {
+      const topBanner = resolveFeedTopBanner(item);
+      return (
+        item.tier === 'RED' ||
+        item.hasTsunamiMessage ||
+        topBanner?.kind === 'WARNING' ||
+        item.signal.severity === 'CRITICAL'
+      );
+    }).length;
+  }, [incomingAlertSignals, visibleEarthquakeSignals, visibleWeatherSignals]);
+
+  const jumpToSection = (elementId: string) => {
+    if (typeof document === 'undefined') return;
+    document.getElementById(elementId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
-    <section aria-labelledby="hazard-signals-heading" className="glass-card adaptive-card flex flex-col gap-4 min-h-0">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h2 id="hazard-signals-heading" className="text-lg font-extrabold text-[#f1f5f9] flex items-center gap-2">
-            <Radio size={18} className="text-[#FBBF24]" aria-hidden="true" />
-            <span>Hazard Feeds &amp; Watch Signals</span>
-          </h2>
-          <p className="text-xs text-slate-300">
-            On-demand USGS, NWS/NOAA, NIFC, and Workspace triage signals.
-          </p>
+    <section aria-labelledby="hazard-signals-heading" className="glass-card adaptive-card flex flex-col gap-3.5 min-h-0">
+      {/* Header Space: Title + Add Signal (Left) · 4 Gold Dashboard KPIs (Center) · Help & Refresh (Right) */}
+      <div className="flex flex-col xl:flex-row xl:items-stretch justify-between gap-3">
+        <div className="flex flex-col justify-between gap-2.5 min-w-0 xl:w-[19rem] shrink-0">
+          <div className="flex items-center justify-between gap-2">
+            <h2
+              id="hazard-signals-heading"
+              className="text-lg font-extrabold text-[#f1f5f9] flex items-center gap-2 m-0"
+            >
+              <Radio size={18} className="text-[#FBBF24] shrink-0" aria-hidden="true" />
+              <span>Hazard Feeds &amp; Watch Signals</span>
+            </h2>
+            <div className="xl:hidden">
+              <HelpTip
+                label="Triage & Severity Rules"
+                text="PNW Priority Zone covers Washington State plus a 75-mile buffer along WA's OR, ID, and BC borders. PNW brackets: M2.0–3.5 Advisory (Yellow), M3.6–3.9 Elevated (Amber), >= M4.0 Warning (Red). Tsunami messages and PAGER Orange/Red elevate to Warning."
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="sig-intake-select" className="block text-xs font-bold text-slate-200">
+              Add / Triage Signal
+            </label>
+            <select
+              id="sig-intake-select"
+              value={intakeDrawer}
+              onChange={(e) =>
+                setIntakeDrawer(
+                  e.target.value as 'NONE' | 'GMAIL' | 'SOCIAL' | 'CHAT' | 'CALENDAR' | 'MANUAL'
+                )
+              }
+              className="eoc-input adaptive-control text-sm font-bold"
+            >
+              <option value="NONE">Choose intake channel...</option>
+              <option value="GMAIL">Gmail Alert (PDC / WA EMD / AlertSense / USGS ENS)</option>
+              <option value="SOCIAL">Social / Facebook Quake or Hazard Lead (Unverified)</option>
+              <option value="CHAT">Google Chat Watch Space</option>
+              <option value="CALENDAR">Google Calendar / Meet Briefing</option>
+              <option value="MANUAL">Manual Watch Signal</option>
+            </select>
+          </div>
         </div>
 
-        <HelpTip
-          label="Triage & Severity Rules"
-          text="PNW Priority Zone covers Washington State plus a 75-mile buffer along WA's OR, ID, and BC borders. PNW brackets: M2.0–3.5 Moderate (Yellow), M3.6–3.9 High (Orange), >= M4.0 Critical (Red). Tsunami messages and PAGER Orange/Red elevate to Critical; PAGER Yellow elevates to High; offshore/international quakes <= M6.0 without Tsunami or elevated PAGER route to Filtered Archive. Cards with a blue right-edge vertical accent originate from the Gmail inbox feed."
-        />
-      </div>
-
-      {/* Consolidated Pull-Down Toolbar + Sort Order */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] gap-2.5 items-end">
-        <div className="space-y-1">
-          <label htmlFor="sig-intake-select" className="block text-xs font-bold text-slate-200">
-            Add / Triage Signal
-          </label>
-          <select
-            id="sig-intake-select"
-            value={intakeDrawer}
-            onChange={(e) =>
-              setIntakeDrawer(
-                e.target.value as 'NONE' | 'GMAIL' | 'SOCIAL' | 'CHAT' | 'CALENDAR' | 'MANUAL'
-              )
-            }
-            className="eoc-input adaptive-control text-sm font-bold"
-          >
-            <option value="NONE">Choose intake channel...</option>
-            <option value="GMAIL">Gmail Alert (PDC / WA EMD / AlertSense / USGS ENS)</option>
-            <option value="SOCIAL">Social / Facebook Quake or Hazard Lead (Unverified)</option>
-            <option value="CHAT">Google Chat Watch Space</option>
-            <option value="CALENDAR">Google Calendar / Meet Briefing</option>
-            <option value="MANUAL">Manual Watch Signal</option>
-          </select>
-        </div>
-
-        <div className="space-y-1">
-          <label htmlFor="sig-source-filter" className="block text-xs font-bold text-slate-200">
-            Filter Feed Source
-          </label>
-          <select
-            id="sig-source-filter"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value as 'ALL' | HazardSource)}
-            className="eoc-input adaptive-control text-sm font-bold"
-          >
-            <option value="ALL">All Sources ({dedupeSignals(signals).length})</option>
-            {(
-              ['USGS', 'NWS_NOAA', 'NIFC_WILDFIRE', 'GMAIL_INTAKE', 'SOCIAL_LEAD', 'GOOGLE_CHAT', 'CALENDAR_MEET', 'MANUAL_WATCH'] as const
-            ).map((src) => (
-              <option key={src} value={src}>
-                {SOURCE_LABELS[src]} ({dedupeSignals(signals).filter((s) => s.source === src).length})
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="space-y-1">
-          <label htmlFor="sig-sort-mode" className="block text-xs font-bold text-slate-200">
-            Sort Order
-          </label>
-          <select
-            id="sig-sort-mode"
-            value={sortMode}
-            onChange={(e) => setSortMode(e.target.value as SignalSortMode)}
-            className="eoc-input adaptive-control text-sm font-bold"
-          >
-            <option value="PRIORITY">Operational Priority (Default)</option>
-            <option value="LOCAL_FIRST">Local / Puget Sound First</option>
-            <option value="SEVERITY">Severity (Highest First)</option>
-            <option value="NEWEST">Most Recent First</option>
-          </select>
-        </div>
-
-        <button
-          type="button"
-          onClick={refreshFeeds}
-          disabled={loading}
-          className="eoc-button adaptive-control text-sm shrink-0"
+        {/* 4 Dashboard KPI Tiles */}
+        <div
+          aria-label="Watch Signals Dashboard Summary"
+          className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 flex-1 min-w-0"
         >
-          <RefreshCw size={15} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
-          <span>{loading ? 'Checking...' : 'Refresh'}</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => {
+              setFilter('ALL');
+              setShowIncomingSection(true);
+              jumpToSection('incoming-alerts-heading');
+            }}
+            title="Jump to urgent Warning / Critical / Tsunami items"
+            className={`rounded-xl px-3 py-2.5 bg-[#0b0f19] border-2 flex flex-col items-center justify-center text-center gap-0.5 cursor-pointer transition-colors hover:bg-[#131B2F] focus-visible:outline-2 focus-visible:outline-[#FBBF24] ${
+              urgentItemsCount > 0 ? 'border-red-500/90' : 'border-[#FBBF24]/75'
+            }`}
+          >
+            <span
+              className={`text-2xl font-black leading-none tabular-nums ${
+                urgentItemsCount > 0 ? 'text-red-400' : 'text-[#FBBF24]'
+              }`}
+            >
+              {urgentItemsCount}
+            </span>
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-200 leading-tight mt-1">
+              Urgent Items
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowIncomingSection(true);
+              jumpToSection('incoming-alerts-heading');
+            }}
+            title="Jump to live Gmail alerts & agency bulletins"
+            className="rounded-xl px-3 py-2.5 bg-[#0b0f19] border-2 border-[#FBBF24]/75 flex flex-col items-center justify-center text-center gap-0.5 cursor-pointer transition-colors hover:bg-[#131B2F] focus-visible:outline-2 focus-visible:outline-[#FBBF24]"
+          >
+            <span className="text-2xl font-black leading-none tabular-nums text-[#FBBF24]">
+              {gmailSignalsCount}
+            </span>
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-200 leading-tight mt-1">
+              Gmails
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setFilter('ALL');
+              jumpToSection('weather-column-heading');
+            }}
+            title="Jump to active Weather Alerts column"
+            className="rounded-xl px-3 py-2.5 bg-[#0b0f19] border-2 border-[#FBBF24]/75 flex flex-col items-center justify-center text-center gap-0.5 cursor-pointer transition-colors hover:bg-[#131B2F] focus-visible:outline-2 focus-visible:outline-[#FBBF24]"
+          >
+            <span className="text-2xl font-black leading-none tabular-nums text-[#FBBF24]">
+              {visibleWeatherSignals.length}
+            </span>
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-200 leading-tight mt-1">
+              Weather Alerts
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setFilter('ALL');
+              jumpToSection('earthquakes-column-heading');
+            }}
+            title="Jump to Earthquakes & Tsunami column"
+            className="rounded-xl px-3 py-2.5 bg-[#0b0f19] border-2 border-[#FBBF24]/75 flex flex-col items-center justify-center text-center gap-0.5 cursor-pointer transition-colors hover:bg-[#131B2F] focus-visible:outline-2 focus-visible:outline-[#FBBF24]"
+          >
+            <span className="text-2xl font-black leading-none tabular-nums text-[#FBBF24]">
+              {visibleEarthquakeSignals.length}
+            </span>
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-200 leading-tight mt-1">
+              Earthquakes
+            </span>
+          </button>
+        </div>
+
+        {/* Right Utility Stack: Help + Refresh */}
+        <div className="flex flex-row xl:flex-col items-center xl:items-end justify-end xl:justify-between gap-2 shrink-0">
+          <div className="hidden xl:block">
+            <HelpTip
+              label="Triage & Severity Rules"
+              text="PNW Priority Zone covers Washington State plus a 75-mile buffer along WA's OR, ID, and BC borders. PNW brackets: M2.0–3.5 Advisory (Yellow), M3.6–3.9 Elevated (Amber), >= M4.0 Warning (Red). Tsunami messages and PAGER Orange/Red elevate to Warning."
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {filter !== 'ALL' && (
+              <button
+                type="button"
+                onClick={() => setFilter('ALL')}
+                className="eoc-button adaptive-control text-xs shrink-0"
+              >
+                Show All Sources
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={refreshFeeds}
+              disabled={loading}
+              className="eoc-button adaptive-control text-sm shrink-0"
+            >
+              <RefreshCw size={15} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
+              <span>{loading ? 'Checking...' : 'Refresh'}</span>
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* 1. Single Slim Gmail / Email Input Bar (Expandable Paste Area Attached Inline) */}
@@ -1960,101 +2159,7 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
         </form>
       )}
 
-      {/* 2. Separated Regional EOC Status Section (Report-Driven + SEOC AWC + Swarm Alerts) */}
-      <JurisdictionEocStatusBoard
-        state={eocStatusState}
-        swarms={visibleSwarms}
-        dismissedSwarmCount={dismissedSwarmCount}
-        onUpdateJurisdiction={(id, patch) => {
-          updateJurisdictionStatus(id, patch);
-          setActionMsg(`Updated ${eocStatusState.jurisdictions[id].name} status to ${patch.status}.`);
-        }}
-        onUpdateAwc={(patch) => {
-          updateSeocAwc(patch);
-          setActionMsg('Updated SEOC Alert & Warning Center operational status.');
-        }}
-        onDismissSwarm={(swarm) => {
-          setDismissedSwarmIds((prev) => dismissSwarmIds(prev, [swarm.id]));
-          setActionMsg(`Dismissed earthquake swarm alert for ${swarm.regionLabel}.`);
-        }}
-        onClearAllSwarms={() => {
-          const ids = visibleSwarms.map((s) => s.id);
-          setDismissedSwarmIds((prev) => dismissSwarmIds(prev, ids));
-          setActionMsg(`Cleared ${ids.length} earthquake swarm alert(s).`);
-        }}
-        onRestoreDismissedSwarms={() => {
-          setDismissedSwarmIds(clearDismissedSwarmIds());
-          setActionMsg('Restored dismissed earthquake swarm alerts.');
-        }}
-        onAddSwarmToReport={(swarm) => {
-          onPullIntoReport(
-            {
-              id: swarm.id,
-              source: 'USGS',
-              severity: swarm.maxMag >= 3.6 ? 'WARNING' : 'ADVISORY',
-              title: `EARTHQUAKE SWARM — ${swarm.regionLabel} (${swarm.eventCount} EVENTS)`,
-              summary: swarm.summary,
-              timestamp: swarm.latestTimestamp,
-              region: swarm.regionLabel,
-              magnitude: swarm.maxMag,
-              lat: swarm.centerLat,
-              lon: swarm.centerLon,
-              verified: true,
-              sourceLabel: 'USGS Swarm Monitor',
-            },
-            'SPOT_REPORT'
-          );
-          setActionMsg(`Added earthquake swarm near ${swarm.regionLabel} to your Spot Report draft.`);
-        }}
-        onFlyToSwarm={(swarm) => {
-          handleFlyToSignalOnMap({
-            id: swarm.id,
-            source: 'USGS',
-            severity: swarm.maxMag >= 3.6 ? 'WARNING' : 'ADVISORY',
-            title: `Earthquake Swarm — ${swarm.regionLabel} (${swarm.eventCount} events)`,
-            summary: swarm.summary,
-            timestamp: swarm.latestTimestamp,
-            region: swarm.regionLabel,
-            magnitude: swarm.maxMag,
-            lat: swarm.centerLat,
-            lon: swarm.centerLon,
-            verified: true,
-            sourceLabel: 'USGS Swarm Monitor',
-          });
-        }}
-        onAddAwcToReport={() => {
-          onPullIntoReport(
-            {
-              id: `seoc-awc-${eocStatusState.seocAwc.updatedAt || Date.now()}`,
-              source: 'GMAIL_INTAKE',
-              severity: eocStatusState.seocAwc.condition === 'OUTAGE' ? 'CRITICAL' : 'WARNING',
-              title: `SEOC ALERT & WARNING CENTER — ${eocStatusState.seocAwc.condition.replace('_', ' ')}`,
-              summary: `${eocStatusState.seocAwc.headline}: ${eocStatusState.seocAwc.detail}`,
-              timestamp: eocStatusState.seocAwc.updatedAt || new Date().toISOString(),
-              region: 'Washington State (WA SEOC)',
-              verified: true,
-              sourceLabel: eocStatusState.seocAwc.sourceLabel,
-            },
-            'SPOT_REPORT'
-          );
-          setActionMsg('Added SEOC Alert & Warning Center status notice to your Spot Report draft.');
-        }}
-        onFlyToAwc={() => {
-          handleFlyToSignalOnMap({
-            id: `seoc-awc-${eocStatusState.seocAwc.updatedAt || Date.now()}`,
-            source: 'GMAIL_INTAKE',
-            severity: eocStatusState.seocAwc.condition === 'OUTAGE' ? 'CRITICAL' : 'WARNING',
-            title: `SEOC Alert & Warning Center — ${eocStatusState.seocAwc.condition.replace('_', ' ')}`,
-            summary: `${eocStatusState.seocAwc.headline}: ${eocStatusState.seocAwc.detail}`,
-            timestamp: eocStatusState.seocAwc.updatedAt || new Date().toISOString(),
-            region: 'Camp Murray / WA SEOC, WA',
-            verified: true,
-            sourceLabel: eocStatusState.seocAwc.sourceLabel,
-          });
-        }}
-      />
-
-      {/* 3. Separated Vulnerability Review & Alert Visual Controls */}
+      {/* 2. Separated Vulnerability Review & Alert Visual Controls */}
       <div
         aria-label="Triage Review Controls"
         className="px-3 py-2 rounded-lg bg-[#0b0f19] border border-[#243454] space-y-1.5"
@@ -2147,68 +2252,234 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
           )}
         </div>
       ) : (
-        <div className="space-y-3">
-          {urgentTsunamiSignals.length > 0 && (
-            <div className="space-y-2">
-              <div
-                role="separator"
-                aria-label="Urgent Tsunami Message Alerts"
-                className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-cyan-200"
-              >
-                <Waves size={14} className="text-cyan-300 shrink-0" aria-hidden="true" />
-                <span>URGENT · TSUNAMI MESSAGE ALERTS ({urgentTsunamiSignals.length})</span>
-                <span className="h-px flex-1 bg-red-500/60" aria-hidden="true" />
-              </div>
-              <ul className="space-y-2" role="list">
-                {urgentTsunamiSignals.map(renderSignalCard)}
-              </ul>
-            </div>
-          )}
-
-          {usCanadaAndRegionalSignals.length > 0 && (
-            <div className="space-y-2">
-              {internationalQuakeSignals.length > 0 && (
-                <div
-                  role="separator"
-                  aria-label="US and Canada Earthquakes and Regional Signals"
-                  className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-wider text-[#FBBF24]"
+        <div className="space-y-4">
+          {/* 1. FULL-WIDTH INCOMING ALERTS & EMAILS (Distinct from Automated Public Feeds) */}
+          {incomingAlertSignals.length > 0 && (
+            <section
+              aria-labelledby="incoming-alerts-heading"
+              className="rounded-xl bg-[#0b0f19]/90 border border-sky-500/35 p-3 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#243454]">
+                <button
+                  type="button"
+                  id="incoming-alerts-heading"
+                  aria-expanded={showIncomingSection}
+                  aria-controls="incoming-alerts-list"
+                  onClick={() => setShowIncomingSection((prev) => !prev)}
+                  className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-sky-200 bg-transparent border-0 p-0 cursor-pointer"
                 >
-                  <MapPin size={13} className="text-[#FBBF24] shrink-0" aria-hidden="true" />
+                  <Mail size={14} className="text-sky-300 shrink-0" aria-hidden="true" />
                   <span>
-                    {filter === 'USGS'
-                      ? `US & CANADA EARTHQUAKES (${usCanadaAndRegionalSignals.length})`
-                      : `US & CANADA SEISMIC & REGIONAL SIGNALS (${usCanadaAndRegionalSignals.length})`}
+                    Incoming Alerts &amp; Emails ({filteredIncomingAlertSignals.length}
+                    {incomingSenderFilter !== 'ALL' ? ` of ${incomingAlertSignals.length}` : ''})
                   </span>
-                  <span className="h-px flex-1 bg-[#F59E0B]/40" aria-hidden="true" />
+                  {showIncomingSection ? (
+                    <ChevronUp size={15} aria-hidden="true" />
+                  ) : (
+                    <ChevronDown size={15} aria-hidden="true" />
+                  )}
+                </button>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <select
+                    aria-label="Filter incoming emails by sender"
+                    value={incomingSenderFilter}
+                    onChange={(e) => setIncomingSenderFilter(e.target.value)}
+                    className="eoc-input py-1 px-2 text-xs font-bold w-auto"
+                  >
+                    <option value="ALL">All Senders ({incomingAlertSignals.length})</option>
+                    {incomingSenderOptions.map((opt) => (
+                      <option key={opt.label} value={opt.label}>
+                        {opt.label} ({opt.count})
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Sort incoming alerts and emails"
+                    value={incomingSort}
+                    onChange={(e) => setIncomingSort(e.target.value as IncomingEmailSortMode)}
+                    className="eoc-input py-1 px-2 text-xs font-bold w-auto"
+                  >
+                    <option value="NEWEST">Newest First</option>
+                    <option value="SENDER">Sender (A–Z)</option>
+                    <option value="SEVERITY">Severity</option>
+                  </select>
+                </div>
+              </div>
+
+              {showIncomingSection && (
+                <div id="incoming-alerts-list" className="space-y-4">
+                  {incomingAgeBuckets.length === 0 ? (
+                    <p className="text-xs text-slate-300 p-3 rounded-lg bg-[#0d182e] border border-[#273b61] m-0">
+                      No incoming emails match the selected sender filter.
+                    </p>
+                  ) : (
+                    incomingAgeBuckets.map((bucket) => (
+                      <div key={bucket.id} className="space-y-2">
+                        <div
+                          role="separator"
+                          aria-label={`${bucket.label} (${bucket.items.length})`}
+                          className="flex items-center gap-2.5 pt-0.5"
+                        >
+                          <span className="text-[11px] font-black uppercase tracking-wider text-[#FBBF24] whitespace-nowrap">
+                            {bucket.label} ({bucket.items.length})
+                          </span>
+                          <span className="h-px flex-1 bg-[#2c3e66]" aria-hidden="true" />
+                        </div>
+                        <ul className="space-y-2" role="list">
+                          {bucket.items.map(renderSignalCard)}
+                        </ul>
+                      </div>
+                    ))
+                  )}
                 </div>
               )}
-              <ul className="space-y-2" role="list">
-                {usCanadaAndRegionalSignals.map(renderSignalCard)}
-              </ul>
-            </div>
+            </section>
           )}
 
-          {internationalQuakeSignals.length > 0 && (
-            <div className="space-y-2 pt-1">
-              <div
-                role="separator"
-                aria-label="International Earthquakes"
-                className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-wider text-slate-300"
+          {/* 2. TWO-COLUMN PUBLIC FEEDS: EARTHQUAKES (LEFT) & WEATHER ALERTS (RIGHT) */}
+          {filter !== 'GMAIL_INTAKE' && (
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+              {/* LEFT COLUMN: EARTHQUAKES & TSUNAMI */}
+              <section
+                aria-labelledby="earthquakes-column-heading"
+                className="rounded-xl bg-[#0b0f19]/80 border border-[#243454] p-3 space-y-3 min-w-0"
               >
-                <Globe size={13} className="text-sky-300 shrink-0" aria-hidden="true" />
-                <span>INTERNATIONAL EARTHQUAKES ({internationalQuakeSignals.length})</span>
-                <span className="h-px flex-1 bg-[#355080]" aria-hidden="true" />
-              </div>
-              <ul className="space-y-2" role="list">
-                {internationalQuakeSignals.map(renderSignalCard)}
-              </ul>
-            </div>
-          )}
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#243454]">
+                  <h3
+                    id="earthquakes-column-heading"
+                    className="text-xs font-extrabold uppercase tracking-wider text-[#FBBF24] inline-flex items-center gap-1.5"
+                  >
+                    <Activity size={14} aria-hidden="true" />
+                    <span>Earthquakes &amp; Tsunami ({visibleEarthquakeSignals.length})</span>
+                  </h3>
 
-          {activeEvaluatedSignals.length === 0 && filteredArchiveSignals.length > 0 && (
-            <p className="text-xs text-slate-300 p-3 rounded-lg bg-[#0d182e] border border-[#273b61]">
-              No active PNW Priority or elevated alerts right now. Distant / offshore ≤ M6.0 events without Tsunami or elevated PAGER alerts are in the Filtered Archive below.
-            </p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <select
+                      aria-label="Filter earthquakes by region"
+                      value={quakeAreaFilter}
+                      onChange={(e) => setQuakeAreaFilter(e.target.value as FeedAreaFilter)}
+                      className="eoc-input py-1 px-2 text-xs font-bold w-auto"
+                    >
+                      <option value="WA_ONLY">WA Only</option>
+                      <option value="PNW_PRIORITY">PNW (WA/OR/ID)</option>
+                      <option value="ALL">All / Pacific</option>
+                    </select>
+                    <select
+                      aria-label="Sort earthquakes"
+                      value={quakeSort}
+                      onChange={(e) => setQuakeSort(e.target.value as ColumnSortMode)}
+                      className="eoc-input py-1 px-2 text-xs font-bold w-auto"
+                    >
+                      <option value="SEVERITY">Severity</option>
+                      <option value="DISTANCE">Distance</option>
+                      <option value="NEWEST">Newest</option>
+                    </select>
+                  </div>
+                </div>
+
+                {visibleEarthquakeSignals.length === 0 ? (
+                  <p className="text-xs text-slate-300 p-3 rounded-lg bg-[#0d182e] border border-[#273b61]">
+                    No earthquakes match{' '}
+                    <strong>
+                      {quakeAreaFilter === 'WA_ONLY'
+                        ? 'WA Only'
+                        : quakeAreaFilter === 'PNW_PRIORITY'
+                          ? 'PNW'
+                          : 'All'}
+                    </strong>
+                    {maxDistanceMiles > 0 ? ` within ${maxDistanceMiles} mi` : ''}.
+                  </p>
+                ) : (
+                  <ul className="space-y-2" role="list">
+                    {visibleEarthquakeSignals.map(renderSignalCard)}
+                  </ul>
+                )}
+
+                {hiddenEarthquakeCount > 0 && quakeAreaFilter !== 'ALL' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setQuakeAreaFilter(quakeAreaFilter === 'WA_ONLY' ? 'PNW_PRIORITY' : 'ALL')
+                    }
+                    className="w-full py-1.5 px-3 rounded-lg bg-[#0d182e] hover:bg-[#162544] border border-[#273b61] text-xs font-bold text-slate-300 hover:text-[#FBBF24] cursor-pointer transition-colors"
+                  >
+                    Show {hiddenEarthquakeCount} outside{' '}
+                    {quakeAreaFilter === 'WA_ONLY' ? 'WA (switch to PNW)' : 'PNW (switch to All)'}
+                  </button>
+                )}
+              </section>
+
+              {/* RIGHT COLUMN: WEATHER ALERTS & WILDFIRE */}
+              <section
+                aria-labelledby="weather-column-heading"
+                className="rounded-xl bg-[#0b0f19]/80 border border-[#243454] p-3 space-y-3 min-w-0"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#243454]">
+                  <h3
+                    id="weather-column-heading"
+                    className="text-xs font-extrabold uppercase tracking-wider text-sky-300 inline-flex items-center gap-1.5"
+                  >
+                    <CloudRain size={14} aria-hidden="true" />
+                    <span>Weather Alerts ({visibleWeatherSignals.length})</span>
+                  </h3>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <select
+                      aria-label="Filter weather alerts by region"
+                      value={weatherAreaFilter}
+                      onChange={(e) => setWeatherAreaFilter(e.target.value as FeedAreaFilter)}
+                      className="eoc-input py-1 px-2 text-xs font-bold w-auto"
+                    >
+                      <option value="WA_ONLY">WA Only</option>
+                      <option value="PNW_PRIORITY">PNW (WA/OR/ID)</option>
+                      <option value="ALL">All Alerts</option>
+                    </select>
+                    <select
+                      aria-label="Sort weather alerts"
+                      value={weatherSort}
+                      onChange={(e) => setWeatherSort(e.target.value as ColumnSortMode)}
+                      className="eoc-input py-1 px-2 text-xs font-bold w-auto"
+                    >
+                      <option value="SEVERITY">Severity</option>
+                      <option value="DISTANCE">Distance</option>
+                      <option value="NEWEST">Newest</option>
+                    </select>
+                  </div>
+                </div>
+
+                {visibleWeatherSignals.length === 0 ? (
+                  <p className="text-xs text-slate-300 p-3 rounded-lg bg-[#0d182e] border border-[#273b61]">
+                    No weather alerts match{' '}
+                    <strong>
+                      {weatherAreaFilter === 'WA_ONLY'
+                        ? 'WA Only'
+                        : weatherAreaFilter === 'PNW_PRIORITY'
+                          ? 'PNW'
+                          : 'All'}
+                    </strong>
+                    {maxDistanceMiles > 0 ? ` within ${maxDistanceMiles} mi` : ''}.
+                  </p>
+                ) : (
+                  <ul className="space-y-2" role="list">
+                    {visibleWeatherSignals.map(renderSignalCard)}
+                  </ul>
+                )}
+
+                {hiddenWeatherCount > 0 && weatherAreaFilter !== 'ALL' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setWeatherAreaFilter(weatherAreaFilter === 'WA_ONLY' ? 'PNW_PRIORITY' : 'ALL')
+                    }
+                    className="w-full py-1.5 px-3 rounded-lg bg-[#0d182e] hover:bg-[#162544] border border-[#273b61] text-xs font-bold text-slate-300 hover:text-[#FBBF24] cursor-pointer transition-colors"
+                  >
+                    Show {hiddenWeatherCount} outside{' '}
+                    {weatherAreaFilter === 'WA_ONLY' ? 'WA (switch to PNW)' : 'PNW (switch to All)'}
+                  </button>
+                )}
+              </section>
+            </div>
           )}
 
           {filteredArchiveSignals.length > 0 && (

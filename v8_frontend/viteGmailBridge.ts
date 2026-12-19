@@ -249,10 +249,24 @@ export function localGmailBridgePlugin(): Plugin {
   const ingestedMessages: BridgeStoredMessage[] = [];
   const sseClients = new Set<ServerResponse>();
   let fileWatcher: fs.FSWatcher | null = null;
+  let liveVaultWatcher: fs.FSWatcher | null = null;
   let watchDebounceTimer: NodeJS.Timeout | null = null;
 
-  const resolveBridgeFilePath = (rootDir: string) =>
-    process.env.GMAIL_BRIDGE_FILE || path.resolve(rootDir, 'public', 'gmail_inbox_bridge.json');
+  const resolveLiveVaultFilePath = (rootDir: string) =>
+    path.resolve(rootDir, '..', 'local_vault', 'gmail_live_sync.json');
+
+  const resolveBridgeFilePath = (rootDir: string) => {
+    if (process.env.GMAIL_BRIDGE_FILE) {
+      return process.env.GMAIL_BRIDGE_FILE;
+    }
+    if (!process.env.VITEST) {
+      const livePath = resolveLiveVaultFilePath(rootDir);
+      if (fs.existsSync(livePath)) {
+        return livePath;
+      }
+    }
+    return path.resolve(rootDir, 'public', 'gmail_inbox_bridge.json');
+  };
 
   const buildLocalSnapshot = (rootDir: string, limit = 25) => {
     const upstreamUrl = (process.env.GMAIL_BRIDGE_UPSTREAM_URL || '').trim().replace(/\/+$/, '');
@@ -305,27 +319,55 @@ export function localGmailBridgePlugin(): Plugin {
   };
 
   const ensureBridgeFileWatcher = (rootDir: string) => {
-    if (fileWatcher || process.env.VITEST) return;
-    const bridgeFilePath = resolveBridgeFilePath(rootDir);
-    const dir = path.dirname(bridgeFilePath);
-    const baseName = path.basename(bridgeFilePath);
-    try {
-      if (!fs.existsSync(dir)) return;
-      fileWatcher = fs.watch(dir, (_eventType, filename) => {
-        if (filename && filename.toString() !== baseName) return;
-        if (watchDebounceTimer) clearTimeout(watchDebounceTimer);
-        watchDebounceTimer = setTimeout(() => {
-          broadcastSseSnapshot(rootDir);
-        }, 250);
-        watchDebounceTimer.unref?.();
-      });
-      fileWatcher.unref?.();
-      fileWatcher.on('error', () => {
-        fileWatcher?.close();
-        fileWatcher = null;
-      });
-    } catch {
-      // Directory watch unavailable in restricted environment; polling/SSE ingest still works
+    if (process.env.VITEST) return;
+    const scheduleBroadcast = () => {
+      if (watchDebounceTimer) clearTimeout(watchDebounceTimer);
+      watchDebounceTimer = setTimeout(() => {
+        broadcastSseSnapshot(rootDir);
+      }, 250);
+      watchDebounceTimer.unref?.();
+    };
+
+    if (!fileWatcher) {
+      const bridgeFilePath = path.resolve(rootDir, 'public', 'gmail_inbox_bridge.json');
+      const dir = path.dirname(bridgeFilePath);
+      const baseName = path.basename(bridgeFilePath);
+      try {
+        if (fs.existsSync(dir)) {
+          fileWatcher = fs.watch(dir, (_eventType, filename) => {
+            if (filename && filename.toString() !== baseName) return;
+            scheduleBroadcast();
+          });
+          fileWatcher.unref?.();
+          fileWatcher.on('error', () => {
+            fileWatcher?.close();
+            fileWatcher = null;
+          });
+        }
+      } catch {
+        // Directory watch unavailable in restricted environment
+      }
+    }
+
+    if (!liveVaultWatcher) {
+      const liveFilePath = resolveLiveVaultFilePath(rootDir);
+      const liveDir = path.dirname(liveFilePath);
+      const liveBase = path.basename(liveFilePath);
+      try {
+        if (fs.existsSync(liveDir)) {
+          liveVaultWatcher = fs.watch(liveDir, (_eventType, filename) => {
+            if (filename && filename.toString() !== liveBase) return;
+            scheduleBroadcast();
+          });
+          liveVaultWatcher.unref?.();
+          liveVaultWatcher.on('error', () => {
+            liveVaultWatcher?.close();
+            liveVaultWatcher = null;
+          });
+        }
+      } catch {
+        // Directory watch unavailable in restricted environment
+      }
     }
   };
 

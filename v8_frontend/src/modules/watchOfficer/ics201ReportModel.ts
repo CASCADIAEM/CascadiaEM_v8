@@ -317,12 +317,65 @@ export function extractSubjectJurisdiction(rawLocation: string): string {
 }
 
 /**
- * Formats an incident identifier as `{hazard}-{HHMM}{TZ}-{YYYYMMDD}` with an optional `-UPD{N}`
- * suffix when an update number (>= 1) is present (zero spaces, zero pipes).
+ * Maps a plain-language hazard name (or explicit 2–4 char code) to a compact
+ * radio- and EOC-friendly hazard code (`WX`, `EQ`, `TSU`, `WF`, `FLD`, `PWR`, `HZM`, `COM`, `OPS`, etc.).
+ */
+export function resolveCompactHazardCode(rawHazard: string): string {
+  const cleaned = normalizeSingleLineText(rawHazard || '');
+  if (!cleaned) return 'OPS';
+
+  // Preserve an explicit short uppercase hazard code if the operator typed one (e.g., WX, EQ, TSU, PWR)
+  if (/^[A-Z]{2,4}$/.test(cleaned) && !/^(SR|IR|IOR|DSAR|SPOT)$/.test(cleaned)) {
+    return cleaned;
+  }
+
+  if (/\btsunami\b/i.test(cleaned)) return 'TSU';
+  if (/\b(?:earthquake|quake|seismic|tremor|aftershock|m\d+\.\d+)\b/i.test(cleaned)) return 'EQ';
+  if (/\b(?:volcan\w*|lahar|ashfall|eruption)\b/i.test(cleaned)) return 'VOL';
+  if (/\b(?:wildfire|brush\s*fire|forest\s*fire|red\s*flag|fire\s*weather|smoke)\b/i.test(cleaned)) {
+    return 'WF';
+  }
+  if (/\b(?:flood\w*|inundation|dam\s*fail\w*|levee|storm\s*surge)\b/i.test(cleaned)) return 'FLD';
+  if (/\b(?:landslide|mudslide|debris\s*flow|avalanche|rockslide)\b/i.test(cleaned)) return 'LSL';
+  if (/\b(?:power|outage|blackout|feeder|substation|utility|grid|water\s*main)\b/i.test(cleaned)) {
+    return 'PWR';
+  }
+  if (/\b(?:hazmat|hazardous\s*material\w*|chemical|oil\s*spill|spill|gas\s*leak|radiological|plume)\b/i.test(cleaned)) {
+    return 'HZM';
+  }
+  if (/\b(?:911|phone|comms|communications|radio|cellular|network|cyber|ransomware)\b/i.test(cleaned)) {
+    return 'COM';
+  }
+  if (
+    /\b(?:weather|wind|winter|snow|ice|storm|blizzard|freeze|frost|heat|gale|hurricane|tornado|thunderstorm|hail|fog|rain|atmospheric\s*river)\b/i.test(
+      cleaned
+    )
+  ) {
+    return 'WX';
+  }
+  if (/\b(?:road|highway|bridge|traffic|ferry|rail|train|aviation|airport|corridor|sr-\d+|i-\d+)\b/i.test(cleaned)) {
+    return 'TRN';
+  }
+  if (/\b(?:medical|mci|mass\s*casualty|epidemic|public\s*health|hospital)\b/i.test(cleaned)) {
+    return 'MED';
+  }
+  if (/\b(?:search\s*and\s*rescue|sar|missing\s*person)\b/i.test(cleaned)) return 'SAR';
+  if (/\b(?:security|active\s*shooter|threat|lockdown|evacuation|shelter)\b/i.test(cleaned)) {
+    return 'SEC';
+  }
+
+  return 'OPS';
+}
+
+/**
+ * Formats a compact, radio- and EOC-friendly incident/report identifier as `YYMMDD-HAZ-##`
+ * (zero spaces, zero pipes), where `01` is the initial report (`updateNumber = 0`),
+ * `02` is Update 1 (`updateNumber = 1`), `03` is Update 2 (`updateNumber = 2`), etc.
  * Examples:
- * - `WINDSTORM-1929PST-20261212`
- * - `WINDSTORM-1929PST-20261212-UPD1`
- * - `HURRICANE-2229EST-20261212-UPD2`
+ * - `261213-WX-01` (Winter Weather Advisory / Wind Storm, Initial)
+ * - `261213-WX-02` (Update 1 / Version 2)
+ * - `261213-EQ-01` (Earthquake, Initial)
+ * - `261213-TSU-01` (Tsunami, Initial)
  */
 export function formatIncidentIdentifier(params: {
   hazard: string;
@@ -330,18 +383,19 @@ export function formatIncidentIdentifier(params: {
   timeZone?: string;
   updateNumber?: number;
 }): string {
-  const hazardToken = sanitizeHazardToken(params.hazard);
-  const { yyyy, mm, dd, hh, min, tz } = getZonedDateTimeParts(
+  const hazardCode = resolveCompactHazardCode(params.hazard);
+  const { yyyy, mm, dd } = getZonedDateTimeParts(
     params.dateTimeIso,
     params.timeZone || DEFAULT_REPORT_TIME_ZONE
   );
+  const yy = yyyy.slice(-2);
 
   const updateNum =
     typeof params.updateNumber === 'number' && Number.isFinite(params.updateNumber)
-      ? Math.floor(params.updateNumber)
+      ? Math.max(0, Math.floor(params.updateNumber))
       : 0;
-  const suffix = updateNum >= 1 ? `-UPD${updateNum}` : '';
-  return `${hazardToken}-${hh}${min}${tz}-${yyyy}${mm}${dd}${suffix}`;
+  const versionStr = String(updateNum + 1).padStart(2, '0');
+  return `${yy}${mm}${dd}-${hazardCode}-${versionStr}`;
 }
 
 /**
@@ -367,14 +421,75 @@ export function extractAssembledTitleSubject(
   return fallbackClean || 'Operational Update';
 }
 
+const GENERIC_WATCH_CENTER_PATTERN =
+  /^(?:cascadia\s+watch\s+center(?:\s*[-—–:]\s*steady\s+state(?:\s+monitoring)?)?|watch\s+center(?:\s+monitoring)?|steady\s+state(?:\s+monitoring)?)$/i;
+
+export function isGenericWatchCenterTitle(value: string): boolean {
+  const cleaned = normalizeSingleLineText(value || '');
+  return !cleaned || GENERIC_WATCH_CENTER_PATTERN.test(cleaned);
+}
+
+/**
+ * Extracts a clean hazard headline from a staged report entry
+ * (e.g., "WINTER WEATHER ADVISORY (King County) — ..." -> "WINTER WEATHER ADVISORY").
+ */
+export function extractHazardFromEntryText(entryText: string): string {
+  const cleaned = normalizeSingleLineText(entryText || '')
+    .replace(/^\[UNCONFIRMED\]\s*/i, '')
+    .replace(/^\[[^\]]+\]\s*/, '')
+    .trim();
+  if (!cleaned) return '';
+  const beforeDash = cleaned.split(/\s+[—–-]\s+/)[0] || cleaned;
+  const beforeParen = beforeDash.split(/\s+\(/)[0] || beforeDash;
+  const candidate = normalizeSingleLineText(beforeParen);
+  if (!candidate || candidate.length > 90 || isGenericWatchCenterTitle(candidate)) {
+    return '';
+  }
+  return candidate;
+}
+
+/**
+ * Resolves the report header hazard/subject title so generic steady-state mission labels
+ * like "Cascadia Watch Center" never appear as the report hazard or Report ID.
+ * Priority:
+ *   1. Active named incident hazard (e.g., "WIND STORM")
+ *   2. Latest staged hazard entry headline (e.g., "WINTER WEATHER ADVISORY")
+ *   3. Active report type title (e.g., "Spot Report", "Daily Situational Awareness Report")
+ */
+export function resolveDefaultReportHazardTitle(
+  missionName: string,
+  reportType: WatchReportType,
+  entries: Array<{ text: string }> = []
+): string {
+  const missionSubject = extractAssembledTitleSubject(missionName, '');
+  if (missionSubject && !isGenericWatchCenterTitle(missionSubject)) {
+    return missionSubject;
+  }
+
+  for (const entry of entries) {
+    const fromEntry = extractHazardFromEntryText(entry.text);
+    if (fromEntry) return fromEntry;
+  }
+
+  return WATCH_REPORT_LABELS[reportType].title;
+}
+
 export const REPORT_URGENCY_TAGS = [
-  'INCIDENT MONITORING',
   'INFORMATION ONLY',
+  'INCIDENT MONITORING',
   'ACTION REQUIRED',
-  'EOC ACTIVATION',
   'IMMEDIATE LIFE SAFETY',
-  'ROUTINE / INFORMATIONAL',
+  'EOC ACTIVATION',
 ] as const;
+
+export const REPORT_URGENCY_GROUPS: ReadonlyArray<
+  ReadonlyArray<(typeof REPORT_URGENCY_TAGS)[number]>
+> = [
+  ['INFORMATION ONLY'],
+  ['INCIDENT MONITORING'],
+  ['ACTION REQUIRED', 'IMMEDIATE LIFE SAFETY'],
+  ['EOC ACTIVATION'],
+];
 
 export function formatIsoDateYyyyMmDd(dateInput?: string | Date): string {
   if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dateInput.trim())) {

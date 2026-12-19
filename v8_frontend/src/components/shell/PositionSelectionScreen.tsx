@@ -15,6 +15,8 @@ import {
   HeartHandshake,
   Network,
   Building2,
+  UserCheck,
+  Users,
 } from 'lucide-react';
 import {
   OPERATOR_POSITIONS,
@@ -31,12 +33,14 @@ interface PositionSelectionScreenProps {
 
 const POSITION_ICONS: Record<PositionId, React.ComponentType<{ size?: number; className?: string }>> = {
   'watch-officer': Radio,
+  'duty-supervisor': UserCheck,
+  'eoc-manager': ShieldCheck,
   operations: ClipboardList,
   planning: FileText,
   logistics: Package,
   finance: DollarSign,
-  'duty-supervisor': ShieldCheck,
-  administration: Settings,
+  admin: Settings,
+  'agency-liaison': Users,
   'police-esf13': Shield,
   'fire-esf4': Flame,
   'public-works-esf3': Wrench,

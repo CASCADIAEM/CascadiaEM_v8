@@ -484,6 +484,58 @@
   border-left-color: #475569;
 }
 
+/* Calm neutral gray container for Information-Only, Advisory, and Moderate-or-less alerts */
+.cem-signal-card--muted-gray {
+  background-color: #1c222d;
+  border-color: #475569;
+  border-left-color: #64748b;
+}
+
+/* Full-width top-edge alert banner for Weather Alerts (replaces corner HIGH/MODERATE pills) */
+.cem-signal-top-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.3rem 0.75rem;
+  border-top-left-radius: 8px;
+  border-top-right-radius: 8px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.25;
+}
+
+.cem-signal-top-banner--warning-critical {
+  background-color: #991b1b;
+  color: #ffffff;
+}
+
+.cem-signal-top-banner--warning {
+  background-color: #cc1a1a;
+  color: #ffffff;
+}
+
+.cem-signal-top-banner--watch {
+  background-color: #b45309;
+  color: #ffffff;
+}
+
+.cem-signal-top-banner--advisory {
+  background-color: #FBBF24;
+  color: #05070a;
+}
+
+.cem-signal-top-banner--info {
+  background-color: #334155;
+  color: #f1f5f9;
+}
+
+.cem-signal-card--has-top-banner {
+  border-left-width: 1.5px;
+}
+
 :root[data-theme="light"] .cem-signal-card--red {
   background-color: #fef2f2 !important;
   border-color: #dc2626 !important;
@@ -509,6 +561,18 @@
   background-color: #ffffff !important;
   border-color: #cbd5e1 !important;
   border-left-color: #475569 !important;
+  color: #0f172a !important;
+}
+
+:root[data-theme="light"] .cem-signal-card--muted-gray {
+  background-color: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+  border-left-color: #64748b !important;
+  color: #0f172a !important;
+}
+
+:root[data-theme="light"] .cem-signal-top-banner--info {
+  background-color: #cbd5e1 !important;
   color: #0f172a !important;
 }
 
@@ -819,25 +883,27 @@
   background-color: #dc2626 !important;
 }
 
-/* Unified Hazard Card Action Strip: Logical Groups, Subtle Dividers & 48px Touch Targets */
+/* Unified Hazard Card Action Strip: Single-Line Condensed Groups & 48px Touch Targets */
 .cem-signal-action-strip {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.0625rem;
+  white-space: nowrap;
 }
 
 .cem-signal-action-group {
   display: inline-flex;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 0.125rem;
+  gap: 0.0625rem;
 }
 
 .cem-action-divider {
   display: inline-block;
   width: 1px;
-  height: 1.125rem;
-  margin-inline: 0.25rem;
+  height: 0.95rem;
+  margin-inline: 0.1875rem;
   background-color: rgba(148, 163, 184, 0.35);
   flex-shrink: 0;
   align-self: center;
@@ -847,14 +913,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.25rem;
-  min-inline-size: 2rem;
-  min-block-size: 2rem;
-  padding: 0.3125rem;
-  border-radius: 0.5rem;
+  gap: 0.1875rem;
+  min-inline-size: 1.75rem;
+  min-block-size: 1.75rem;
+  padding: 0.25rem;
+  border-radius: 0.4375rem;
   border: 0;
   background-color: transparent;
   cursor: pointer;
+  flex-shrink: 0;
   transition: background-color 140ms ease, color 140ms ease;
 }
 
