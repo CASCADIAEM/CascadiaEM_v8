@@ -270,6 +270,34 @@ export const RunCardsView: React.FC = () => {
                       <p className="mt-0.5 text-slate-600 dark:text-slate-400">
                         <strong>Action:</strong> {cir.action} ({cir.resource})
                       </p>
+                      {(cir.coachingWhy || cir.whenToAct || cir.successLooksLike) && (
+                        <div className="mt-2 pt-2 border-t border-slate-200 dark:border-slate-700 grid grid-cols-1 md:grid-cols-3 gap-2 text-[11px]">
+                          {cir.coachingWhy && (
+                            <div className="p-2 rounded bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60">
+                              <span className="font-bold uppercase tracking-wide text-sky-900 dark:text-sky-300 block">
+                                Why We Do This
+                              </span>
+                              <span className="text-slate-800 dark:text-slate-200">{cir.coachingWhy}</span>
+                            </div>
+                          )}
+                          {cir.whenToAct && (
+                            <div className="p-2 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60">
+                              <span className="font-bold uppercase tracking-wide text-amber-900 dark:text-amber-300 block">
+                                When to Act
+                              </span>
+                              <span className="text-slate-800 dark:text-slate-200">{cir.whenToAct}</span>
+                            </div>
+                          )}
+                          {cir.successLooksLike && (
+                            <div className="p-2 rounded bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60">
+                              <span className="font-bold uppercase tracking-wide text-emerald-900 dark:text-emerald-300 block">
+                                Success Looks Like
+                              </span>
+                              <span className="text-slate-800 dark:text-slate-200">{cir.successLooksLike}</span>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

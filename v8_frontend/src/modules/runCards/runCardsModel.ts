@@ -23,6 +23,9 @@ export interface RunCardCir {
   owner: string;
   status: CirStatus;
   finding: string;
+  coachingWhy?: string;
+  whenToAct?: string;
+  successLooksLike?: string;
 }
 
 export interface RunCardCapability {
@@ -238,6 +241,145 @@ export const SCENARIO_RUN_CARDS: ScenarioRunCard[] = [
             owner: 'PSC',
             status: 'VERIFIED',
             finding: 'Inland ISBs confirmed clear of projected flood zones.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'winter-edmonds',
+    code: 'RC-EDM-WS01',
+    name: 'Severe Winter Storm / Snow & Ice',
+    subtitle: 'Snohomish County / City of Edmonds — Hills, Wind, Power & Transit Impacts',
+    region: 'Snohomish County / City of Edmonds (Puget Sound)',
+    hazardType: 'Notice Winter Storm (Snow, Ice, High Wind)',
+    activationLevel: 'Level II (Enhanced Watch / Partial EOC)',
+    hazusHeadline:
+      '72-Hr Onset Window • Steep-Hill Road Closures • Tree/Power Outages • Ferry/Rail & Warming Center Surge',
+    statePriorities: [
+      { id: 'W-1', text: 'Keep emergency & steep-hill arterial corridors passable (SR-104, SR-524, ferry approach)', lifeline: 'transport' },
+      { id: 'W-2', text: 'Open warming centers & check medically fragile / power-dependent residents', lifeline: 'food' },
+      { id: 'W-3', text: 'Track power outages and downed-line hazards with Snohomish PUD', lifeline: 'energy' },
+      { id: 'W-4', text: 'Clear, plain-language road, transit, and utility messaging to residents', lifeline: 'comms' },
+      { id: 'W-5', text: 'Maintain EMS, Fire, and Public Works response on icy hills', lifeline: 'safety' },
+    ],
+    federalObjectives: [
+      { id: 'F-1', text: 'Pre-stage plow/sand crews & chains on priority hill routes before onset', owner: 'OSC', dispatched: false },
+      { id: 'F-2', text: 'Confirm backup generator fuel & staff for warming shelters', owner: 'LSC', dispatched: false },
+      { id: 'F-3', text: 'Coordinate Snohomish PUD & WSDOT liaison updates every 2 hours', owner: 'PSC', dispatched: false },
+      { id: 'F-4', text: 'Publish unified "Stay Off Icy Hills / Outage Safety" public guidance', owner: 'PAO', dispatched: false },
+    ],
+    capabilities: [
+      {
+        id: 'cap-w1',
+        name: '1. Life-Safety Mobility & Steep-Hill Access',
+        code: 'MOB',
+        lifeline: 'transport',
+        objectiveType: 'LIFESAFETY',
+        modeledImpact: 'Snow/ice accumulation on hills isolates neighborhoods and slows EMS/Fire access.',
+        cirs: [
+          {
+            id: 'W-1A',
+            question: 'Which steep-hill arterials, ferry ramps, and hospital approaches are prioritized for treatment?',
+            resource: 'Public Works / WSDOT / Snohomish County',
+            action: 'Confirm priority snow-route list and pre-treat hills 12–24 hrs before snow starts.',
+            owner: 'OSC',
+            status: 'ASSUMED',
+            finding: 'Verify SR-104, Main St/5th Ave hill grades, and Edmonds Ferry Terminal corridor.',
+            coachingWhy: 'In Puget Sound, even 2 inches of snow plus overnight freeze turns steep hills into impassable hazards for ambulances and stranded commuters.',
+            whenToAct: 'H-24 to H-6 (before temperatures drop below freezing).',
+            successLooksLike: 'All priority fire/EMS corridors are pre-treated, mapped on the COP, and posted publicly so residents know which routes stay open.',
+          },
+        ],
+      },
+      {
+        id: 'cap-w2',
+        name: '2. Power Outages, Warming Shelters & Vulnerable Residents',
+        code: 'PWR',
+        lifeline: 'energy',
+        objectiveType: 'LIFESAFETY',
+        modeledImpact: 'Heavy wet snow and wind gusts knock down trees onto overhead power lines.',
+        cirs: [
+          {
+            id: 'W-2A',
+            question: 'Are warming centers staffed, heated, and backed up by generators?',
+            resource: 'Red Cross / Parks & Facilities / Snohomish PUD',
+            action: 'Confirm shelter opening trigger (e.g., >4 hrs outage below 32°F) and generator fuel.',
+            owner: 'LSC',
+            status: 'ASSUMED',
+            finding: 'Awaiting Snohomish PUD outage forecast and shelter staffing confirmation.',
+            coachingWhy: 'Cold-weather power loss becomes a life-safety emergency fastest for seniors, infants, and people relying on powered medical devices.',
+            whenToAct: 'H-12 to H+0 (stand up before overnight freeze).',
+            successLooksLike: 'At least one warming center is verified open with backup power, ADA access, snacks/water, and hours broadcast to residents.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'cyber-cascade',
+    code: 'RC-EDM-CY01',
+    name: 'Cyber Disruption & Infrastructure Cascade',
+    subtitle: 'Snohomish County / City of Edmonds — Banking, Point-of-Sale & City Systems',
+    region: 'Snohomish County / City of Edmonds (Regional Partners)',
+    hazardType: 'High-Threat Cyber / AI-Enabled Disruption',
+    activationLevel: 'Level II (Enhanced Watch / Continuity Posture)',
+    hazusHeadline:
+      'Elevated Threat • Banking / Point-of-Sale Outages • Water/Utility Telemetry Risk • Comms Spoofing',
+    statePriorities: [
+      { id: 'C-1', text: 'Protect public safety, 911 dispatch, and water/wastewater operations', lifeline: 'safety' },
+      { id: 'C-2', text: 'Maintain trusted, verified communications (assume email/SMS may be spoofed)', lifeline: 'comms' },
+      { id: 'C-3', text: 'Support community access to food, fuel, and essentials if card/banking fails', lifeline: 'food' },
+      { id: 'C-4', text: 'Preserve forensic evidence and notify WA State EMD / CISA immediately', lifeline: 'comms' },
+    ],
+    federalObjectives: [
+      { id: 'F-1', text: 'Switch Incident Logs & key contacts to offline/paper + verified voice backup', owner: 'PSC', dispatched: false },
+      { id: 'F-2', text: 'Verify water/power manual override readiness with Public Works & PUD', owner: 'OSC', dispatched: false },
+      { id: 'F-3', text: 'Issue plain-language scam/rumor-control advisory via verified channels', owner: 'PAO', dispatched: false },
+      { id: 'F-4', text: 'File early notification with WA EMD, CISA Region 10, and IT Security Lead', owner: 'RSTL', dispatched: false },
+    ],
+    capabilities: [
+      {
+        id: 'cap-c1',
+        name: '1. Offline Continuity & Verified Communications',
+        code: 'COM',
+        lifeline: 'comms',
+        objectiveType: 'LIFESAFETY',
+        modeledImpact: 'AI-enabled phishing, deepfakes, or network outages degrade trust in digital messages.',
+        cirs: [
+          {
+            id: 'C-1A',
+            question: 'Can the EOC operate if cloud email, internet, and payment networks go offline?',
+            resource: 'IT Lead / Local SQLite Offline PWA / Radio',
+            action: 'Confirm offline Watch Log, printed contact roster, and VHF/radio backup check.',
+            owner: 'PSC',
+            status: 'ASSUMED',
+            finding: 'Verify out-of-band phone/radio verification passphrases before issuing orders.',
+            coachingWhy: 'During a cyber event, email or chat may be compromised or down. Using pre-verified phone/radio channels stops scammers and keeps decisions trusted.',
+            whenToAct: 'Immediately upon elevated threat or first unexplained system outage (0–30 min).',
+            successLooksLike: 'Core staff can check in, log actions offline (ICS-214), and confirm instructions via a secondary verified voice/radio channel.',
+          },
+        ],
+      },
+      {
+        id: 'cap-c2',
+        name: '2. Banking, Point-of-Sale & Essential Goods Continuity',
+        code: 'ECON',
+        lifeline: 'food',
+        objectiveType: 'SUPPORT',
+        modeledImpact: 'Card-reader, ATM, or banking disruptions slow groceries, fuel, and pharmacy purchases.',
+        cirs: [
+          {
+            id: 'C-2A',
+            question: 'Are residents and essential vendors prepared for temporary cash/offline operations?',
+            resource: 'PAO / Emergency Management / Business Liaisons',
+            action: 'Draft calm, factual guidance: verify bank notices directly, keep essentials on hand, avoid panic.',
+            owner: 'PAO',
+            status: 'ASSUMED',
+            finding: 'Pre-scripted rumor-control statement ready for approval.',
+            coachingWhy: 'Fast, calm, factual updates prevent panic runs on ATMs/groceries and protect residents from follow-on phishing scams.',
+            whenToAct: 'Within 60 minutes of confirmed banking or point-of-sale disruption.',
+            successLooksLike: 'Residents receive one clear update from an official city/county channel explaining what is affected, what still works, and how to stay safe from scams.',
           },
         ],
       },

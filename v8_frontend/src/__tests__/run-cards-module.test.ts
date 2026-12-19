@@ -32,9 +32,16 @@ describe('Run Cards & Position Guides Module', () => {
     expect(nextLifelineStatus('BLUE')).toBe('GREEN');
   });
 
-  it('includes Cascadia M9.0 EQ-12 and Category 4 Hurricane scenarios plus 9 position guides', () => {
+  it('includes Cascadia EQ-12, Hurricane, Snohomish/Edmonds Snowstorm & Cyber scenarios with coaching', () => {
     expect(SCENARIO_RUN_CARDS.some((s) => s.code === 'RC-RX-EQ12')).toBe(true);
     expect(SCENARIO_RUN_CARDS.some((s) => s.code === 'RC-RIV-HM04')).toBe(true);
+    const winter = SCENARIO_RUN_CARDS.find((s) => s.code === 'RC-EDM-WS01');
+    const cyber = SCENARIO_RUN_CARDS.find((s) => s.code === 'RC-EDM-CY01');
+    expect(winter).toBeDefined();
+    expect(cyber).toBeDefined();
+    expect(winter?.capabilities[0].cirs[0].coachingWhy).toBeTruthy();
+    expect(winter?.capabilities[0].cirs[0].successLooksLike).toBeTruthy();
+    expect(cyber?.capabilities[0].cirs[0].whenToAct).toBeTruthy();
     expect(POSITION_GUIDES.length).toBeGreaterThanOrEqual(9);
     expect(TIMELINE_MILESTONES.length).toBeGreaterThanOrEqual(6);
   });
