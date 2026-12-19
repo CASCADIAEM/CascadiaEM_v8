@@ -389,9 +389,9 @@ export const CanvaIncidentCard: React.FC<CanvaIncidentCardProps> = ({
   return (
     <div
       onClick={onClick}
-      className={`relative bg-black text-white rounded-[16px] p-5 pt-7 flex flex-row items-center justify-between border border-zinc-900/80 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.8)] hover:border-zinc-800 transition-all select-none cursor-pointer ${className}`}
+      className={`relative bg-black text-white rounded-xl p-2.5 pt-3.5 flex flex-row items-center justify-between border border-zinc-900/80 shadow-md hover:border-zinc-700 transition-all select-none cursor-pointer ${className}`}
     >
-      <div className={`absolute top-0 left-0 right-0 h-[6px] rounded-t-[16px] ${barColor}`} />
+      <div className={`absolute top-0 left-0 right-0 h-[4px] rounded-t-xl ${barColor}`} />
 
       {onResolve && (
         <button
@@ -399,46 +399,52 @@ export const CanvaIncidentCard: React.FC<CanvaIncidentCardProps> = ({
             e.stopPropagation();
             onResolve();
           }}
-          className="absolute top-3.5 right-3.5 p-1 bg-zinc-950 hover:bg-zinc-900 border border-zinc-900 hover:border-red-500/40 hover:text-red-400 text-zinc-600 rounded-lg transition-all active:scale-95 shadow-md z-10"
+          className="absolute top-2 right-2 p-1 bg-zinc-950 hover:bg-zinc-900 border border-zinc-900 hover:border-red-500/40 hover:text-red-400 text-zinc-600 rounded-md transition-all active:scale-95 z-10"
           title="Resolve & Clear"
         >
-          <svg className="w-3.5 h-3.5 stroke-[2.5]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+          <svg className="w-3 h-3 stroke-[2.5]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="3 6 5 6 21 6" />
             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
           </svg>
         </button>
       )}
 
-      <div className="flex flex-col items-center gap-1.5 shrink-0 select-none">
-        <div className="w-12 h-12 rounded-[12px] bg-[#0c0c0c] border border-zinc-800 flex items-center justify-center text-white shrink-0">
+      <div className="flex flex-col items-center gap-1 shrink-0 select-none">
+        <div className="w-9 h-9 rounded-lg bg-[#0c0c0c] border border-zinc-800 flex items-center justify-center text-white shrink-0">
           {icon}
         </div>
-        <div className={`px-2 py-0.5 rounded-full font-mono text-[9px] font-black tracking-widest text-center select-none ${
+        <div className={`px-1.5 py-0.2 rounded-full font-mono text-[8px] font-black tracking-widest text-center select-none ${
           is911
-            ? 'bg-red-650 text-white font-black shadow-[0_0_8px_rgba(220,38,38,0.6)] border border-red-500' 
+            ? 'bg-red-650 text-white font-black shadow-[0_0_6px_rgba(220,38,38,0.6)] border border-red-500' 
             : 'bg-zinc-800 text-zinc-500'
         }`}>
           911
         </div>
       </div>
 
-      <div className="flex-1 min-w-0 flex flex-col justify-center pl-3.5 pr-3.5">
-        <div className="text-lg font-black tracking-wide uppercase leading-tight font-sans truncate" style={{ color: 'var(--cem-gold)' }} title={`${title} | ${incidentType}`}>
-          {cleanTitleAndType(title, incidentType)}
+      <div className="flex-1 min-w-0 flex flex-col justify-center pl-2.5 pr-2">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="text-xs font-black tracking-wide uppercase leading-tight font-sans truncate" style={{ color: 'var(--cem-gold)' }} title={`${title} | ${incidentType}`}>
+            {cleanTitleAndType(title, incidentType)}
+          </span>
+          <span className="text-zinc-600 text-[10px] shrink-0">·</span>
+          <span className="text-[11px] font-extrabold text-white tracking-wide uppercase leading-tight shrink-0">
+            {division.toUpperCase()}
+          </span>
         </div>
 
-        <div className="text-sm font-extrabold text-white tracking-wider uppercase mt-1 leading-snug truncate font-sans">
-          {division.toUpperCase()} <span className="text-zinc-700 font-normal mx-1">|</span> <span className="truncate" title={location}>{cleanAddressForDisplay(location).toUpperCase()}</span>
+        <div className="text-[11px] font-bold text-zinc-300 tracking-wide uppercase mt-0.5 leading-tight truncate font-sans" title={location}>
+          {cleanAddressForDisplay(location).toUpperCase()}
         </div>
 
-        <div className="text-xs font-mono font-bold text-zinc-500 tracking-wider mt-1 leading-none uppercase">
-          {serialId || 'MIT-XXXXXXXX'} <span className="text-zinc-700 font-normal mx-1">|</span> TIME: {timeStr}
+        <div className="text-[10px] font-mono font-bold text-zinc-500 tracking-wider mt-0.5 leading-none uppercase">
+          {serialId || 'MIT-XXXXXXXX'} <span className="text-zinc-700 font-normal mx-1">|</span> {timeStr}
         </div>
       </div>
 
-      <div className="flex flex-col justify-center items-end shrink-0 pl-3 border-l border-zinc-900/60">
-        <div className="flex flex-col justify-center gap-1.5">
-          {assignedUnits.slice(0, 4).map((unit) => (
+      <div className="flex flex-col justify-center items-end shrink-0 pl-2 border-l border-zinc-900/60">
+        <div className="flex flex-col justify-center gap-1">
+          {assignedUnits.map((unit) => (
             <CanvaUnitBadge
               key={unit.id}
               name={unit.name}
@@ -448,7 +454,7 @@ export const CanvaIncidentCard: React.FC<CanvaIncidentCardProps> = ({
             />
           ))}
           {assignedUnits.length === 0 && (
-            <div className="text-[9px] text-zinc-600 font-extrabold font-mono text-center select-none uppercase tracking-wider py-4 w-[76px]">
+            <div className="text-[9px] text-zinc-600 font-extrabold font-mono text-center select-none uppercase tracking-wider py-1.5 w-[64px]">
               STANDBY
             </div>
           )}

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MapPin, RefreshCw, Shield, X, Layers, Users, Command, Compass, Globe, Columns3, PanelLeft, PanelRight, Square } from 'lucide-react';
+import { MapPin, RefreshCw, Shield, X, Layers, Users, Command, Compass, Globe, Columns3, PanelLeft, PanelRight, Square, Radio, CornerUpLeft, CheckCircle2 } from 'lucide-react';
 import { collection, onSnapshot, doc, updateDoc, deleteDoc, addDoc, setDoc, query, where } from 'firebase/firestore';
 import { db, auth } from '../services/Firebase';
 import { synthService } from '../services/SynthService';
@@ -75,6 +75,7 @@ const IncidentMap: React.FC = () => {
   // Map References
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
+  const hasAutoFittedRef = useRef<boolean>(false);
   const waypointMarkersRef = useRef<{ [id: string]: any }>({});
   const unitMarkersRef = useRef<{ [id: string]: any }>({});
 
@@ -83,6 +84,13 @@ const IncidentMap: React.FC = () => {
   const [showLeft, setShowLeft] = useState(true);
   const [showRight, setShowRight] = useState(true);
   const [activeTab, setActiveTab] = useState<'HQ' | 'STAGING' | 'DEPLOYED'>('STAGING');
+  const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
+  const [radialMenu, setRadialMenu] = useState<{
+    incidentId: string;
+    label: string;
+    x: number;
+    y: number;
+  } | null>(null);
 
   // Real-Time Database Collections
   const [units, setUnits] = useState<TacticalUnit[]>([]);
@@ -327,15 +335,46 @@ const IncidentMap: React.FC = () => {
 
     const markerGroup = L.featureGroup();
 
-    // 1. Draw Active Incident Waypoints
+    // Register global popup action handlers before rendering waypoint popups
+    (window as any).requestParFromMap = async (id: string) => {
+      await updateDoc(doc(db, "tactical_units", id), { last_par: new Date() });
+      synthService.playDropletSound();
+    };
+    (window as any).releaseResourceFromMap = async (id: string, type: 'unit' | 'person') => {
+      if (type === 'unit') {
+        await updateDoc(doc(db, "tactical_units", id), { assigned_waypoint: null, targetId: 'staging' });
+      } else {
+        await updateDoc(doc(db, "personnel_registry", id), { assigned_waypoint: null });
+      }
+      synthService.playDropletSound();
+    };
+    (window as any).demobResourceFromMap = async (id: string, type: 'unit' | 'person') => {
+      if (type === 'unit') {
+        await updateDoc(doc(db, "tactical_units", id), { assigned_waypoint: null, targetId: 'staging', status: "DEMOBILIZED", tenant_id: "archived_" + id });
+      } else {
+        await updateDoc(doc(db, "personnel_registry", id), { assigned_waypoint: null, parent_unit_id: null, status: "DEMOBILIZED", tactical_state: "off_duty" });
+      }
+      synthService.playDropletSound();
+    };
+
+    // 1. Draw Active Incident Waypoints with Assigned Unit Count Badge & Multi-Unit Popup
     incidents.forEach((inc) => {
       const latlng = [inc.lat, inc.lng];
+      const assignedHere = units.filter(
+        (u) => u.assigned_waypoint === inc.id || u.targetId === inc.id
+      );
+      const countBadgeHtml =
+        assignedHere.length > 0
+          ? `<div style="position:absolute; top:2px; right:2px; z-index:5; min-width:22px; height:22px; padding:0 5px; border-radius:9999px; background:#e0a905; color:#0b1628; font-size:11px; font-weight:900; display:flex; align-items:center; justify-content:center; border:2px solid #0b1628; box-shadow:0 2px 6px rgba(0,0,0,0.6);">${assignedHere.length}</div>`
+          : '';
+
       const marker = L.marker(latlng, {
         icon: L.divIcon({
           className: 'waypoint-div-icon',
           html: `
             <div class="waypoint-container" data-id="${inc.id}" style="position:relative; width:60px; height:60px; display:flex; justify-content:center; align-items:center;">
               <div class="waypoint-rotate" style="position:absolute; width:100%; height:100%; border:2px dashed rgba(245,158,11,0.45); border-radius:50%;"></div>
+              ${countBadgeHtml}
               <img src="${inc.icon || 'assets/icons/locations/waypoint.svg'}" style="width:32px; height:32px; z-index:2; filter: drop-shadow(0 0 5px rgba(0,0,0,0.5));" />
               <div style="position:absolute; bottom:-20px; color:white; font-size:10px; font-weight:bold; text-transform:uppercase; white-space:nowrap; background:rgba(0,0,0,0.8); padding:2px 6px; border-radius:10px; border:1px solid rgba(255,255,255,0.15);">${inc.label}</div>
             </div>
@@ -345,6 +384,42 @@ const IncidentMap: React.FC = () => {
         })
       }).addTo(map);
 
+      const unitRowsHtml =
+        assignedHere.length === 0
+          ? `<div style="font-size:13px; color:#d4d4d8; padding:6px 0;">No units assigned yet.</div>`
+          : assignedHere
+              .map((u) => {
+                const st = u.timeAvailable
+                  ? 'RELEASED'
+                  : u.timeArrivedScene
+                    ? 'ON SCENE'
+                    : 'DISPATCHED';
+                return `
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px solid rgba(255,255,255,0.14);">
+                    <div>
+                      <div style="font-size:14px; font-weight:800; color:#ffffff; line-height:1.25;">${u.name.toUpperCase()}</div>
+                      <div style="font-size:12px; color:#d4d4d8; margin-top:2px;">${st} · ${u.comm_channel || 'No Ch'}</div>
+                    </div>
+                    <div style="display:flex; gap:6px; shrink:0;">
+                      <button onclick="window.requestParFromMap('${u.id}')" style="background:#e0a905; color:#0b1628; border:none; padding:5px 10px; border-radius:6px; font-size:11px; font-weight:900; cursor:pointer;">PAR</button>
+                      <button onclick="window.releaseResourceFromMap('${u.id}', 'unit')" style="background:#3f3f46; color:#ffffff; border:none; padding:5px 10px; border-radius:6px; font-size:11px; font-weight:800; cursor:pointer;">REL</button>
+                    </div>
+                  </div>
+                `;
+              })
+              .join('');
+
+      marker.bindPopup(
+        `
+        <div style="color:#ffffff; font-family:Arial,Helvetica,sans-serif; min-width:290px; padding:4px 2px;">
+          <b style="font-size:16px; color:#e0a905; display:block; margin-bottom:3px; line-height:1.2;">${inc.label.toUpperCase()}</b>
+          <span style="font-size:12px; color:#d4d4d8; font-weight:700;">ASSIGNED UNITS: ${assignedHere.length}</span>
+          <div style="margin-top:8px;">${unitRowsHtml}</div>
+        </div>
+      `,
+        { maxWidth: 360 }
+      );
+
       waypointMarkersRef.current[inc.id] = marker;
       markerGroup.addLayer(marker);
 
@@ -352,6 +427,32 @@ const IncidentMap: React.FC = () => {
       setTimeout(() => {
         const el = marker.getElement();
         if (el) {
+          let holdTimer: ReturnType<typeof setTimeout> | null = null;
+          const openRadial = (clientX: number, clientY: number) => {
+            const containerRect = mapContainerRef.current?.getBoundingClientRect();
+            const relX = containerRect ? clientX - containerRect.left : clientX;
+            const relY = containerRect ? clientY - containerRect.top : clientY;
+            synthService.playDropletSound();
+            setRadialMenu({ incidentId: inc.id, label: inc.label, x: relX, y: relY });
+          };
+          el.addEventListener('pointerdown', (e: any) => {
+            if (e.button === 2) return;
+            holdTimer = setTimeout(() => {
+              openRadial(e.clientX, e.clientY);
+            }, 450);
+          });
+          el.addEventListener('pointerup', () => {
+            if (holdTimer) clearTimeout(holdTimer);
+          });
+          el.addEventListener('pointerleave', () => {
+            if (holdTimer) clearTimeout(holdTimer);
+          });
+          el.addEventListener('contextmenu', (e: any) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (holdTimer) clearTimeout(holdTimer);
+            openRadial(e.clientX, e.clientY);
+          });
           el.addEventListener('dragover', (e: any) => {
             e.preventDefault();
             const container = el.querySelector('.waypoint-container');
@@ -381,9 +482,10 @@ const IncidentMap: React.FC = () => {
       }, 100);
     });
 
-    // 2. Draw Deployed Units
+    // 2. Deployed units are consolidated into each incident waypoint's gold count badge & multi-unit popup
+    // so stacked single-unit markers never block clicks on the incident pin.
     units.forEach((unit) => {
-      const assignedWpId = unit.assigned_waypoint || (unit.targetId !== 'staging' ? unit.targetId : null);
+      const assignedWpId = null; // consolidated into waypoint marker popup above
       if (assignedWpId) {
         const wp = incidents.find(i => i.id === assignedWpId);
         if (wp) {
@@ -449,7 +551,6 @@ const IncidentMap: React.FC = () => {
             synthService.playDropletSound();
           };
           (window as any).demobResourceFromMap = async (id: string, type: 'unit' | 'person') => {
-            if (!confirm("Are you sure you want to demobilize this resource?")) return;
             if (type === 'unit') {
               await updateDoc(doc(db, "tactical_units", id), { assigned_waypoint: null, targetId: 'staging', status: "DEMOBILIZED", tenant_id: "archived_" + id });
             } else {
@@ -517,10 +618,11 @@ const IncidentMap: React.FC = () => {
       }
     });
 
-    // Auto-fit bounds if we have waypoints deployed
-    if (incidents.length > 0) {
+    // Auto-fit bounds ONLY once on initial load so assigning units never resets operator zoom
+    if (incidents.length > 0 && !hasAutoFittedRef.current) {
       try {
         map.fitBounds(markerGroup.getBounds(), { padding: [50, 50], maxZoom: 16 });
+        hasAutoFittedRef.current = true;
       } catch (e) {
         // Suppress bounds errors on empty feature groups
       }
@@ -818,6 +920,40 @@ const IncidentMap: React.FC = () => {
     }
   };
 
+  const handleDropOnIncident = async (e: React.DragEvent, incidentId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const unitId = e.dataTransfer.getData('unit_id');
+    const personEmail = e.dataTransfer.getData('person_email');
+
+    if (unitId) {
+      await updateDoc(doc(db, 'tactical_units', unitId), {
+        assigned_waypoint: incidentId,
+        targetId: incidentId,
+        status: 'ACTIVE',
+      });
+      setSelectedUnitId(null);
+      synthService.playDropletSound();
+    } else if (personEmail) {
+      await updateDoc(doc(db, 'personnel_registry', personEmail), {
+        assigned_waypoint: incidentId,
+        status: 'ACTIVE',
+      });
+      synthService.playDropletSound();
+    }
+  };
+
+  const assignSelectedUnitToIncident = async (incidentId: string) => {
+    if (!selectedUnitId) return;
+    await updateDoc(doc(db, 'tactical_units', selectedUnitId), {
+      assigned_waypoint: incidentId,
+      targetId: incidentId,
+      status: 'ACTIVE',
+    });
+    setSelectedUnitId(null);
+    synthService.playDropletSound();
+  };
+
   // -------------------------------------------------------------
   // Helper to map high-fidelity vector icons
   // -------------------------------------------------------------
@@ -866,7 +1002,7 @@ const IncidentMap: React.FC = () => {
       initial={{ opacity: 0, scale: 0.99 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 0.3 }}
-      className="px-2 pt-0 pb-2 -mt-4 h-full flex flex-col space-y-2 overflow-hidden relative"
+      className="px-2 pt-1 pb-2 -mt-2 h-full flex flex-col space-y-2 overflow-hidden relative"
     >
       {/* Header Operational Layer */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 z-10 shrink-0">
@@ -1352,6 +1488,118 @@ const IncidentMap: React.FC = () => {
             ref={mapContainerRef}
             className="flex-1 w-full h-full select-none bg-zinc-950 relative z-0 outline-none"
           />
+
+          {/* Tablet Command–Style Tap-and-Hold Radial Action Ring */}
+          {radialMenu && (() => {
+            const ringUnits = units.filter(
+              (u) => u.assigned_waypoint === radialMenu.incidentId || u.targetId === radialMenu.incidentId
+            );
+            return (
+              <div
+                className="absolute inset-0 z-40"
+                onClick={() => setRadialMenu(null)}
+              >
+                <div
+                  style={{
+                    left: `${Math.max(90, radialMenu.x)}px`,
+                    top: `${Math.max(90, radialMenu.y)}px`,
+                  }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute -translate-x-1/2 -translate-y-1/2 w-44 h-44 flex items-center justify-center"
+                >
+                  {/* Translucent Ring Backdrop */}
+                  <div className="absolute inset-2 rounded-full border-2 border-[#e0a905]/60 bg-[#0b1628]/85 backdrop-blur-md shadow-2xl" />
+
+                  {/* Center Hub */}
+                  <button
+                    type="button"
+                    onClick={() => setRadialMenu(null)}
+                    title="Close Radial Menu"
+                    aria-label="Close Radial Menu"
+                    className="relative z-10 w-12 h-12 rounded-full bg-zinc-900 border-2 border-[#e0a905] text-white flex flex-col items-center justify-center text-[9px] font-black uppercase shadow-lg"
+                  >
+                    <X size={14} className="text-[#e0a905]" />
+                    <span>{ringUnits.length} U</span>
+                  </button>
+
+                  {/* 12 o'clock: PAR ALL */}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await Promise.all(
+                        ringUnits.map((u) => updateDoc(doc(db, 'tactical_units', u.id), { last_par: new Date() }))
+                      );
+                      synthService.playDropletSound();
+                      setRadialMenu(null);
+                    }}
+                    title="PAR All — Log PAR check for all assigned units"
+                    aria-label="PAR All"
+                    className="absolute -top-3 left-1/2 -translate-x-1/2 z-20 w-10 h-10 rounded-full bg-[#e0a905] text-[#0b1628] flex items-center justify-center shadow-lg hover:bg-amber-400 transition-transform hover:scale-110"
+                  >
+                    <Radio size={18} aria-hidden="true" />
+                  </button>
+
+                  {/* 3 o'clock: ON SCENE */}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const nowIso = new Date().toISOString();
+                      await Promise.all(
+                        ringUnits.map((u) =>
+                          updateDoc(doc(db, 'tactical_units', u.id), { timeArrivedScene: nowIso, status: 'ACTIVE' })
+                        )
+                      );
+                      synthService.playDropletSound();
+                      setRadialMenu(null);
+                    }}
+                    title="On Scene — Mark all assigned units On Scene"
+                    aria-label="Mark On Scene"
+                    className="absolute -right-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shadow-lg hover:bg-emerald-400 transition-transform hover:scale-110"
+                  >
+                    <MapPin size={18} aria-hidden="true" />
+                  </button>
+
+                  {/* 6 o'clock: RELEASE ALL */}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await Promise.all(
+                        ringUnits.map((u) =>
+                          updateDoc(doc(db, 'tactical_units', u.id), {
+                            assigned_waypoint: null,
+                            targetId: 'staging',
+                            status: 'STANDBY',
+                          })
+                        )
+                      );
+                      synthService.playDropletSound();
+                      setRadialMenu(null);
+                    }}
+                    title="Release All — Return assigned units to Staging"
+                    aria-label="Release All Units"
+                    className="absolute -bottom-3 left-1/2 -translate-x-1/2 z-20 w-10 h-10 rounded-full bg-zinc-700 text-white flex items-center justify-center shadow-lg hover:bg-zinc-600 transition-transform hover:scale-110"
+                  >
+                    <CornerUpLeft size={18} aria-hidden="true" />
+                  </button>
+
+                  {/* 9 o'clock: RESOLVE */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResolvingIncident({ id: radialMenu.incidentId, label: radialMenu.label });
+                      setCustomDisposition('ALL FIELD TEAMS RELEASED. HAZARDS FULLY MITIGATED AND SITE RENDERED SAFE.');
+                      setRadialMenu(null);
+                    }}
+                    title="Resolve — Close & clear this incident pin"
+                    aria-label="Resolve Incident"
+                    className="absolute -left-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-red-600 text-white flex items-center justify-center shadow-lg hover:bg-red-500 transition-transform hover:scale-110"
+                  >
+                    <CheckCircle2 size={18} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* COLUMN 3: Active Incidents List (Right) */}
@@ -1390,25 +1638,36 @@ const IncidentMap: React.FC = () => {
                     : inc.label;
 
                   return (
-                    <CanvaIncidentCard
+                    <div
                       key={inc.id}
-                      priority={inc.priority || 'medium'}
-                      icon={getIncidentIcon(inc.nature, inc.icon)}
-                      is911={!!(inc.is911Required || inc.priority === '911')}
-                      title={inc.incidentTitle || inc.label.split('-')[0].trim()}
-                      incidentType={inc.incidentType || inc.nature || 'GENERAL'}
-                      division={inc.division || 'DIV-A'}
-                      location={addressText}
-                      serialId={inc.serialId || 'MIT-XXXXXXXX'}
-                      timestamp={inc.timestamp || new Date().toISOString()}
-                      assignedUnits={assignedUnits}
-                      onResolve={() => {
-                        synthService.playDropletSound();
-                        setResolvingIncident({ id: inc.id, label: inc.label });
-                        setCustomDisposition('ALL FIELD TEAMS RELEASED. HAZARDS FULLY MITIGATED AND SITE RENDERED SAFE.');
-                      }}
-                      onCycleUnitStatus={(unitId) => handleCycleUnitStatus(unitId)}
-                    />
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => handleDropOnIncident(e, inc.id)}
+                      className="rounded-xl transition-all"
+                    >
+                      <CanvaIncidentCard
+                        priority={inc.priority || 'medium'}
+                        icon={getIncidentIcon(inc.nature, inc.icon)}
+                        is911={!!(inc.is911Required || inc.priority === '911')}
+                        title={inc.incidentTitle || inc.label.split('-')[0].trim()}
+                        incidentType={inc.incidentType || inc.nature || 'GENERAL'}
+                        division={inc.division || 'DIV-A'}
+                        location={addressText}
+                        serialId={inc.serialId || 'MIT-XXXXXXXX'}
+                        timestamp={inc.timestamp || new Date().toISOString()}
+                        assignedUnits={assignedUnits}
+                        onResolve={() => {
+                          synthService.playDropletSound();
+                          setResolvingIncident({ id: inc.id, label: inc.label });
+                          setCustomDisposition('ALL FIELD TEAMS RELEASED. HAZARDS FULLY MITIGATED AND SITE RENDERED SAFE.');
+                        }}
+                        onCycleUnitStatus={(unitId) => handleCycleUnitStatus(unitId)}
+                        onClick={() => {
+                          if (selectedUnitId) {
+                            assignSelectedUnitToIncident(inc.id);
+                          }
+                        }}
+                      />
+                    </div>
                   );
                 })
               )}
