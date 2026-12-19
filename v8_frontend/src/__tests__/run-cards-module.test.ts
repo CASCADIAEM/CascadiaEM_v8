@@ -23,13 +23,18 @@ describe('Run Cards & Position Guides Module', () => {
     clearRunCardsState(true);
   });
 
-  it('provides official FEMA Toolkit v2.0 colors for all 7 lifelines and cycles statuses', () => {
-    expect(LIFELINE_ORDER).toHaveLength(7);
+  it('provides official FEMA colors for all 8 Community Lifelines (incl. Water Systems) and cycles statuses', () => {
+    expect(LIFELINE_ORDER).toHaveLength(8);
+    expect(LIFELINE_ORDER).toContain('water');
     expect(LIFELINE_COLORS.RED.hex).toBe('#C52038');
     expect(LIFELINE_COLORS.GREEN.hex).toBe('#5E9C42');
+    expect(LIFELINE_COLORS.ORANGE.hex).toBe('#F36C21');
     expect(LIFELINE_COLORS.BLUE.hex).toBe('#015287');
     expect(nextLifelineStatus('GREEN')).toBe('YELLOW');
-    expect(nextLifelineStatus('BLUE')).toBe('GREEN');
+    expect(nextLifelineStatus('YELLOW')).toBe('ORANGE');
+    expect(nextLifelineStatus('ORANGE')).toBe('RED');
+    expect(nextLifelineStatus('RED')).toBe('GREY');
+    expect(nextLifelineStatus('GREY')).toBe('GREEN');
   });
 
   it('includes Cascadia EQ-12, Hurricane, Snohomish/Edmonds Snowstorm & Cyber scenarios with coaching', () => {

@@ -1,4 +1,4 @@
-export type LifelineStatusKey = 'GREY' | 'RED' | 'YELLOW' | 'GREEN' | 'BLUE';
+export type LifelineStatusKey = 'GREY' | 'RED' | 'ORANGE' | 'YELLOW' | 'GREEN' | 'BLUE';
 
 export type LifelineId =
   | 'safety'
@@ -7,7 +7,8 @@ export type LifelineId =
   | 'energy'
   | 'comms'
   | 'transport'
-  | 'hazmat';
+  | 'hazmat'
+  | 'water';
 
 export interface LifelineColorToken {
   key: LifelineStatusKey;
@@ -35,6 +36,13 @@ export const LIFELINE_COLORS: Record<LifelineStatusKey, LifelineColorToken> = {
     rgb: 'rgb(197, 32, 56)',
     description: 'Lifeline services disrupted; no solution identified or in progress.',
   },
+  ORANGE: {
+    key: 'ORANGE',
+    label: 'Stabilizing (Partial)',
+    hex: '#F36C21',
+    rgb: 'rgb(243, 108, 33)',
+    description: 'Significant disruption remains; active stabilization underway.',
+  },
   YELLOW: {
     key: 'YELLOW',
     label: 'Stabilizing',
@@ -60,12 +68,13 @@ export const LIFELINE_COLORS: Record<LifelineStatusKey, LifelineColorToken> = {
 
 export const LIFELINE_LABELS: Record<LifelineId, string> = {
   safety: 'Safety & Security',
-  food: 'Food, Water, Shelter',
+  food: 'Food, Hydration & Shelter',
   health: 'Health & Medical',
   energy: 'Energy (Power & Fuel)',
   comms: 'Communications',
   transport: 'Transportation',
   hazmat: 'Hazardous Materials',
+  water: 'Water Systems',
 };
 
 export const LIFELINE_ORDER: LifelineId[] = [
@@ -76,14 +85,15 @@ export const LIFELINE_ORDER: LifelineId[] = [
   'comms',
   'transport',
   'hazmat',
+  'water',
 ];
 
 export const LIFELINE_CYCLE_ORDER: LifelineStatusKey[] = [
   'GREEN',
   'YELLOW',
+  'ORANGE',
   'RED',
   'GREY',
-  'BLUE',
 ];
 
 export function nextLifelineStatus(current: LifelineStatusKey): LifelineStatusKey {

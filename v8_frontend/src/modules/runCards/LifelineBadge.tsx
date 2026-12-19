@@ -131,6 +131,19 @@ function renderGlyph(id: LifelineId): React.ReactNode {
           <circle cx="50" cy="52.5" r="1.8" fill="#003366" />
         </g>
       );
+    case 'water':
+      return (
+        <g fill="#003366">
+          <path d="M50 22 C50 22 30 47 30 60 C30 71 39 78 50 78 C61 78 70 71 70 60 C70 47 50 22 50 22 Z" />
+          <path
+            d="M41 59 C41 65 45 69 50 69"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+          />
+        </g>
+      );
   }
 }
 

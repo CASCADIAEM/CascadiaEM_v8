@@ -33,7 +33,7 @@ const STANDARD_ESF_TITLES: Array<{ num: string; title: string; scope: string }> 
   { num: 'ESF 11', title: 'Agriculture & Natural Resources', scope: 'Animal/livestock care, food safety, and natural/cultural resource protection.' },
   { num: 'ESF 12', title: 'Energy', scope: 'Electric power restoration, natural gas, generator support, and fuel supply.' },
   { num: 'ESF 13', title: 'Public Safety & Security', scope: 'Law enforcement coordination, traffic control, scene safety, and access management.' },
-  { num: 'ESF 14', title: 'Long-Term Community Recovery / Cross-Sector', scope: 'Long-term recovery coordination, mitigation planning, and business/infrastructure resilience.' },
+  { num: 'ESF 14', title: 'Cross-Sector Business & Infrastructure (Legacy: Long-Term Recovery)', scope: 'Repurposed from legacy Long-Term Recovery (now in NDRF). Coordinates banking/POS, supply chains, private-sector lifelines, and cross-sector infrastructure resilience.' },
   { num: 'ESF 15', title: 'External Affairs', scope: 'Public information, Joint Information Center (JIC), warnings, and elected-official updates.' },
 ];
 
