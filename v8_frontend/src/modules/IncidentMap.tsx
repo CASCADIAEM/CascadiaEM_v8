@@ -842,12 +842,12 @@ const IncidentMap: React.FC = () => {
         });
       }
 
-      // Reset Single Resources to Staging
+      // Reset Single Resources to Staging / Available
       for (const p of personnelToReset) {
         await updateDoc(doc(db, 'personnel_registry', p.id), {
           assigned_waypoint: null,
           status: 'STANDBY',
-          tactical_state: 'off_duty'
+          tactical_state: 'available'
         });
       }
 
@@ -885,19 +885,24 @@ const IncidentMap: React.FC = () => {
   // Create New Pin Waypoint Handler
   // -------------------------------------------------------------
   const handleCreateWaypoint = async () => {
-    if (!deployModal || !newMarkerLabel) return;
+    if (!deployModal || !newMarkerLabel.trim()) return;
+    const labelText = newMarkerLabel.toUpperCase().trim();
+    const { lat, lng } = deployModal;
+    const iconPath = newMarkerIcon;
+    // Dismiss modal immediately so UI never stalls
+    setDeployModal(null);
+    setNewMarkerLabel('');
+    synthService.playDropletSound();
     try {
-      const locId = newMarkerLabel.toLowerCase().replace(/\s+/g, '_') + '_' + Date.now();
+      const locId = labelText.toLowerCase().replace(/\s+/g, '_') + '_' + Date.now();
       await setDoc(doc(db, "tactical_locations", locId), {
-        label: newMarkerLabel.toUpperCase().trim(),
-        lat: deployModal.lat,
-        lng: deployModal.lng,
-        icon: newMarkerIcon,
+        label: labelText,
+        lat,
+        lng,
+        icon: iconPath,
         tenant_id: activeTenant,
         created_at: new Date()
       });
-      setDeployModal(null);
-      synthService.playDropletSound();
     } catch (e) {
       console.error("🚨 [INCIDENT MAP] [CREATE WAYPOINT ERROR]:", e);
     }
