@@ -8,7 +8,7 @@ import {
   Trash2,
   Search,
   Edit2,
-  User,
+  BookUser,
   Briefcase,
   Bell,
   PhoneCall,
@@ -617,8 +617,8 @@ const ContactManager: React.FC = () => {
       {/* Module Title Header Banner */}
       <div className="border-b border-zinc-800 pb-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-black uppercase text-zinc-100 tracking-wider flex items-center gap-3">
-            <User className="text-yellow-500" />
+          <h1 className="text-2xl font-black uppercase text-zinc-100 tracking-wider flex items-center gap-2.5">
+            <BookUser size={26} className="text-[#E0A905] shrink-0" aria-hidden="true" />
             Contact Manager
           </h1>
           <p className="text-sm text-zinc-500 font-medium">Register and classify off-hours contact rosters by ESF functions.</p>

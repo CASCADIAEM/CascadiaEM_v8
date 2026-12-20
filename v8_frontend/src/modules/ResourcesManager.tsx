@@ -28,6 +28,7 @@ import {
   CheckSquare,
   Square,
   ChevronDown,
+  Boxes,
   X
 } from 'lucide-react';
 
@@ -653,8 +654,8 @@ const ResourcesManager: React.FC = () => {
       {/* Module Title Header */}
       <div className="border-b border-zinc-800 pb-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-black uppercase text-zinc-100 tracking-wider flex items-center gap-3">
-            <Layers className="text-yellow-500" />
+          <h1 className="text-2xl font-black uppercase text-zinc-100 tracking-wider flex items-center gap-2.5">
+            <Boxes size={26} className="text-[#E0A905] shrink-0" aria-hidden="true" />
             Resource Manager
           </h1>
           <p className="text-sm text-zinc-500 font-medium">

@@ -96,22 +96,18 @@ export const RunCardsView: React.FC = () => {
   return (
     <section
       aria-label="Run Cards and Position Guides"
-      className="flex flex-col gap-4 p-4 sm:p-6 bg-slate-50 dark:bg-[#0B1628] text-slate-900 dark:text-slate-100 rounded-xl border border-slate-200 dark:border-slate-700"
+      className="flex flex-col gap-5 text-slate-900 dark:text-slate-100"
     >
       {/* Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-700 pb-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-[#0F2442] text-[#E0A905] border border-[#E0A905]/40">
-            <BookOpen className="w-5 h-5" aria-hidden="true" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight">
-              Run Cards &amp; Position Guides
-            </h1>
-            <p className="text-xs text-slate-600 dark:text-slate-300">
-              First-2-Hour action checklists, reporting links, and scenario baselines to eliminate operational paralysis.
-            </p>
-          </div>
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
+        <div>
+          <h1 className="text-2xl font-black uppercase tracking-wider text-slate-900 dark:text-zinc-100 flex items-center gap-2.5">
+            <BookOpen size={26} className="text-[#E0A905] shrink-0" aria-hidden="true" />
+            <span>Run Cards &amp; Position Guides</span>
+          </h1>
+          <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+            First-2-Hour action checklists, reporting links, and scenario baselines to eliminate operational paralysis.
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -124,7 +120,7 @@ export const RunCardsView: React.FC = () => {
             aria-label="Select Scenario Run Card"
             value={scenarioId}
             onChange={(e) => setScenarioId(e.target.value)}
-            className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#13233E] text-xs font-bold"
+            className="px-3 py-1.5 rounded-lg border border-[#243454] bg-[#111827] text-xs font-bold"
           >
             {SCENARIO_RUN_CARDS.map((card) => (
               <option key={card.id} value={card.id}>
@@ -136,7 +132,7 @@ export const RunCardsView: React.FC = () => {
             type="button"
             onClick={() => updateState(createDefaultRunCardsState())}
             title="Reset checklist progress and lifeline colors"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#13233E] hover:border-[#E0A905]"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border border-[#243454] bg-[#111827] hover:border-[#E0A905]"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             Reset
@@ -145,7 +141,7 @@ export const RunCardsView: React.FC = () => {
       </header>
 
       {/* Official FEMA Community Lifelines Strip */}
-      <div className="flex flex-wrap items-center justify-around gap-2 p-3 rounded-xl bg-white dark:bg-[#101F38] border border-slate-200 dark:border-slate-700">
+      <div className="flex flex-wrap items-center justify-around gap-2 p-3 rounded-xl bg-[#0b0f19] border border-[#243454]">
         {LIFELINE_ORDER.map((id) => (
           <LifelineBadge
             key={id}
@@ -173,7 +169,7 @@ export const RunCardsView: React.FC = () => {
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold border transition-colors ${
               activeTab === id
                 ? 'bg-[#0F2442] text-[#E0A905] border-[#E0A905]'
-                : 'bg-white dark:bg-[#13233E] text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-[#E0A905]'
+                : 'bg-[#111827] text-slate-800 dark:text-slate-200 border-[#243454] hover:border-[#E0A905]'
             }`}
           >
             <Icon className="w-4 h-4" aria-hidden="true" />
@@ -185,7 +181,7 @@ export const RunCardsView: React.FC = () => {
       {/* TAB 1: SCENARIO RUN CARD */}
       {activeTab === 'runcard' && (
         <div className="space-y-4">
-          <div className="p-4 rounded-xl bg-white dark:bg-[#101F38] border border-slate-200 dark:border-slate-700">
+          <div className="p-4 rounded-xl bg-[#0b0f19] border border-[#243454]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-bold">{scenario.name}</h2>
@@ -203,7 +199,7 @@ export const RunCardsView: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="p-4 rounded-xl bg-white dark:bg-[#101F38] border border-slate-200 dark:border-slate-700">
+            <div className="p-4 rounded-xl bg-[#0b0f19] border border-[#243454]">
               <h3 className="text-xs font-bold uppercase tracking-wider mb-2">
                 State Priorities ({scenario.statePriorities.length})
               </h3>
@@ -219,7 +215,7 @@ export const RunCardsView: React.FC = () => {
               </ul>
             </div>
 
-            <div className="p-4 rounded-xl bg-white dark:bg-[#101F38] border border-slate-200 dark:border-slate-700">
+            <div className="p-4 rounded-xl bg-[#0b0f19] border border-[#243454]">
               <h3 className="text-xs font-bold uppercase tracking-wider mb-2">
                 Initial Objectives ({scenario.federalObjectives.length})
               </h3>
@@ -232,7 +228,7 @@ export const RunCardsView: React.FC = () => {
                       </span>
                       <span>{obj.text}</span>
                     </div>
-                    <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-200 dark:bg-[#13233E] shrink-0">
+                    <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-200 bg-[#111827] shrink-0">
                       {obj.owner}
                     </span>
                   </li>
@@ -246,7 +242,7 @@ export const RunCardsView: React.FC = () => {
             {scenario.capabilities.map((cap) => (
               <div
                 key={cap.id}
-                className="p-4 rounded-xl bg-white dark:bg-[#101F38] border border-slate-200 dark:border-slate-700"
+                className="p-4 rounded-xl bg-[#0b0f19] border border-[#243454]"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                   <h3 className="text-sm font-bold">{cap.name}</h3>
@@ -258,7 +254,7 @@ export const RunCardsView: React.FC = () => {
                   {cap.cirs.map((cir) => (
                     <div
                       key={cir.id}
-                      className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#0B1628] border border-slate-200 dark:border-slate-700 text-xs"
+                      className="p-2.5 rounded-lg bg-slate-50 bg-[#0b0f19] border border-[#243454] text-xs"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-bold">
@@ -277,7 +273,7 @@ export const RunCardsView: React.FC = () => {
                         <strong>Action:</strong> {cir.action} ({cir.resource})
                       </p>
                       {(cir.coachingWhy || cir.whenToAct || cir.successLooksLike) && (
-                        <div className="mt-2 pt-2 border-t border-slate-200 dark:border-slate-700 grid grid-cols-1 md:grid-cols-3 gap-2 text-[11px]">
+                        <div className="mt-2 pt-2 border-t border-[#243454] grid grid-cols-1 md:grid-cols-3 gap-2 text-[11px]">
                           {cir.coachingWhy && (
                             <div className="p-2 rounded bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60">
                               <span className="font-bold uppercase tracking-wide text-sky-900 dark:text-sky-300 block">
@@ -325,7 +321,7 @@ export const RunCardsView: React.FC = () => {
                 className={`text-left px-3 py-2 rounded-lg border text-xs transition-colors ${
                   p.id === positionId
                     ? 'bg-[#0F2442] text-[#E0A905] border-[#E0A905] font-bold'
-                    : 'bg-white dark:bg-[#101F38] border-slate-200 dark:border-slate-700 hover:border-[#E0A905]'
+                    : 'bg-[#0b0f19] border-[#243454] hover:border-[#E0A905]'
                 }`}
               >
                 <div className="font-bold">{p.shortTitle}</div>
@@ -335,7 +331,7 @@ export const RunCardsView: React.FC = () => {
           </div>
 
           <div className="lg:col-span-9 space-y-4">
-            <div className="p-4 rounded-xl bg-white dark:bg-[#101F38] border border-slate-200 dark:border-slate-700">
+            <div className="p-4 rounded-xl bg-[#0b0f19] border border-[#243454]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-base font-bold">{position.title}</h2>
@@ -348,7 +344,7 @@ export const RunCardsView: React.FC = () => {
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3 pt-3 border-t border-slate-200 dark:border-slate-700 text-xs">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3 pt-3 border-t border-[#243454] text-xs">
                 <div>
                   <div className="font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                     Reports To
@@ -371,7 +367,7 @@ export const RunCardsView: React.FC = () => {
             </div>
 
             {/* First-2-Hour Action Checklist */}
-            <div className="p-4 rounded-xl bg-white dark:bg-[#101F38] border border-slate-200 dark:border-slate-700">
+            <div className="p-4 rounded-xl bg-[#0b0f19] border border-[#243454]">
               <h3 className="text-xs font-bold uppercase tracking-wider mb-2.5">
                 Start-Here Action Checklist
               </h3>
@@ -383,7 +379,7 @@ export const RunCardsView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => updateState(toggleRunCardAction(state, act.id))}
-                        className="w-full flex items-start gap-2.5 p-2.5 rounded-lg bg-slate-50 dark:bg-[#0B1628] border border-slate-200 dark:border-slate-700 hover:border-[#E0A905] text-left text-xs"
+                        className="w-full flex items-start gap-2.5 p-2.5 rounded-lg bg-slate-50 bg-[#0b0f19] border border-[#243454] hover:border-[#E0A905] text-left text-xs"
                       >
                         {isDone ? (
                           <CheckCircle2
@@ -415,7 +411,7 @@ export const RunCardsView: React.FC = () => {
             </div>
 
             {/* First-2-Hour Deliverables */}
-            <div className="p-4 rounded-xl bg-white dark:bg-[#101F38] border border-slate-200 dark:border-slate-700">
+            <div className="p-4 rounded-xl bg-[#0b0f19] border border-[#243454]">
               <h3 className="text-xs font-bold uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
                 <FileText className="w-4 h-4 text-[#E0A905]" aria-hidden="true" />
                 Required First-2-Hour Deliverables
@@ -424,7 +420,7 @@ export const RunCardsView: React.FC = () => {
                 {position.first2HrProducts.map((prod) => (
                   <li
                     key={prod.id}
-                    className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50 dark:bg-[#0B1628] border border-slate-200 dark:border-slate-700"
+                    className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50 bg-[#0b0f19] border border-[#243454]"
                   >
                     <div>
                       <div className="font-bold">{prod.name}</div>
@@ -446,11 +442,11 @@ export const RunCardsView: React.FC = () => {
 
       {/* TAB 3: TIMELINE */}
       {activeTab === 'timeline' && (
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101F38] border border-slate-200 dark:border-slate-700 space-y-2.5">
+        <div className="p-4 rounded-xl bg-[#0b0f19] border border-[#243454] space-y-2.5">
           {TIMELINE_MILESTONES.map((m) => (
             <div
               key={m.time}
-              className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 p-3 rounded-lg bg-slate-50 dark:bg-[#0B1628] border border-slate-200 dark:border-slate-700 text-xs"
+              className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 p-3 rounded-lg bg-slate-50 bg-[#0b0f19] border border-[#243454] text-xs"
             >
               <span className="font-mono font-bold text-sm text-[#0F2442] dark:text-[#E0A905] w-20 shrink-0">
                 {m.time}
@@ -459,7 +455,7 @@ export const RunCardsView: React.FC = () => {
                 <div className="font-bold">{m.title}</div>
                 <div className="text-slate-600 dark:text-slate-300">{m.detail}</div>
               </div>
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-200 dark:bg-[#13233E] shrink-0">
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-200 bg-[#111827] shrink-0">
                 {m.owner}
               </span>
             </div>

@@ -27,6 +27,7 @@ import {
   Flame,
   Trash2,
   LayoutDashboard,
+  Settings,
 } from 'lucide-react';
 import { HelpTip } from '../../components/ui/HelpTip';
 import type { HazardSignal, HazardSource } from './types';
@@ -383,6 +384,7 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
     OLDER: true,
   });
   const [showSnapshotDashboard, setShowSnapshotDashboard] = useState(false);
+  const [showSettingsDrawer, setShowSettingsDrawer] = useState(false);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -1915,16 +1917,16 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
   };
 
   return (
-    <section aria-labelledby="hazard-signals-heading" className="glass-card adaptive-card flex flex-col gap-3.5 min-h-0">
+    <section aria-labelledby="hazard-signals-heading" className="flex flex-col gap-4 min-h-0">
       {/* Header Space: Title + Add Signal (Left) · 4 Gold Dashboard KPIs (Center) · Help & Refresh (Right) */}
-      <div className="flex flex-col xl:flex-row xl:items-stretch justify-between gap-3">
-        <div className="flex flex-col justify-between gap-2.5 min-w-0 xl:w-[19rem] shrink-0">
+      <div className="border-b border-zinc-800 pb-4 flex flex-col xl:flex-row xl:items-stretch justify-between gap-3">
+        <div className="flex flex-col justify-between gap-2.5 min-w-0 shrink-0">
           <div className="flex items-center justify-between gap-2">
             <h2
               id="hazard-signals-heading"
-              className="text-lg font-extrabold text-[#f1f5f9] flex items-center gap-2 m-0"
+              className="text-2xl font-black uppercase tracking-wider text-zinc-100 flex items-center gap-2.5 whitespace-nowrap m-0"
             >
-              <Radio size={18} className="text-[#FBBF24] shrink-0" aria-hidden="true" />
+              <Radio size={26} className="text-[#E0A905] shrink-0" aria-hidden="true" />
               <span>Hazard Feeds &amp; Watch Signals</span>
             </h2>
             <div className="xl:hidden">
@@ -2083,12 +2085,34 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
             >
               <RefreshCw size={17} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
             </button>
+            <button
+              type="button"
+              onClick={() => setShowSettingsDrawer((prev) => !prev)}
+              aria-expanded={showSettingsDrawer}
+              aria-label="Toggle Feed & Gmail Settings"
+              title="Gmail Sync & Review Flag Settings"
+              className={`inline-flex items-center justify-center w-9 h-9 rounded-lg border-0 cursor-pointer transition-colors shrink-0 ${
+                showSettingsDrawer
+                  ? 'bg-slate-800 text-[#FBBF24]'
+                  : 'bg-transparent hover:bg-slate-800/80 text-slate-200 hover:text-[#FBBF24]'
+              }`}
+            >
+              <Settings size={17} aria-hidden="true" />
+            </button>
           </div>
         </div>
       </div>
 
+      {/* Collapsible Feed & Gmail Settings Drawer (toggled via upper-right gear icon) */}
+      <div
+        hidden={!showSettingsDrawer && intakeDrawer === 'NONE'}
+        className="space-y-2.5"
+      >
       {/* 1. Single Slim Gmail / Email Input Bar (Expandable Paste Area Attached Inline) */}
-      <div className="rounded-lg bg-[#0b0f19] border border-sky-500/35 overflow-hidden">
+      <div
+        hidden={!showSettingsDrawer && intakeDrawer !== 'GMAIL'}
+        className="rounded-lg bg-[#0b0f19] border border-sky-500/35 overflow-hidden"
+      >
         <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
             <span
@@ -2395,6 +2419,7 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
 
       {/* 2. Separated Vulnerability Review & Alert Visual Controls */}
       <div
+        hidden={!showSettingsDrawer}
         aria-label="Triage Review Controls"
         className="px-3 py-2 rounded-lg bg-[#0b0f19] border border-[#243454] space-y-1.5"
       >
@@ -2430,6 +2455,7 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
             <span>Life-Safety Visual Pulse</span>
           </label>
         </div>
+      </div>
       </div>
 
       {warnings.length > 0 && (
@@ -2854,10 +2880,38 @@ export const HazardSignalsPanel: React.FC<HazardSignalsPanelProps> = ({
                   </button>
                 )}
               </section>
+
+              {filteredArchiveSignals.length > 0 && (
+                <div className="lg:col-span-2 xl:col-span-1 space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowFilteredArchive((prev) => !prev)}
+                    aria-expanded={showFilteredArchive}
+                    aria-controls="filtered-low-priority-archive"
+                    className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#0b0f19] hover:bg-[#131B2F] border border-[#2c3e66] text-xs font-extrabold text-slate-300 hover:text-[#FBBF24] cursor-pointer transition-colors"
+                  >
+                    <span className="inline-flex items-center gap-2 uppercase tracking-wider">
+                      <Archive size={14} className="text-slate-400 shrink-0" aria-hidden="true" />
+                      <span>Filtered / Low-Priority Archive ({filteredArchiveSignals.length})</span>
+                    </span>
+                    {showFilteredArchive ? (
+                      <ChevronUp size={16} aria-hidden="true" />
+                    ) : (
+                      <ChevronDown size={16} aria-hidden="true" />
+                    )}
+                  </button>
+
+                  {showFilteredArchive && (
+                    <ul id="filtered-low-priority-archive" className="space-y-2" role="list">
+                      {filteredArchiveSignals.map(renderSignalCard)}
+                    </ul>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
-          {filteredArchiveSignals.length > 0 && (
+          {filter === 'GMAIL_INTAKE' && filteredArchiveSignals.length > 0 && (
             <div className="pt-2 border-t border-[#273b61] space-y-2">
               <button
                 type="button"

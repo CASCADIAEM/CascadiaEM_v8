@@ -196,11 +196,11 @@ export const NetworkConnectionManagerView: React.FC<NetworkConnectionManagerView
 
   return (
     <div className="cem-workspace-container space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+      <header className="border-b border-zinc-800 pb-4 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-extrabold text-[#f1f5f9] flex items-center gap-2">
-              <Wifi size={24} className="text-[#FBBF24] shrink-0" aria-hidden="true" />
+            <h1 className="text-2xl font-black uppercase tracking-wider text-zinc-100 flex items-center gap-2.5">
+              <Wifi size={26} className="text-[#E0A905] shrink-0" aria-hidden="true" />
               <span>Network Connection Manager</span>
             </h1>
             <HelpTip

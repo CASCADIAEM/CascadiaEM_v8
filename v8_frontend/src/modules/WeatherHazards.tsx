@@ -481,9 +481,9 @@ export default function WeatherHazards() {
       {/* 1. Header Title Block */}
       <div className="border-b border-zinc-800 pb-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-xl font-black uppercase text-zinc-100 tracking-wider flex items-center gap-2">
-            <CloudLightning className="text-amber-500 animate-pulse" size={20} />
-            WEATHER FORECAST
+          <h1 className="text-2xl font-black uppercase text-zinc-100 tracking-wider flex items-center gap-2.5">
+            <CloudLightning size={26} className="text-[#E0A905] shrink-0" aria-hidden="true" />
+            <span>Weather Forecast</span>
           </h1>
           <p className="text-[10px] font-mono font-bold text-zinc-500 uppercase tracking-widest mt-1">
             Cascadia EM Weather &amp; Hazard Monitoring · Active Watch

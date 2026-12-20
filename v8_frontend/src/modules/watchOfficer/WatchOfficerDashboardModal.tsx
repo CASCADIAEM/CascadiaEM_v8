@@ -148,7 +148,7 @@ export const WatchOfficerDashboardModal: React.FC<WatchOfficerDashboardModalProp
             <div>
               <h2
                 id="watch-dashboard-modal-title"
-                className="text-xl font-extrabold text-slate-100 leading-tight m-0"
+                className="text-2xl font-black uppercase tracking-wider text-zinc-100 leading-tight m-0"
               >
                 Watch Officer Snapshot Dashboard
               </h2>

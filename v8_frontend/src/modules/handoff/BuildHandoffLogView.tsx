@@ -247,12 +247,12 @@ export const BuildHandoffLogView: React.FC = () => {
   return (
     <div className="cem-workspace-container space-y-5 font-sans">
       {/* Header */}
-      <header className="glass-card adaptive-card space-y-3">
+      <header className="border-b border-zinc-800 pb-4 space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <FileCode2 size={24} className="text-[#FBBF24] shrink-0" aria-hidden="true" />
-              <h1 className="text-2xl font-extrabold text-[#f1f5f9] m-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <FileCode2 size={26} className="text-[#E0A905] shrink-0" aria-hidden="true" />
+              <h1 className="text-2xl font-black uppercase tracking-wider text-zinc-100 m-0">
                 Build &amp; Change Handoff Log
               </h1>
               <HelpTip

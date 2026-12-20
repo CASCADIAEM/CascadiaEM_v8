@@ -72,9 +72,9 @@ export const EmergencyWorkerRegisterView: React.FC = () => {
 
   return (
     <div className="cem-workspace-container space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+      <header className="border-b border-zinc-800 pb-4 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#f8fafc] flex items-center gap-2">
+          <h1 className="text-2xl font-black uppercase tracking-wider text-zinc-100 flex items-center gap-2.5">
             <UserCheck size={24} className="text-[#FBBF24]" aria-hidden="true" />
             <span>Emergency Worker Register &amp; Duty Tracking</span>
           </h1>

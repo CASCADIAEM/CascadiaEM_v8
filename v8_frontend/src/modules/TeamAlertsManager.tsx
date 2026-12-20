@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { 
-  Siren, 
+  BellRing, 
   Radio, 
   Link, 
   Unlink, 
@@ -293,19 +293,15 @@ export const TeamAlertsManager: React.FC = () => {
      RENDER
      ================================================================ */
   return (
-    <div className="p-4 sm:p-6 bg-[#050505] min-h-screen text-zinc-100 font-sans space-y-6">
+    <div className="p-4 sm:p-6 min-h-screen text-zinc-100 font-sans space-y-6">
 
-      {/* ── TOP HEADER BANNER ─────────────────────────────────────── */}
-      <div className="bg-[#0c0c0e] border-2 border-zinc-800 rounded-xl p-5 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      {/* ── TOP HEADER ─────────────────────────────────────── */}
+      <div className="border-b border-zinc-800 pb-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg" style={{ background: 'var(--cem-gold-subtle)', color: 'var(--cem-gold)', border: '1px solid rgba(224,169,5,0.3)' }}>
-              <Siren size={22} />
-            </div>
-            <h1 className="text-xl font-black uppercase text-zinc-100 tracking-wider">
-              TEAM ALERTS & FIELD BROADCAST CONSOLE
-            </h1>
-          </div>
+          <h1 className="text-2xl font-black uppercase text-zinc-100 tracking-wider flex items-center gap-2.5">
+            <BellRing size={26} className="text-[#E0A905] shrink-0" aria-hidden="true" />
+            <span>Team Alerts &amp; Field Broadcast Console</span>
+          </h1>
           <p className="text-xs font-mono font-bold text-zinc-400 uppercase tracking-wide">
             Internal WebSockets & App State Broadcast Engine — All transmissions are logged to the Audit Trail
           </p>

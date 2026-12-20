@@ -625,9 +625,9 @@ const MessagingCenter: React.FC = () => {
     <div className="space-y-6">
       <div className="border-b border-zinc-800 pb-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-black uppercase text-zinc-100 tracking-wider flex items-center gap-3">
-            <MessageSquare className="text-yellow-500" />
-            Tactical Communications Center
+          <h1 className="text-2xl font-black uppercase text-zinc-100 tracking-wider flex items-center gap-2.5">
+            <MessageSquare size={26} className="text-[#E0A905] shrink-0" aria-hidden="true" />
+            <span>Communications Center</span>
           </h1>
           <p className="text-sm text-zinc-500 font-medium">Compose, preview, and dispatch mass emergency alerts and notification channels.</p>
         </div>

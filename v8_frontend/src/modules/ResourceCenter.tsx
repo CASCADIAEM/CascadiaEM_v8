@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { 
-  Building2, Phone, ShieldAlert, Radio, ExternalLink, 
+  Building2, Warehouse, Phone, ShieldAlert, Radio, ExternalLink, 
   Search, Copy, Check, Filter, BookOpen, Shield,
   ChevronDown, ChevronUp, Plane, Flame, Landmark, Globe
 } from 'lucide-react';
@@ -3677,9 +3677,9 @@ export const ResourceCenter: React.FC = () => {
       {/* Header Banner */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-neutral-300 dark:border-neutral-700 pb-4">
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Building2 className="w-7 h-7 text-amber-500" />
-            Emergency Resource Center & Radio Directory
+          <h1 className="text-2xl font-black uppercase tracking-wider text-slate-900 dark:text-zinc-100 flex items-center gap-2.5">
+            <Warehouse size={26} className="text-[#E0A905] shrink-0" aria-hidden="true" />
+            <span>Emergency Resource Center &amp; Radio Directory</span>
           </h1>
           <p className="text-sm text-neutral-600 dark:text-neutral-400">
             NIMS SEOC PODs, Hospital Trauma Depts, Cascadia EM FCC License (WQZX896), NIFOG & Volunteer Radio Frequencies

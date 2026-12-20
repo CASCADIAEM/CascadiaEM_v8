@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { FileText, Printer, ShieldCheck, AlertTriangle, Copy, Sparkles, BadgeCheck } from 'lucide-react';
+import { FileSpreadsheet, Printer, ShieldCheck, AlertTriangle, Copy, Sparkles, BadgeCheck } from 'lucide-react';
 import templateHtml from './templates/executive-sitrep.html?raw';
 import {
   buildLockedGoogleDocCopyWorkflow,
@@ -323,11 +323,11 @@ export const SitRepBuilderView: React.FC = () => {
 
   return (
     <div className="cem-workspace-container space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+      <header className="border-b border-zinc-800 pb-4 flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-extrabold text-[#f1f5f9] flex items-center gap-2">
-              <FileText size={24} className="text-[#e0a905]" aria-hidden="true" />
+            <h1 className="text-2xl font-black uppercase tracking-wider text-zinc-100 flex items-center gap-2.5">
+              <FileSpreadsheet size={26} className="text-[#E0A905] shrink-0" aria-hidden="true" />
               <span>Executive Situation Report</span>
             </h1>
             <span

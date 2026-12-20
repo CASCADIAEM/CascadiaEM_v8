@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ClipboardList, Download, Flag, Plus, Printer, Search, ShieldCheck } from 'lucide-react';
+import { ScrollText, Download, Flag, Plus, Printer, Search, ShieldCheck } from 'lucide-react';
 import {
   appendIcs214Entry,
   createIcs214Entry,
@@ -104,22 +104,18 @@ export const Ics214ActivityLogView: React.FC<Ics214ActivityLogViewProps> = ({
   return (
     <section
       aria-label="ICS Form 214 Chronological Activity Log"
-      className="flex flex-col gap-4 p-4 sm:p-6 bg-slate-50 dark:bg-[#0B1628] text-slate-900 dark:text-slate-100 rounded-xl border border-slate-200 dark:border-slate-700"
+      className="flex flex-col gap-5 text-slate-900 dark:text-slate-100"
     >
       {/* Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-700 pb-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-[#0F2442] text-[#E0A905] border border-[#E0A905]/40">
-            <ClipboardList className="w-5 h-5" aria-hidden="true" />
-          </div>
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-              ICS Form 214 — Local-First Append-Only Ledger
-            </p>
-            <h1 className="text-lg font-bold tracking-tight">
-              Chronological Activity Log
-            </h1>
-          </div>
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
+        <div>
+          <h1 className="text-2xl font-black uppercase tracking-wider text-slate-900 dark:text-zinc-100 flex items-center gap-2.5">
+            <ScrollText size={26} className="text-[#E0A905] shrink-0" aria-hidden="true" />
+            <span>Chronological Activity Log</span>
+          </h1>
+          <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 mt-0.5">
+            ICS Form 214 — Local-First Append-Only Ledger
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -135,7 +131,7 @@ export const Ics214ActivityLogView: React.FC<Ics214ActivityLogViewProps> = ({
           <button
             type="button"
             onClick={handleExportText}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-white dark:bg-[#13233E] text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-600 hover:border-[#E0A905]"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-[#111827] text-slate-900 dark:text-slate-100 border border-[#243454] hover:border-[#E0A905]"
             title="Export ICS-214 Activity Log as text"
           >
             <Download className="w-4 h-4" aria-hidden="true" />
@@ -161,7 +157,7 @@ export const Ics214ActivityLogView: React.FC<Ics214ActivityLogViewProps> = ({
             type="text"
             value={incidentName}
             onChange={(e) => setIncidentName(e.target.value)}
-            className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#13233E] text-sm font-normal"
+            className="px-3 py-2 rounded-lg border border-[#243454] bg-[#111827] text-sm font-normal"
           />
         </label>
         <label className="flex flex-col gap-1 text-xs font-bold">
@@ -170,7 +166,7 @@ export const Ics214ActivityLogView: React.FC<Ics214ActivityLogViewProps> = ({
             type="text"
             value={operationalPeriod}
             onChange={(e) => setOperationalPeriod(e.target.value)}
-            className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#13233E] text-sm font-normal"
+            className="px-3 py-2 rounded-lg border border-[#243454] bg-[#111827] text-sm font-normal"
           />
         </label>
         <label className="flex flex-col gap-1 text-xs font-bold">
@@ -179,7 +175,7 @@ export const Ics214ActivityLogView: React.FC<Ics214ActivityLogViewProps> = ({
             type="text"
             value={preparedBy}
             onChange={(e) => setPreparedBy(e.target.value)}
-            className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#13233E] text-sm font-normal"
+            className="px-3 py-2 rounded-lg border border-[#243454] bg-[#111827] text-sm font-normal"
           />
         </label>
       </div>
@@ -187,7 +183,7 @@ export const Ics214ActivityLogView: React.FC<Ics214ActivityLogViewProps> = ({
       {/* Quick Entry Form */}
       <form
         onSubmit={handleSubmit}
-        className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-end p-3.5 rounded-xl bg-white dark:bg-[#101F38] border border-slate-200 dark:border-slate-700"
+        className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-end p-3.5 rounded-xl bg-[#0b0f19] border border-[#243454]"
       >
         <label className="flex flex-col gap-1 w-full lg:w-28 text-xs font-bold">
           <span>Time (24h)</span>
@@ -197,7 +193,7 @@ export const Ics214ActivityLogView: React.FC<Ics214ActivityLogViewProps> = ({
             onChange={(e) => setTime24h(e.target.value)}
             placeholder="HH:MM"
             required
-            className="px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[#0B1628] font-mono text-sm"
+            className="px-2.5 py-2 rounded-lg border border-[#243454] bg-slate-50 bg-[#0b0f19] font-mono text-sm"
           />
         </label>
 
@@ -206,7 +202,7 @@ export const Ics214ActivityLogView: React.FC<Ics214ActivityLogViewProps> = ({
           <select
             value={sourcePosition}
             onChange={(e) => setSourcePosition(e.target.value)}
-            className="px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[#0B1628] text-sm"
+            className="px-2.5 py-2 rounded-lg border border-[#243454] bg-slate-50 bg-[#0b0f19] text-sm"
           >
             {STANDARD_POSITIONS.map((pos) => (
               <option key={pos} value={pos}>
@@ -224,11 +220,11 @@ export const Ics214ActivityLogView: React.FC<Ics214ActivityLogViewProps> = ({
             onChange={(e) => setNarrative(e.target.value)}
             placeholder="Enter plain-language operational log entry..."
             required
-            className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[#0B1628] text-sm font-normal"
+            className="px-3 py-2 rounded-lg border border-[#243454] bg-slate-50 bg-[#0b0f19] text-sm font-normal"
           />
         </label>
 
-        <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-bold cursor-pointer select-none">
+        <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-[#243454] text-xs font-bold cursor-pointer select-none">
           <input
             type="checkbox"
             checked={aarFlag}
@@ -267,7 +263,7 @@ export const Ics214ActivityLogView: React.FC<Ics214ActivityLogViewProps> = ({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Filter activity log by keyword, position, or time..."
             aria-label="Filter activity log"
-            className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#13233E] text-sm"
+            className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#243454] bg-[#111827] text-sm"
           />
         </div>
 
@@ -281,17 +277,17 @@ export const Ics214ActivityLogView: React.FC<Ics214ActivityLogViewProps> = ({
             />
             <span>AAR Observations Only</span>
           </label>
-          <span className="text-xs font-bold px-2.5 py-1 rounded-md bg-slate-200 dark:bg-[#13233E]">
+          <span className="text-xs font-bold px-2.5 py-1 rounded-md bg-slate-200 bg-[#111827]">
             {filteredEntries.length} {filteredEntries.length === 1 ? 'Entry' : 'Entries'}
           </span>
         </div>
       </div>
 
       {/* Chronological Ledger Table */}
-      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#101F38]">
+      <div className="overflow-x-auto rounded-xl border border-[#243454] bg-[#0b0f19]">
         <table className="w-full text-left border-collapse text-sm">
           <thead>
-            <tr className="bg-slate-100 dark:bg-[#0B1628] border-b border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wider">
+            <tr className="bg-slate-100 bg-[#0b0f19] border-b border-[#243454] text-xs uppercase tracking-wider">
               <th scope="col" className="py-3 px-4 w-28 font-bold">
                 Time (24h)
               </th>

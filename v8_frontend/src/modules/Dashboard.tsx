@@ -235,11 +235,11 @@ const Dashboard: React.FC<DashboardProps> = ({ initialView = 'OVERVIEW' }) => {
   return (
     <div className="cem-workspace-container space-y-5">
       {/* Header + Display Environment & Wallboard Rotation Controls */}
-      <header className="glass-card adaptive-card space-y-3">
+      <header className="border-b border-zinc-800 pb-4 space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-extrabold text-[#f1f5f9] flex items-center gap-2 m-0">
+              <h1 className="text-2xl font-black uppercase tracking-wider text-zinc-100 flex items-center gap-2.5 m-0">
                 <Activity size={24} className="text-[#FBBF24] shrink-0" aria-hidden="true" />
                 <span>EOC &amp; Watch Center Dashboard</span>
               </h1>

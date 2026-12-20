@@ -1464,7 +1464,7 @@ export const WatchReportsPanel: React.FC<WatchReportsPanelProps> = ({
       <div className="cem-report-header-bar">
         <h2
           id="watch-reports-heading"
-          className="justify-self-start text-xl sm:text-2xl font-extrabold tracking-wider uppercase text-[#f1f5f9] text-left whitespace-nowrap m-0"
+          className="justify-self-start text-2xl font-black uppercase tracking-wider text-zinc-100 text-left whitespace-nowrap m-0"
         >
           REPORT BUILDER
         </h2>

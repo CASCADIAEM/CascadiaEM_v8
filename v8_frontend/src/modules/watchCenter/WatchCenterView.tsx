@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bell, CheckCircle2, Flag, ShieldAlert, AlertCircle, ArrowUpRight, ClipboardList, BookOpen } from 'lucide-react';
+import { Bell, CheckCircle2, Flag, ShieldAlert, AlertCircle, ArrowUpRight, ClipboardCheck, ClipboardList, BookOpen } from 'lucide-react';
 import { useLocalLedger } from '../../db/useLocalLedger';
 import { localLedger } from '../../db/localLedger';
 import { DEFAULT_EXERCISE_INCIDENT_ID, DEFAULT_LIVE_INCIDENT_ID } from '../../db/seedData';
@@ -144,10 +144,11 @@ export const WatchCenterView: React.FC = () => {
 
   return (
     <div className="cem-workspace-container space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+      <header className="border-b border-zinc-800 pb-4 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#f1f5f9]">
-            Incident Log &amp; Unit Activity Log
+          <h1 className="text-2xl font-black uppercase tracking-wider text-zinc-100 flex items-center gap-2.5">
+            <ClipboardCheck size={26} className="text-[#E0A905] shrink-0" aria-hidden="true" />
+            <span>Incident Log &amp; Unit Activity Log</span>
           </h1>
           <p className="text-sm text-slate-200 mt-1">
             Maintain the master Incident Log across all EOC sections or record position-specific shift entries in your {activeSeatTitle} Unit Log.

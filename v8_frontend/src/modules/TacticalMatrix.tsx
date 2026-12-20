@@ -1310,11 +1310,11 @@ const TacticalMatrix: React.FC = () => {
     <div className="p-6 h-full flex flex-col space-y-6 overflow-hidden select-none">
       
       {/* Header Controller */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="border-b border-zinc-800 pb-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-4xl font-extrabold text-[var(--neon-amber)] tracking-tight flex items-center gap-3">
-            <Kanban className="text-[var(--neon-amber)] animate-pulse" size={32} />
-            <span>Tactical Command Matrix</span>
+          <h1 className="text-2xl font-black uppercase tracking-wider text-zinc-100 flex items-center gap-2.5">
+            <Kanban size={26} className="text-[#E0A905] shrink-0" aria-hidden="true" />
+            <span>Command Matrix</span>
           </h1>
           <p className="text-sm text-gray-400 mt-1">
             Real-time NIMS-compliant resource lanes, team-level assignments, and dual-timeline accountability.

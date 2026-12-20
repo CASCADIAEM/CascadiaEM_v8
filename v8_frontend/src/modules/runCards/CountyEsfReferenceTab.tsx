@@ -55,7 +55,7 @@ export const CountyEsfReferenceTab: React.FC = () => {
             className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
               c.id === selectedCountyId
                 ? 'bg-[#0F2442] text-[#E0A905] border-[#E0A905]'
-                : 'bg-white dark:bg-[#101F38] text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-[#E0A905]'
+                : 'bg-[#0b0f19] text-slate-800 dark:text-slate-200 border-[#243454] hover:border-[#E0A905]'
             }`}
           >
             {c.agencyLabel}{' '}
@@ -67,7 +67,7 @@ export const CountyEsfReferenceTab: React.FC = () => {
       </div>
 
       {/* County Header Card */}
-      <div className="p-4 rounded-xl bg-white dark:bg-[#101F38] border border-slate-200 dark:border-slate-700 text-xs">
+      <div className="p-4 rounded-xl bg-[#0b0f19] border border-[#243454] text-xs">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 className="text-base font-bold">
@@ -89,7 +89,7 @@ export const CountyEsfReferenceTab: React.FC = () => {
                 href={county.portalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[#0B1628] hover:border-[#E0A905] font-bold"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#243454] bg-slate-50 bg-[#0b0f19] hover:border-[#E0A905] font-bold"
               >
                 County Portal <ExternalLink className="w-3 h-3" aria-hidden="true" />
               </a>
@@ -110,13 +110,13 @@ export const CountyEsfReferenceTab: React.FC = () => {
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search ESF number, title, or scope (e.g., Power, Shelter, ESF 8)..."
           aria-label="Search county ESFs"
-          className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#13233E] text-sm"
+          className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#243454] bg-[#111827] text-sm"
         />
       </div>
 
       {/* WA State EMD 12-Subfolder Library Summary */}
       {selectedCountyId === 'wa-emd' && (
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101F38] border border-slate-200 dark:border-slate-700 space-y-2.5 text-xs">
+        <div className="p-4 rounded-xl bg-[#0b0f19] border border-[#243454] space-y-2.5 text-xs">
           <h3 className="font-bold uppercase tracking-wider">
             WA State EMD Drive Library (12 Subfolders)
           </h3>
@@ -124,7 +124,7 @@ export const CountyEsfReferenceTab: React.FC = () => {
             {WA_EMD_LIBRARY_FOLDERS.map((item) => (
               <div
                 key={item.folder}
-                className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#0B1628] border border-slate-200 dark:border-slate-700"
+                className="p-2.5 rounded-lg bg-slate-50 bg-[#0b0f19] border border-[#243454]"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold">{item.folder}</span>
@@ -154,7 +154,7 @@ export const CountyEsfReferenceTab: React.FC = () => {
           return (
             <div
               key={`${county.id}-${esf.number}`}
-              className="p-3 rounded-lg bg-white dark:bg-[#101F38] border border-slate-200 dark:border-slate-700 flex flex-col justify-between gap-2"
+              className="p-3 rounded-lg bg-[#0b0f19] border border-[#243454] flex flex-col justify-between gap-2"
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
@@ -173,7 +173,7 @@ export const CountyEsfReferenceTab: React.FC = () => {
                 </p>
               </div>
               {esf.sourceFile && (
-                <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate pt-1 border-t border-slate-200 dark:border-slate-700">
+                <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate pt-1 border-t border-[#243454]">
                   {esf.sourceFile}
                 </div>
               )}

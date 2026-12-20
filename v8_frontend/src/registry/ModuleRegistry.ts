@@ -22,6 +22,21 @@ import {
   Wifi,
   FileCode2,
   BookOpen,
+  TrendingUp,
+  ScrollText,
+  PackagePlus,
+  Pin,
+  IdCard,
+  FileSpreadsheet,
+  Warehouse,
+  Activity,
+  Headphones,
+  Boxes,
+  SlidersHorizontal,
+  Crosshair,
+  Smartphone,
+  BellRing,
+  FlaskConical,
   type LucideIcon
 } from 'lucide-react';
 import React from 'react';
@@ -47,7 +62,7 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'guided-escalation',
     name: 'Escalation & IAP Base',
-    icon: ClipboardCheck,
+    icon: TrendingUp,
     description: 'Guided Pre-Incident Watch -> Spot & 30-Min ERT Briefing (P>A>C>E) -> Incident Activation -> IAP Base progression.',
     component: React.lazy(() => import('../modules/escalation/GuidedEscalationView').then(m => ({ default: m.GuidedEscalationView }))),
     category: 'core'
@@ -55,7 +70,7 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'watch-center',
     name: 'Incident & Unit Logs',
-    icon: Radio,
+    icon: ClipboardCheck,
     description: 'Master Incident Log, Unit Activity Log, incoming report verification, and After-Action observations.',
     component: React.lazy(() => import('../modules/watchCenter/WatchCenterView').then(m => ({ default: m.WatchCenterView }))),
     category: 'core'
@@ -63,7 +78,7 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'ics-214-activity-log',
     name: 'ICS-214 Activity Log',
-    icon: ClipboardList,
+    icon: ScrollText,
     description: 'Clean chronological ICS Form 214 append-only activity ledger with Exercise Mode isolation and AAR tagging.',
     component: React.lazy(() => import('../modules/activityLog/Ics214ActivityLogView').then(m => ({ default: m.Ics214ActivityLogView }))),
     category: 'core'
@@ -71,7 +86,7 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'ics-213rr-resource-request',
     name: 'ICS-213RR Resource Request',
-    icon: Package,
+    icon: PackagePlus,
     description: 'NIMS ICS Form 213RR resource request tracker with FEMA resource typing, status lifecycle, and estimated cost totals.',
     component: React.lazy(() => import('../modules/resourceRequest/Ics213rrResourceRequestView').then(m => ({ default: m.Ics213rrResourceRequestView }))),
     category: 'logistics'
@@ -87,7 +102,7 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'eoc-comms-board',
     name: 'Position Board & Notices',
-    icon: MessageSquare,
+    icon: Pin,
     description: 'Cross-position coordination message board and General Message Notices for on-screen display & dispatch.',
     component: React.lazy(() => import('../modules/eocOperations/PositionBoardView').then(m => ({ default: m.PositionBoardView }))),
     category: 'comms'
@@ -103,7 +118,7 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'operations-personnel',
     name: 'Personnel Roster',
-    icon: Users,
+    icon: IdCard,
     description: 'Staff roster with NIMS qualifications, shift rates, and credential attachments.',
     component: React.lazy(() => import('../modules/operations/PersonnelRosterView').then(m => ({ default: m.PersonnelRosterView }))),
     category: 'core'
@@ -135,7 +150,7 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'executive-sitrep',
     name: 'Executive Situation Report',
-    icon: FileText,
+    icon: FileSpreadsheet,
     description: 'Printable executive briefing with 8 FEMA Community Lifelines and automatic partner redaction.',
     component: React.lazy(() => import('../modules/sitrep/SitRepBuilderView').then(m => ({ default: m.SitRepBuilderView }))),
     category: 'core'
@@ -167,7 +182,7 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'resource-center',
     name: 'Resource Center',
-    icon: Building2,
+    icon: Warehouse,
     description: 'SEOC Activation PODs, 24/7 EOC Directory, Trauma/Air Assets, and Live SITREP Feeds.',
     component: React.lazy(() => import('../modules/ResourceCenter').then(m => ({ default: m.ResourceCenter }))),
     category: 'core'
@@ -175,7 +190,7 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'tactical-unit-demo',
     name: 'Unit Status Demo',
-    icon: Siren,
+    icon: Activity,
     description: 'Tactical Unit Status Button demo with Event Medical mode & 911 override.',
     component: React.lazy(() => import('../modules/TacticalUnitDemo')),
     category: 'tactical'
@@ -183,7 +198,7 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'tactical-dispatch',
     name: 'Dispatch Console',
-    icon: Siren,
+    icon: Headphones,
     description: 'Dispatch tactical NIMS responders, coordinate 911 calls, and tracking active incident logs.',
     component: React.lazy(() => import('../modules/Dispatch')),
     category: 'tactical'
@@ -223,7 +238,7 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'ics-resources',
     name: 'Resource Manager',
-    icon: ShieldAlert,
+    icon: Boxes,
     description: 'NIMS-compliant resource tracking, capability metrics, and operational arrangements.',
     component: React.lazy(() => import('../modules/ResourcesManager')),
     category: 'logistics'
@@ -231,7 +246,7 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'mission-builder',
     name: 'Mission Setup',
-    icon: ClipboardCheck,
+    icon: SlidersHorizontal,
     description: 'Pre-configure missions, NIMS roles, shelters, and objectives.',
     component: React.lazy(() => import('../modules/MissionBuilder')),
     category: 'core'
@@ -239,7 +254,7 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'active-incident',
     name: 'Active Tracker',
-    icon: ShieldAlert,
+    icon: Crosshair,
     description: 'Track active EOC missions, check off SOP items, manage shelters, and log shift events.',
     component: React.lazy(() => import('../modules/ActiveIncident')),
     category: 'tactical'
@@ -287,7 +302,7 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'emergency-alert-pwa',
     name: 'Alert PWA Receiver',
-    icon: Siren,
+    icon: Smartphone,
     description: 'Standalone PWA Emergency Alert receiver with ISO 22322 structure, audio alarms, and Web Push notifications.',
     component: React.lazy(() => import('../modules/AlertModule/AlertPwaReceiver').then(m => ({ default: m.AlertPwaReceiver }))),
     category: 'comms'
@@ -303,7 +318,7 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'team-alerts',
     name: 'Team Alerts',
-    icon: Siren,
+    icon: BellRing,
     description: 'Single-page field team messaging console with 4 group sections (Participants, Volunteers, Responders, First Responders) & Linked vs Decoupled app broadcasting.',
     component: React.lazy(() => import('../modules/TeamAlertsManager')),
     category: 'comms'
@@ -311,7 +326,7 @@ export const EOC_MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'participant-portal',
     name: 'Field Mobile Gateways',
-    icon: Shield,
+    icon: FlaskConical,
     description: 'URL-driven mobile access testing portals (?mobile=participant, ?mobile=volunteer, ?mobile=responder, ?mobile=first-responder).',
     component: React.lazy(() => import('../modules/ParticipantPortal/ParticipantPortalContainer')),
     category: 'comms'

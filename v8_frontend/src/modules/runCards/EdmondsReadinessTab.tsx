@@ -76,7 +76,7 @@ export const EdmondsReadinessTab: React.FC<EdmondsReadinessTabProps> = ({
   return (
     <div className="space-y-4">
       {/* Header Summary */}
-      <div className="p-4 rounded-xl bg-white dark:bg-[#101F38] border border-slate-200 dark:border-slate-700">
+      <div className="p-4 rounded-xl bg-[#0b0f19] border border-[#243454]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold">
@@ -93,7 +93,7 @@ export const EdmondsReadinessTab: React.FC<EdmondsReadinessTabProps> = ({
       </div>
 
       {/* 1. Daily 8:30 AM 5-Indicator Check */}
-      <div className="p-4 rounded-xl bg-white dark:bg-[#101F38] border border-slate-200 dark:border-slate-700 space-y-2.5">
+      <div className="p-4 rounded-xl bg-[#0b0f19] border border-[#243454] space-y-2.5">
         <h3 className="text-xs font-bold uppercase tracking-wider">
           Daily 8:30 AM Watch Indicators (Click status pill to cycle G → A → R)
         </h3>
@@ -104,7 +104,7 @@ export const EdmondsReadinessTab: React.FC<EdmondsReadinessTabProps> = ({
             return (
               <div
                 key={ind.id}
-                className="p-3 rounded-lg bg-slate-50 dark:bg-[#0B1628] border border-slate-200 dark:border-slate-700 flex items-start justify-between gap-3 text-xs"
+                className="p-3 rounded-lg bg-slate-50 bg-[#0b0f19] border border-[#243454] flex items-start justify-between gap-3 text-xs"
               >
                 <div className="min-w-0">
                   <div className="font-bold">{ind.title}</div>
@@ -137,7 +137,7 @@ export const EdmondsReadinessTab: React.FC<EdmondsReadinessTabProps> = ({
 
       {/* 2. Spot Report 15-Min Triggers & Governance Rule */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101F38] border border-slate-200 dark:border-slate-700 text-xs space-y-2">
+        <div className="p-4 rounded-xl bg-[#0b0f19] border border-[#243454] text-xs space-y-2">
           <h3 className="font-bold uppercase tracking-wider flex items-center gap-1.5">
             <AlertTriangle className="w-4 h-4 text-[#E0A905]" aria-hidden="true" />
             15-Minute Spot Report Triggers
@@ -161,7 +161,7 @@ export const EdmondsReadinessTab: React.FC<EdmondsReadinessTabProps> = ({
       </div>
 
       {/* 3. Off-Grid MeshCore <140-Char SPOTREP Builder */}
-      <div className="p-4 rounded-xl bg-white dark:bg-[#101F38] border border-slate-200 dark:border-slate-700 space-y-3 text-xs">
+      <div className="p-4 rounded-xl bg-[#0b0f19] border border-[#243454] space-y-3 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-bold uppercase tracking-wider flex items-center gap-1.5">
             <Radio className="w-4 h-4 text-[#E0A905]" aria-hidden="true" />
@@ -185,7 +185,7 @@ export const EdmondsReadinessTab: React.FC<EdmondsReadinessTabProps> = ({
               type="text"
               value={meshUnit}
               onChange={(e) => setMeshUnit(e.target.value)}
-              className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[#0B1628] font-mono text-xs"
+              className="px-2.5 py-1.5 rounded border border-[#243454] bg-slate-50 bg-[#0b0f19] font-mono text-xs"
             />
           </label>
           <label className="flex flex-col gap-1 font-bold">
@@ -194,7 +194,7 @@ export const EdmondsReadinessTab: React.FC<EdmondsReadinessTabProps> = ({
               type="text"
               value={meshLocation}
               onChange={(e) => setMeshLocation(e.target.value)}
-              className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[#0B1628] font-mono text-xs"
+              className="px-2.5 py-1.5 rounded border border-[#243454] bg-slate-50 bg-[#0b0f19] font-mono text-xs"
             />
           </label>
           <label className="flex flex-col gap-1 font-bold">
@@ -202,7 +202,7 @@ export const EdmondsReadinessTab: React.FC<EdmondsReadinessTabProps> = ({
             <select
               value={meshStatus}
               onChange={(e) => setMeshStatus(e.target.value as EdmondsWatchStatus)}
-              className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[#0B1628] font-mono text-xs"
+              className="px-2.5 py-1.5 rounded border border-[#243454] bg-slate-50 bg-[#0b0f19] font-mono text-xs"
             >
               <option value="GREEN">GREEN (G)</option>
               <option value="AMBER">AMBER (A)</option>
@@ -215,12 +215,12 @@ export const EdmondsReadinessTab: React.FC<EdmondsReadinessTabProps> = ({
               type="text"
               value={meshSummary}
               onChange={(e) => setMeshSummary(e.target.value)}
-              className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[#0B1628] font-mono text-xs"
+              className="px-2.5 py-1.5 rounded border border-[#243454] bg-slate-50 bg-[#0b0f19] font-mono text-xs"
             />
           </label>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-100 dark:bg-[#0B1628] border border-slate-300 dark:border-slate-700">
+        <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-100 bg-[#0b0f19] border border-slate-300 dark:border-[#243454]">
           <code className="font-mono text-xs break-all flex-1">{meshPayload.message}</code>
           <button
             type="button"
@@ -234,7 +234,7 @@ export const EdmondsReadinessTab: React.FC<EdmondsReadinessTabProps> = ({
       </div>
 
       {/* 4. 30-Day Phased Launch Checklist */}
-      <div className="p-4 rounded-xl bg-white dark:bg-[#101F38] border border-slate-200 dark:border-slate-700 space-y-2 text-xs">
+      <div className="p-4 rounded-xl bg-[#0b0f19] border border-[#243454] space-y-2 text-xs">
         <h3 className="font-bold uppercase tracking-wider">
           30-Day Phased Implementation Checklist
         </h3>
@@ -251,7 +251,7 @@ export const EdmondsReadinessTab: React.FC<EdmondsReadinessTabProps> = ({
                       : [...state.completedStepIds, step.id];
                     updateState({ ...state, completedStepIds });
                   }}
-                  className="w-full flex items-start gap-2.5 p-2.5 rounded-lg bg-slate-50 dark:bg-[#0B1628] border border-slate-200 dark:border-slate-700 hover:border-[#E0A905] text-left"
+                  className="w-full flex items-start gap-2.5 p-2.5 rounded-lg bg-slate-50 bg-[#0b0f19] border border-[#243454] hover:border-[#E0A905] text-left"
                 >
                   {done ? (
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" aria-hidden="true" />

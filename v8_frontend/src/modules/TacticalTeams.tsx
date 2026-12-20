@@ -613,12 +613,10 @@ export const TacticalTeams: React.FC = () => {
       {/* Module Header Title & Counters */}
       <header className="flex flex-col md:flex-row md:items-center md:justify-between border-b border-[#2b3f66] pb-4 gap-4 print:hidden">
         <div>
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-[#16233e] border border-[#d97706]/60 rounded-lg">
-              <Users className="w-6 h-6 text-[#FBBF24]" aria-hidden="true" />
-            </div>
-            <h1 className="text-2xl font-extrabold tracking-wide text-[#FBBF24] uppercase font-sans m-0">
-              Teams Manager
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-black tracking-wider text-zinc-100 uppercase font-sans m-0 flex items-center gap-2.5">
+              <Users size={26} className="text-[#E0A905] shrink-0" aria-hidden="true" />
+              <span>Teams Manager</span>
             </h1>
             <HelpTip
               label="Teams Manager & ICS-204 Directory"

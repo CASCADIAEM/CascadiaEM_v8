@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Headphones } from 'lucide-react';
 import { collection, onSnapshot, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '../../services/Firebase';
 import { synthService } from '../../services/SynthService';
@@ -156,9 +157,12 @@ export const DispatchContainer: React.FC = () => {
     <div className="p-6 h-full flex flex-col overflow-hidden space-y-4 relative select-none font-mono text-zinc-100 min-h-0">
       
       {/* Header Panel */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-800/80 pb-3 shrink-0">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-800 pb-4 shrink-0">
         <div className="flex flex-col">
-          <h1 className="text-2xl font-black text-[#ffd700] tracking-wider uppercase">Dispatch Console</h1>
+          <h1 className="text-2xl font-black text-zinc-100 tracking-wider uppercase flex items-center gap-2.5">
+            <Headphones size={26} className="text-[#E0A905] shrink-0" aria-hidden="true" />
+            <span>Dispatch Console</span>
+          </h1>
           <p className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider mt-1">Mobilize tactical NIMS responders and execute emergency dispatcher coordinates.</p>
         </div>
         <div className="flex items-center gap-3">

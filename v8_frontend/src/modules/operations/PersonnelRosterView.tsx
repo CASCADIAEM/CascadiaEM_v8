@@ -69,8 +69,8 @@ export const PersonnelRosterView: React.FC = () => {
 
   return (
     <div className="cem-workspace-container space-y-5">
-      <header>
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-100 flex items-center gap-2">
+      <header className="border-b border-zinc-800 pb-4">
+        <h1 className="text-2xl font-black uppercase tracking-wider text-zinc-100 flex items-center gap-2.5">
           <Users size={24} className="text-[#e0a905]" aria-hidden="true" />
           <span>Personnel Roster</span>
         </h1>

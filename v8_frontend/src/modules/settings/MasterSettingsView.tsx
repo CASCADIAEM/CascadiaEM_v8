@@ -64,9 +64,9 @@ export const MasterSettingsView: React.FC<MasterSettingsViewProps> = ({
 
   return (
     <div className="cem-workspace-container max-w-6xl mx-auto space-y-6 pb-8">
-      <header className="glass-card adaptive-card border-[#F59E0B]/40 flex flex-wrap items-center justify-between gap-4">
+      <header className="border-b border-zinc-800 pb-4 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#f8fafc] flex items-center gap-2.5">
+          <h1 className="text-2xl font-black uppercase tracking-wider text-zinc-100 flex items-center gap-2.5">
             <Settings size={26} className="text-[#FBBF24]" aria-hidden="true" />
             <span>Master Settings</span>
           </h1>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, CheckCircle2, Layers, ShieldAlert } from 'lucide-react';
+import { ArrowRight, CheckCircle2, TrendingUp, ShieldAlert } from 'lucide-react';
 import { useLocalLedger } from '../../db/useLocalLedger';
 import { localLedger } from '../../db/localLedger';
 import { DEFAULT_EXERCISE_INCIDENT_ID, DEFAULT_LIVE_INCIDENT_ID } from '../../db/seedData';
@@ -165,9 +165,9 @@ export const GuidedEscalationView: React.FC = () => {
 
   return (
     <div className="cem-workspace-container space-y-5">
-      <header>
-        <h1 className="text-2xl font-extrabold text-[#f8fafc] flex items-center gap-2">
-          <Layers size={24} className="text-[#FBBF24]" aria-hidden="true" />
+      <header className="border-b border-zinc-800 pb-4">
+        <h1 className="text-2xl font-black uppercase tracking-wider text-zinc-100 flex items-center gap-2.5">
+          <TrendingUp size={26} className="text-[#E0A905] shrink-0" aria-hidden="true" />
           <span>Guided Incident Escalation &amp; IAP Base</span>
         </h1>
         <p className="text-sm text-slate-200 mt-1">

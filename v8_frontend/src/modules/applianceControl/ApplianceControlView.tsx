@@ -151,10 +151,10 @@ export const ApplianceControlView: React.FC = () => {
 
   return (
     <div className="cem-workspace-container space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+      <header className="border-b border-zinc-800 pb-4 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#f1f5f9] flex items-center gap-2">
-            <Server size={24} className="text-[#e0a905]" aria-hidden="true" />
+          <h1 className="text-2xl font-black uppercase tracking-wider text-zinc-100 flex items-center gap-2.5">
+            <Server size={26} className="text-[#E0A905] shrink-0" aria-hidden="true" />
             <span>Local System &amp; Backup Controls</span>
           </h1>
           <p className="text-sm text-slate-200 mt-1">

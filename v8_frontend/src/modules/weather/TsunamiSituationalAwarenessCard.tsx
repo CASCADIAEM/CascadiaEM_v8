@@ -36,9 +36,9 @@ export const TsunamiSituationalAwarenessCard: React.FC<TsunamiSituationalAwarene
   return (
     <section
       aria-label="Tsunami Situational Awareness"
-      className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0F1E36] text-slate-900 dark:text-slate-100 overflow-hidden"
+      className="rounded-xl border border-[#243454] bg-white dark:bg-[#0F1E36] text-slate-900 dark:text-slate-100 overflow-hidden"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-slate-100 dark:bg-[#0B1628] border-b border-slate-200 dark:border-slate-700">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-slate-100 bg-[#0b0f19] border-b border-[#243454]">
         <div className="flex items-center gap-2.5">
           <Waves className="w-5 h-5 text-[#E0A905]" aria-hidden="true" />
           <div>
@@ -62,7 +62,7 @@ export const TsunamiSituationalAwarenessCard: React.FC<TsunamiSituationalAwarene
             type="button"
             onClick={() => setIsOpen((prev) => !prev)}
             aria-expanded={isOpen}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#13233E] hover:border-[#E0A905]"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border border-[#243454] bg-[#111827] hover:border-[#E0A905]"
           >
             {isOpen ? (
               <>
@@ -85,7 +85,7 @@ export const TsunamiSituationalAwarenessCard: React.FC<TsunamiSituationalAwarene
               <select
                 value={selectedZoneId}
                 onChange={(e) => setSelectedZoneId(e.target.value)}
-                className="px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[#0B1628] text-sm font-normal"
+                className="px-2.5 py-2 rounded-lg border border-[#243454] bg-slate-50 bg-[#0b0f19] text-sm font-normal"
               >
                 {CASCADIA_TSUNAMI_ZONES.map((z) => (
                   <option key={z.id} value={z.id}>
@@ -100,7 +100,7 @@ export const TsunamiSituationalAwarenessCard: React.FC<TsunamiSituationalAwarene
               <select
                 value={alertLevel}
                 onChange={(e) => setAlertLevel(e.target.value as TsunamiAlertLevel)}
-                className="px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[#0B1628] text-sm font-normal"
+                className="px-2.5 py-2 rounded-lg border border-[#243454] bg-slate-50 bg-[#0b0f19] text-sm font-normal"
               >
                 {ALERT_LEVELS.map((lvl) => (
                   <option key={lvl} value={lvl}>
@@ -111,7 +111,7 @@ export const TsunamiSituationalAwarenessCard: React.FC<TsunamiSituationalAwarene
             </label>
           </div>
 
-          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#0B1628] border border-slate-200 dark:border-slate-700">
+          <div className="p-3 rounded-lg bg-slate-50 bg-[#0b0f19] border border-[#243454]">
             <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Estimated CSZ First-Wave Arrival
             </div>
@@ -123,7 +123,7 @@ export const TsunamiSituationalAwarenessCard: React.FC<TsunamiSituationalAwarene
             </p>
           </div>
 
-          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#0B1628] border border-slate-200 dark:border-slate-700">
+          <div className="p-3 rounded-lg bg-slate-50 bg-[#0b0f19] border border-[#243454]">
             <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Protective Action ({guidance.label})
             </div>

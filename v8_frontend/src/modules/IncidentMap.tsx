@@ -1012,7 +1012,7 @@ const IncidentMap: React.FC = () => {
       {/* Header Operational Layer */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 z-10 shrink-0">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-100 flex items-center gap-2.5">
+          <h1 className="text-2xl font-black uppercase tracking-wider text-zinc-100 flex items-center gap-2.5">
             <MapPin className="text-[#e0a905]" />
             <span>Incident Operations Map</span>
           </h1>
