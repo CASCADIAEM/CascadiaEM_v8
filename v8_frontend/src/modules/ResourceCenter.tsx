@@ -3672,7 +3672,7 @@ export const ResourceCenter: React.FC = () => {
   });
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6 text-[#1a1c1c] dark:text-[#f1f1f1]">
+    <div className="px-4 sm:px-6 pt-1 pb-6 max-w-7xl mx-auto space-y-6 text-[#1a1c1c] dark:text-[#f1f1f1]">
       
       {/* Header Banner */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-neutral-300 dark:border-neutral-700 pb-4">

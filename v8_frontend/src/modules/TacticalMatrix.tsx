@@ -1307,7 +1307,7 @@ const TacticalMatrix: React.FC = () => {
   };
 
   return (
-    <div className="p-6 h-full flex flex-col space-y-6 overflow-hidden select-none">
+    <div className="px-4 sm:px-6 pt-1 pb-6 h-full flex flex-col space-y-6 overflow-hidden select-none">
       
       {/* Header Controller */}
       <div className="border-b border-zinc-800 pb-4 flex flex-col md:flex-row md:items-center justify-between gap-4">

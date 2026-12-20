@@ -107,15 +107,15 @@ export const Ics213rrResourceRequestView: React.FC<Ics213rrResourceRequestViewPr
   return (
     <section
       aria-label="ICS Form 213RR Resource Request"
-      className="flex flex-col gap-5 text-slate-900 dark:text-slate-100"
+      className="flex flex-col gap-5 text-slate-100"
     >
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
         <div>
-          <h1 className="text-2xl font-black uppercase tracking-wider text-slate-900 dark:text-zinc-100 flex items-center gap-2.5">
+          <h1 className="text-2xl font-black uppercase tracking-wider text-zinc-100 flex items-center gap-2.5">
             <PackagePlus size={26} className="text-[#E0A905] shrink-0" aria-hidden="true" />
             <span>Resource Request Tracker</span>
           </h1>
-          <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 mt-0.5">
+          <p className="text-xs font-semibold text-slate-300 mt-0.5">
             ICS Form 213RR — Resource Request Message
           </p>
         </div>
@@ -160,7 +160,7 @@ export const Ics213rrResourceRequestView: React.FC<Ics213rrResourceRequestViewPr
             value={incidentName}
             onChange={(e) => setIncidentName(e.target.value)}
             required
-            className="px-3 py-2 rounded-lg border border-[#243454] bg-slate-50 bg-[#0b0f19] text-sm font-normal"
+            className="px-3 py-2 rounded-lg border border-[#243454] bg-[#0b0f19] text-sm font-normal"
           />
         </label>
 
@@ -169,7 +169,7 @@ export const Ics213rrResourceRequestView: React.FC<Ics213rrResourceRequestViewPr
           <select
             value={priority}
             onChange={(e) => setPriority(e.target.value as Ics213rrPriority)}
-            className="px-2.5 py-2 rounded-lg border border-[#243454] bg-slate-50 bg-[#0b0f19] text-sm"
+            className="px-2.5 py-2 rounded-lg border border-[#243454] bg-[#0b0f19] text-sm"
           >
             <option value="Urgent">Urgent</option>
             <option value="Routine">Routine</option>
@@ -185,7 +185,7 @@ export const Ics213rrResourceRequestView: React.FC<Ics213rrResourceRequestViewPr
             value={quantity}
             onChange={(e) => setQuantity(Number(e.target.value))}
             required
-            className="px-3 py-2 rounded-lg border border-[#243454] bg-slate-50 bg-[#0b0f19] text-sm"
+            className="px-3 py-2 rounded-lg border border-[#243454] bg-[#0b0f19] text-sm"
           />
         </label>
 
@@ -197,7 +197,7 @@ export const Ics213rrResourceRequestView: React.FC<Ics213rrResourceRequestViewPr
             onChange={(e) => setKindAndType(e.target.value)}
             placeholder="e.g., Type 1 Mobile Generator"
             required
-            className="px-3 py-2 rounded-lg border border-[#243454] bg-slate-50 bg-[#0b0f19] text-sm font-normal"
+            className="px-3 py-2 rounded-lg border border-[#243454] bg-[#0b0f19] text-sm font-normal"
           />
         </label>
 
@@ -209,7 +209,7 @@ export const Ics213rrResourceRequestView: React.FC<Ics213rrResourceRequestViewPr
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Specify capabilities, fuel/operator needs, or duration..."
             required
-            className="px-3 py-2 rounded-lg border border-[#243454] bg-slate-50 bg-[#0b0f19] text-sm font-normal"
+            className="px-3 py-2 rounded-lg border border-[#243454] bg-[#0b0f19] text-sm font-normal"
           />
         </label>
 
@@ -220,7 +220,7 @@ export const Ics213rrResourceRequestView: React.FC<Ics213rrResourceRequestViewPr
             value={deliveryLocation}
             onChange={(e) => setDeliveryLocation(e.target.value)}
             required
-            className="px-3 py-2 rounded-lg border border-[#243454] bg-slate-50 bg-[#0b0f19] text-sm font-normal"
+            className="px-3 py-2 rounded-lg border border-[#243454] bg-[#0b0f19] text-sm font-normal"
           />
         </label>
 
@@ -231,7 +231,7 @@ export const Ics213rrResourceRequestView: React.FC<Ics213rrResourceRequestViewPr
             value={requestedBy}
             onChange={(e) => setRequestedBy(e.target.value)}
             required
-            className="px-3 py-2 rounded-lg border border-[#243454] bg-slate-50 bg-[#0b0f19] text-sm font-normal"
+            className="px-3 py-2 rounded-lg border border-[#243454] bg-[#0b0f19] text-sm font-normal"
           />
         </label>
 
@@ -243,7 +243,7 @@ export const Ics213rrResourceRequestView: React.FC<Ics213rrResourceRequestViewPr
             step={50}
             value={estimatedCostUsd}
             onChange={(e) => setEstimatedCostUsd(Number(e.target.value))}
-            className="px-3 py-2 rounded-lg border border-[#243454] bg-slate-50 bg-[#0b0f19] text-sm"
+            className="px-3 py-2 rounded-lg border border-[#243454] bg-[#0b0f19] text-sm"
           />
         </label>
 
@@ -267,7 +267,7 @@ export const Ics213rrResourceRequestView: React.FC<Ics213rrResourceRequestViewPr
       <div className="overflow-x-auto rounded-xl border border-[#243454] bg-[#0b0f19]">
         <table className="w-full text-left border-collapse text-sm">
           <thead>
-            <tr className="bg-slate-100 bg-[#0b0f19] border-b border-[#243454] text-xs uppercase tracking-wider">
+            <tr className="bg-[#0b0f19] border-b border-[#243454] text-xs uppercase tracking-wider">
               <th scope="col" className="py-3 px-4 font-bold">Request #</th>
               <th scope="col" className="py-3 px-4 font-bold">Priority</th>
               <th scope="col" className="py-3 px-4 font-bold">Resource &amp; Delivery</th>
@@ -278,13 +278,13 @@ export const Ics213rrResourceRequestView: React.FC<Ics213rrResourceRequestViewPr
           <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
             {requests.length === 0 ? (
               <tr>
-                <td colSpan={5} className="py-8 px-4 text-center text-slate-600 dark:text-slate-300">
+                <td colSpan={5} className="py-8 px-4 text-center text-slate-300">
                   No resource requests submitted yet. Use the form above to log an ICS-213RR request.
                 </td>
               </tr>
             ) : (
               requests.map((req) => (
-                <tr key={req.id} className="hover:bg-slate-50 dark:hover:bg-[#162947]">
+                <tr key={req.id} className="hover:bg-[#162947]">
                   <td className="py-3 px-4 font-mono text-xs font-bold whitespace-nowrap align-top">
                     <div>{req.requestNumber}</div>
                     <div className="text-[11px] font-normal text-slate-500">{req.dateTime24h}</div>
@@ -300,7 +300,7 @@ export const Ics213rrResourceRequestView: React.FC<Ics213rrResourceRequestViewPr
                     <div className="font-bold">
                       {req.quantity} × {req.kindAndType}
                     </div>
-                    <div className="text-xs text-slate-600 dark:text-slate-300">{req.description}</div>
+                    <div className="text-xs text-slate-300">{req.description}</div>
                     <div className="text-[11px] text-slate-500 mt-0.5">
                       Deliver to: {req.deliveryLocation} • Requested by: {req.requestedBy}
                     </div>
@@ -313,7 +313,7 @@ export const Ics213rrResourceRequestView: React.FC<Ics213rrResourceRequestViewPr
                       aria-label={`Status for ${req.requestNumber}`}
                       value={req.status}
                       onChange={(e) => handleStatusChange(req.id, e.target.value as Ics213rrStatus)}
-                      className="px-2 py-1 rounded border border-[#243454] bg-slate-50 bg-[#0b0f19] text-xs font-bold"
+                      className="px-2 py-1 rounded border border-[#243454] bg-[#0b0f19] text-xs font-bold"
                     >
                       {STATUS_OPTIONS.map((st) => (
                         <option key={st} value={st}>

@@ -73,11 +73,11 @@ export const CountyEsfReferenceTab: React.FC = () => {
             <h2 className="text-base font-bold">
               {county.agencyLabel} — CEMP &amp; ESF Reference
             </h2>
-            <p className="text-slate-600 dark:text-slate-300 mt-0.5 flex items-center gap-1.5">
+            <p className="text-slate-300 mt-0.5 flex items-center gap-1.5">
               <FileText className="w-3.5 h-3.5 text-[#E0A905]" aria-hidden="true" />
               <span>Base Plan: {county.basePlanDoc}</span>
             </p>
-            <p className="text-slate-700 dark:text-slate-300 mt-1">{county.notes}</p>
+            <p className="text-slate-300 mt-1">{county.notes}</p>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -89,7 +89,7 @@ export const CountyEsfReferenceTab: React.FC = () => {
                 href={county.portalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#243454] bg-slate-50 bg-[#0b0f19] hover:border-[#E0A905] font-bold"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#243454] bg-[#0b0f19] hover:border-[#E0A905] font-bold"
               >
                 County Portal <ExternalLink className="w-3 h-3" aria-hidden="true" />
               </a>
@@ -124,7 +124,7 @@ export const CountyEsfReferenceTab: React.FC = () => {
             {WA_EMD_LIBRARY_FOLDERS.map((item) => (
               <div
                 key={item.folder}
-                className="p-2.5 rounded-lg bg-slate-50 bg-[#0b0f19] border border-[#243454]"
+                className="p-2.5 rounded-lg bg-[#0b0f19] border border-[#243454]"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold">{item.folder}</span>
@@ -138,7 +138,7 @@ export const CountyEsfReferenceTab: React.FC = () => {
                     {item.status}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">
+                <p className="text-[11px] text-slate-300 mt-1">
                   {item.highlights}
                 </p>
               </div>
@@ -168,7 +168,7 @@ export const CountyEsfReferenceTab: React.FC = () => {
                   </span>
                 </div>
                 <div className="font-bold mt-1">{esf.title}</div>
-                <p className="text-slate-600 dark:text-slate-300 mt-1 leading-snug">
+                <p className="text-slate-300 mt-1 leading-snug">
                   {esf.scope}
                 </p>
               </div>

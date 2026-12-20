@@ -293,7 +293,7 @@ export const TeamAlertsManager: React.FC = () => {
      RENDER
      ================================================================ */
   return (
-    <div className="p-4 sm:p-6 min-h-screen text-zinc-100 font-sans space-y-6">
+    <div className="px-4 sm:px-6 pt-1 pb-6 min-h-screen text-zinc-100 font-sans space-y-6">
 
       {/* ── TOP HEADER ─────────────────────────────────────── */}
       <div className="border-b border-zinc-800 pb-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">

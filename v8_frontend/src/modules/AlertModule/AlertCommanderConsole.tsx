@@ -73,7 +73,7 @@ export const AlertCommanderConsole: React.FC = () => {
   };
 
   return (
-    <div className="p-6 h-full flex flex-col space-y-6 bg-slate-950 text-slate-100 font-sans overflow-y-auto custom-scroll relative">
+    <div className="px-4 sm:px-6 pt-1 pb-6 h-full flex flex-col space-y-6 bg-slate-950 text-slate-100 font-sans overflow-y-auto custom-scroll relative">
       {/* Top Header with Create Alert Launcher Button */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
         <div>

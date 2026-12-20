@@ -96,16 +96,16 @@ export const RunCardsView: React.FC = () => {
   return (
     <section
       aria-label="Run Cards and Position Guides"
-      className="flex flex-col gap-5 text-slate-900 dark:text-slate-100"
+      className="flex flex-col gap-5 text-slate-100"
     >
       {/* Header */}
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
         <div>
-          <h1 className="text-2xl font-black uppercase tracking-wider text-slate-900 dark:text-zinc-100 flex items-center gap-2.5">
+          <h1 className="text-2xl font-black uppercase tracking-wider text-zinc-100 flex items-center gap-2.5">
             <BookOpen size={26} className="text-[#E0A905] shrink-0" aria-hidden="true" />
             <span>Run Cards &amp; Position Guides</span>
           </h1>
-          <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+          <p className="text-xs text-slate-300 mt-0.5">
             First-2-Hour action checklists, reporting links, and scenario baselines to eliminate operational paralysis.
           </p>
         </div>
@@ -185,7 +185,7 @@ export const RunCardsView: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-bold">{scenario.name}</h2>
-                <p className="text-xs text-slate-600 dark:text-slate-300">
+                <p className="text-xs text-slate-300">
                   {scenario.subtitle} · {scenario.activationLevel}
                 </p>
               </div>
@@ -246,7 +246,7 @@ export const RunCardsView: React.FC = () => {
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                   <h3 className="text-sm font-bold">{cap.name}</h3>
-                  <span className="text-xs text-slate-600 dark:text-slate-300">
+                  <span className="text-xs text-slate-300">
                     {cap.modeledImpact}
                   </span>
                 </div>
@@ -254,7 +254,7 @@ export const RunCardsView: React.FC = () => {
                   {cap.cirs.map((cir) => (
                     <div
                       key={cir.id}
-                      className="p-2.5 rounded-lg bg-slate-50 bg-[#0b0f19] border border-[#243454] text-xs"
+                      className="p-2.5 rounded-lg bg-[#0b0f19] border border-[#243454] text-xs"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-bold">
@@ -266,7 +266,7 @@ export const RunCardsView: React.FC = () => {
                           {cir.status} · {cir.owner}
                         </span>
                       </div>
-                      <p className="mt-1 text-slate-700 dark:text-slate-300">
+                      <p className="mt-1 text-slate-300">
                         <strong>Finding:</strong> {cir.finding}
                       </p>
                       <p className="mt-0.5 text-slate-600 dark:text-slate-400">
@@ -335,7 +335,7 @@ export const RunCardsView: React.FC = () => {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-base font-bold">{position.title}</h2>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                  <p className="text-xs text-slate-300 mt-1">
                     {position.whereYouFit}
                   </p>
                 </div>
@@ -379,7 +379,7 @@ export const RunCardsView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => updateState(toggleRunCardAction(state, act.id))}
-                        className="w-full flex items-start gap-2.5 p-2.5 rounded-lg bg-slate-50 bg-[#0b0f19] border border-[#243454] hover:border-[#E0A905] text-left text-xs"
+                        className="w-full flex items-start gap-2.5 p-2.5 rounded-lg bg-[#0b0f19] border border-[#243454] hover:border-[#E0A905] text-left text-xs"
                       >
                         {isDone ? (
                           <CheckCircle2
@@ -420,11 +420,11 @@ export const RunCardsView: React.FC = () => {
                 {position.first2HrProducts.map((prod) => (
                   <li
                     key={prod.id}
-                    className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50 bg-[#0b0f19] border border-[#243454]"
+                    className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-[#0b0f19] border border-[#243454]"
                   >
                     <div>
                       <div className="font-bold">{prod.name}</div>
-                      <div className="text-slate-600 dark:text-slate-300">
+                      <div className="text-slate-300">
                         To: {prod.recipient}
                       </div>
                     </div>
@@ -446,14 +446,14 @@ export const RunCardsView: React.FC = () => {
           {TIMELINE_MILESTONES.map((m) => (
             <div
               key={m.time}
-              className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 p-3 rounded-lg bg-slate-50 bg-[#0b0f19] border border-[#243454] text-xs"
+              className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 p-3 rounded-lg bg-[#0b0f19] border border-[#243454] text-xs"
             >
               <span className="font-mono font-bold text-sm text-[#0F2442] dark:text-[#E0A905] w-20 shrink-0">
                 {m.time}
               </span>
               <div className="flex-1">
                 <div className="font-bold">{m.title}</div>
-                <div className="text-slate-600 dark:text-slate-300">{m.detail}</div>
+                <div className="text-slate-300">{m.detail}</div>
               </div>
               <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-200 bg-[#111827] shrink-0">
                 {m.owner}

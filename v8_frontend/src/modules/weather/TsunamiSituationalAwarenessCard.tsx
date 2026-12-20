@@ -36,16 +36,16 @@ export const TsunamiSituationalAwarenessCard: React.FC<TsunamiSituationalAwarene
   return (
     <section
       aria-label="Tsunami Situational Awareness"
-      className="rounded-xl border border-[#243454] bg-white dark:bg-[#0F1E36] text-slate-900 dark:text-slate-100 overflow-hidden"
+      className="rounded-xl border border-[#243454] bg-white dark:bg-[#0F1E36] text-slate-100 overflow-hidden"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-slate-100 bg-[#0b0f19] border-b border-[#243454]">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-[#0b0f19] border-b border-[#243454]">
         <div className="flex items-center gap-2.5">
           <Waves className="w-5 h-5 text-[#E0A905]" aria-hidden="true" />
           <div>
             <h2 className="text-sm font-bold tracking-tight">
               Tsunami Situational Awareness (Cascadia / Puget Sound)
             </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-300">
+            <p className="text-xs text-slate-300">
               NTWC Alert Posture &amp; CSZ First-Wave Arrival Reference
             </p>
           </div>
@@ -85,7 +85,7 @@ export const TsunamiSituationalAwarenessCard: React.FC<TsunamiSituationalAwarene
               <select
                 value={selectedZoneId}
                 onChange={(e) => setSelectedZoneId(e.target.value)}
-                className="px-2.5 py-2 rounded-lg border border-[#243454] bg-slate-50 bg-[#0b0f19] text-sm font-normal"
+                className="px-2.5 py-2 rounded-lg border border-[#243454] bg-[#0b0f19] text-sm font-normal"
               >
                 {CASCADIA_TSUNAMI_ZONES.map((z) => (
                   <option key={z.id} value={z.id}>
@@ -100,7 +100,7 @@ export const TsunamiSituationalAwarenessCard: React.FC<TsunamiSituationalAwarene
               <select
                 value={alertLevel}
                 onChange={(e) => setAlertLevel(e.target.value as TsunamiAlertLevel)}
-                className="px-2.5 py-2 rounded-lg border border-[#243454] bg-slate-50 bg-[#0b0f19] text-sm font-normal"
+                className="px-2.5 py-2 rounded-lg border border-[#243454] bg-[#0b0f19] text-sm font-normal"
               >
                 {ALERT_LEVELS.map((lvl) => (
                   <option key={lvl} value={lvl}>
@@ -111,24 +111,24 @@ export const TsunamiSituationalAwarenessCard: React.FC<TsunamiSituationalAwarene
             </label>
           </div>
 
-          <div className="p-3 rounded-lg bg-slate-50 bg-[#0b0f19] border border-[#243454]">
+          <div className="p-3 rounded-lg bg-[#0b0f19] border border-[#243454]">
             <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Estimated CSZ First-Wave Arrival
             </div>
             <div className="text-base font-bold font-mono text-[#0F2442] dark:text-[#E0A905] mt-1">
               {formatArrivalWindow(zone)}
             </div>
-            <p className="text-xs text-slate-700 dark:text-slate-300 mt-2">
+            <p className="text-xs text-slate-300 mt-2">
               <strong>Evacuation Guidance:</strong> {zone.evacuationGuidance}
             </p>
           </div>
 
-          <div className="p-3 rounded-lg bg-slate-50 bg-[#0b0f19] border border-[#243454]">
+          <div className="p-3 rounded-lg bg-[#0b0f19] border border-[#243454]">
             <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Protective Action ({guidance.label})
             </div>
-            <p className="text-xs text-slate-700 dark:text-slate-200 mt-1">{guidance.summary}</p>
-            <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 mt-2">
+            <p className="text-xs text-slate-200 mt-1">{guidance.summary}</p>
+            <p className="text-xs font-semibold text-slate-100 mt-2">
               {guidance.action}
             </p>
           </div>

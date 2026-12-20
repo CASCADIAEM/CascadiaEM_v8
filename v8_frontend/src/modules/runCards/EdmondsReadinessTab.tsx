@@ -82,7 +82,7 @@ export const EdmondsReadinessTab: React.FC<EdmondsReadinessTabProps> = ({
             <h2 className="text-base font-bold">
               City of Edmonds — Watch Center &amp; 30-Day Readiness Baseline
             </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+            <p className="text-xs text-slate-300 mt-0.5">
               ECC 6.60 / RCW 38.52 · Public Works Watch Office (7110 210th St SW) · Mon–Fri 8:30 AM Daily SitRep
             </p>
           </div>
@@ -104,14 +104,14 @@ export const EdmondsReadinessTab: React.FC<EdmondsReadinessTabProps> = ({
             return (
               <div
                 key={ind.id}
-                className="p-3 rounded-lg bg-slate-50 bg-[#0b0f19] border border-[#243454] flex items-start justify-between gap-3 text-xs"
+                className="p-3 rounded-lg bg-[#0b0f19] border border-[#243454] flex items-start justify-between gap-3 text-xs"
               >
                 <div className="min-w-0">
                   <div className="font-bold">{ind.title}</div>
                   <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
                     Source: {ind.source}
                   </div>
-                  <p className="text-slate-700 dark:text-slate-300 mt-1">{ind.guidance}</p>
+                  <p className="text-slate-300 mt-1">{ind.guidance}</p>
                 </div>
                 <button
                   type="button"
@@ -142,7 +142,7 @@ export const EdmondsReadinessTab: React.FC<EdmondsReadinessTabProps> = ({
             <AlertTriangle className="w-4 h-4 text-[#E0A905]" aria-hidden="true" />
             15-Minute Spot Report Triggers
           </h3>
-          <ul className="list-disc pl-5 space-y-1 text-slate-700 dark:text-slate-200">
+          <ul className="list-disc pl-5 space-y-1 text-slate-200">
             {EDMONDS_SPOT_TRIGGERS.map((t) => (
               <li key={t}>{t}</li>
             ))}
@@ -154,7 +154,7 @@ export const EdmondsReadinessTab: React.FC<EdmondsReadinessTabProps> = ({
             <ShieldAlert className="w-4 h-4" aria-hidden="true" />
             Edmonds Governance Guardrail
           </h3>
-          <p className="text-slate-900 dark:text-slate-100 leading-relaxed">
+          <p className="text-slate-100 leading-relaxed">
             <strong>Public Mass-Warning Alerts (Rave):</strong> The City of Edmonds does <strong>not</strong> directly trigger Rave public mass-warning alerts. When public notification is needed, the Acting Emergency Manager or Watch Lead submits the request to the <strong>Snohomish County DEM Duty Officer / Sno911</strong>.
           </p>
         </div>
@@ -185,7 +185,7 @@ export const EdmondsReadinessTab: React.FC<EdmondsReadinessTabProps> = ({
               type="text"
               value={meshUnit}
               onChange={(e) => setMeshUnit(e.target.value)}
-              className="px-2.5 py-1.5 rounded border border-[#243454] bg-slate-50 bg-[#0b0f19] font-mono text-xs"
+              className="px-2.5 py-1.5 rounded border border-[#243454] bg-[#0b0f19] font-mono text-xs"
             />
           </label>
           <label className="flex flex-col gap-1 font-bold">
@@ -194,7 +194,7 @@ export const EdmondsReadinessTab: React.FC<EdmondsReadinessTabProps> = ({
               type="text"
               value={meshLocation}
               onChange={(e) => setMeshLocation(e.target.value)}
-              className="px-2.5 py-1.5 rounded border border-[#243454] bg-slate-50 bg-[#0b0f19] font-mono text-xs"
+              className="px-2.5 py-1.5 rounded border border-[#243454] bg-[#0b0f19] font-mono text-xs"
             />
           </label>
           <label className="flex flex-col gap-1 font-bold">
@@ -202,7 +202,7 @@ export const EdmondsReadinessTab: React.FC<EdmondsReadinessTabProps> = ({
             <select
               value={meshStatus}
               onChange={(e) => setMeshStatus(e.target.value as EdmondsWatchStatus)}
-              className="px-2.5 py-1.5 rounded border border-[#243454] bg-slate-50 bg-[#0b0f19] font-mono text-xs"
+              className="px-2.5 py-1.5 rounded border border-[#243454] bg-[#0b0f19] font-mono text-xs"
             >
               <option value="GREEN">GREEN (G)</option>
               <option value="AMBER">AMBER (A)</option>
@@ -215,12 +215,12 @@ export const EdmondsReadinessTab: React.FC<EdmondsReadinessTabProps> = ({
               type="text"
               value={meshSummary}
               onChange={(e) => setMeshSummary(e.target.value)}
-              className="px-2.5 py-1.5 rounded border border-[#243454] bg-slate-50 bg-[#0b0f19] font-mono text-xs"
+              className="px-2.5 py-1.5 rounded border border-[#243454] bg-[#0b0f19] font-mono text-xs"
             />
           </label>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-100 bg-[#0b0f19] border border-slate-300 dark:border-[#243454]">
+        <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-[#0b0f19] border border-[#243454]">
           <code className="font-mono text-xs break-all flex-1">{meshPayload.message}</code>
           <button
             type="button"
@@ -251,7 +251,7 @@ export const EdmondsReadinessTab: React.FC<EdmondsReadinessTabProps> = ({
                       : [...state.completedStepIds, step.id];
                     updateState({ ...state, completedStepIds });
                   }}
-                  className="w-full flex items-start gap-2.5 p-2.5 rounded-lg bg-slate-50 bg-[#0b0f19] border border-[#243454] hover:border-[#E0A905] text-left"
+                  className="w-full flex items-start gap-2.5 p-2.5 rounded-lg bg-[#0b0f19] border border-[#243454] hover:border-[#E0A905] text-left"
                 >
                   {done ? (
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" aria-hidden="true" />
@@ -265,7 +265,7 @@ export const EdmondsReadinessTab: React.FC<EdmondsReadinessTabProps> = ({
                     <div className={done ? 'line-through opacity-70 font-bold' : 'font-bold'}>
                       {step.title}
                     </div>
-                    <div className="text-slate-600 dark:text-slate-300">{step.detail}</div>
+                    <div className="text-slate-300">{step.detail}</div>
                   </div>
                 </button>
               </li>
