@@ -8,6 +8,7 @@ import {
   Trash2,
   Search,
   Edit2,
+  User,
   BookUser,
   Briefcase,
   Bell,
