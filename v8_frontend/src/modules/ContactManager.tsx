@@ -831,17 +831,17 @@ const ContactManager: React.FC = () => {
         <div className={`relative max-w-2xl w-full transition-all duration-300 ease-in-out ${drawerOpen ? 'scale-100 opacity-100' : 'scale-95 opacity-0'}`}>
           <form
             onSubmit={handleSaveContact}
-            className="w-full bg-[#0a0a0d]/95 border border-zinc-800/80 backdrop-blur-2xl flex flex-col shadow-2xl rounded-2xl overflow-hidden relative max-h-[90vh]"
+            className="w-full bg-[#151c2c] border border-slate-600/80 backdrop-blur-2xl flex flex-col shadow-2xl rounded-2xl overflow-hidden relative max-h-[90vh]"
           >
             {/* Drawer Header */}
-            <div className="flex items-center justify-between p-6 border-b border-zinc-900 bg-zinc-950/40">
-              <div className="flex items-center gap-2.5">
-                <User size={18} className="text-amber-500" />
+            <div className="flex items-center justify-between p-6 border-b border-slate-700/80 bg-[#0f1624]">
+              <div className="flex items-center gap-3">
+                <User size={24} className="text-amber-500 shrink-0" />
                 <div>
-                  <h3 className="text-sm font-extrabold uppercase text-zinc-100 tracking-wider">
+                  <h3 className="text-lg font-black uppercase text-zinc-100 tracking-wider leading-tight">
                     {isEditing ? 'Edit Responder Profile' : 'Register Master Contact'}
                   </h3>
-                  <p className="text-[10px] text-zinc-500 font-medium">
+                  <p className="text-xs text-slate-300 font-medium mt-0.5">
                     {isEditing ? `Modifying operational profile for ${currentContact.name}` : 'Populate core parameters, call signs, and cost codes'}
                   </p>
                 </div>
@@ -849,7 +849,7 @@ const ContactManager: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
-                className="p-1.5 rounded-lg border border-zinc-900 bg-zinc-950/50 text-zinc-400 hover:text-zinc-200 hover:border-zinc-800 transition-all cursor-pointer"
+                className="p-1.5 rounded-lg border border-slate-700/80 bg-slate-900/70 text-slate-300 hover:text-zinc-100 hover:border-slate-500 transition-all cursor-pointer"
                 title="Close Drawer"
               >
                 <X size={16} />
@@ -857,7 +857,7 @@ const ContactManager: React.FC = () => {
             </div>
 
             {/* Tabbed Navigation Bar */}
-            <div className="flex border-b border-zinc-900 bg-zinc-950/20 px-6 py-2 gap-2 shrink-0 overflow-x-auto custom-scroll">
+            <div className="flex border-b border-slate-700/80 bg-[#111827] px-6 py-2 gap-2 shrink-0 overflow-x-auto custom-scroll">
               <button
                 type="button"
                 onClick={() => setActiveTab('info')}
@@ -963,7 +963,7 @@ const ContactManager: React.FC = () => {
                     </CanvaFormRow>
                   </div>
 
-                  <div className="border-t border-zinc-900 my-4" />
+                  <div className="border-t border-slate-700/70 my-4" />
 
                   {/* Address Grid */}
                   <div className="space-y-4">
@@ -1006,7 +1006,7 @@ const ContactManager: React.FC = () => {
                     </CanvaFormRow>
                   </div>
 
-                  <div className="border-t border-zinc-900 my-4" />
+                  <div className="border-t border-slate-700/70 my-4" />
 
                   {/* Phone & Email Channels */}
                   <h4 className="text-[11px] font-extrabold uppercase text-zinc-400 tracking-wider mb-2">Comms Channels (Phone / Email)</h4>
@@ -1154,10 +1154,10 @@ const ContactManager: React.FC = () => {
                     </CanvaFormRow>
                   </div>
 
-                  <div className="border-t border-zinc-900 my-4" />
+                  <div className="border-t border-slate-700/70 my-4" />
 
                   {/* Status Flags checkboxes */}
-                  <div className="bg-zinc-950/40 p-4 border border-zinc-900 rounded-lg space-y-3">
+                  <div className="bg-[#0f1624]/90 p-4 border border-slate-700/70 rounded-lg space-y-3">
                     <h4 className="text-[11px] font-extrabold uppercase text-zinc-400 tracking-wider">Classification Overrides</h4>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
                       
@@ -1230,7 +1230,7 @@ const ContactManager: React.FC = () => {
               {activeTab === 'alerting' && (
                 <div className="space-y-4">
                   {/* Master Opt In Toggle */}
-                  <div className="flex items-center justify-between bg-zinc-950/40 p-4 border border-zinc-900 rounded-lg">
+                  <div className="flex items-center justify-between bg-[#0f1624]/90 p-4 border border-slate-700/70 rounded-lg">
                     <div>
                       <h4 className="text-xs font-bold text-zinc-200">Outbound Alerts Opt-In Roster</h4>
                       <p className="text-[10px] text-zinc-500">Allow out-of-band communication, SMS pages and alerts</p>
@@ -1247,7 +1247,7 @@ const ContactManager: React.FC = () => {
                   <div className={`grid grid-cols-1 md:grid-cols-2 gap-4 transition-opacity duration-200 ${currentContact.alerting.optInStatus ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
                     
                     {/* Messaging Group Assignments */}
-                    <div className="bg-zinc-950/40 p-4 border border-zinc-900 rounded-lg space-y-2.5">
+                    <div className="bg-[#0f1624]/90 p-4 border border-slate-700/70 rounded-lg space-y-2.5">
                       <h4 className="text-[11px] font-extrabold uppercase text-amber-500 tracking-wider">Messaging Groups</h4>
                       
                       <div className="space-y-2 pt-1.5">
@@ -1293,7 +1293,7 @@ const ContactManager: React.FC = () => {
                     </div>
 
                     {/* Alert Subscriptions */}
-                    <div className="bg-zinc-950/40 p-4 border border-zinc-900 rounded-lg space-y-2.5">
+                    <div className="bg-[#0f1624]/90 p-4 border border-slate-700/70 rounded-lg space-y-2.5">
                       <h4 className="text-[11px] font-extrabold uppercase text-amber-500 tracking-wider">Alert Type Subscriptions</h4>
                       
                       <div className="space-y-2 pt-1.5">
@@ -1358,7 +1358,7 @@ const ContactManager: React.FC = () => {
               {/* TAB 4: EMERGENCY NOK CONTACTS */}
               {activeTab === 'emergency' && (
                 <div className="space-y-4">
-                  <div className="bg-zinc-950/40 p-4 border border-zinc-900 rounded-lg">
+                  <div className="bg-[#0f1624]/90 p-4 border border-slate-700/70 rounded-lg">
                     <h4 className="text-[11px] font-extrabold uppercase text-zinc-400 tracking-wider mb-3">Secondary Emergency Next-of-Kin</h4>
                     
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1414,7 +1414,7 @@ const ContactManager: React.FC = () => {
             </div>
 
             {/* Drawer Footer Actions */}
-            <div className="p-6 border-t border-zinc-900 bg-zinc-950/40 flex items-center justify-end gap-3 shrink-0">
+            <div className="p-6 border-t border-slate-700/80 bg-[#0f1624] flex items-center justify-end gap-3 shrink-0">
               <CanvaButton type="button" onClick={() => setDrawerOpen(false)}>
                 Cancel
               </CanvaButton>
